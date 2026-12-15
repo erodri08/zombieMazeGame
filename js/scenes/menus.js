@@ -76,6 +76,7 @@ class TitleScene {
     this.game = game;
     this.index = 0;
     this.frame = 0;
+    Sound.setTempo(1);
     Sound.playSong('title');
   }
 
@@ -94,13 +95,16 @@ class TitleScene {
     drawBrickFrame(ctx);
 
     // Wavy title, one letter at a time.
+    // Each letter is 20px wide at this scale; the gap leaves room for the
+    // outline and drop shadow so neighbouring letters never touch.
     const wave = (word, y, color, shadow) => {
       const scale = 4;
-      let x = VIEW_W / 2 - PixelFont.measure(word, scale) / 2;
+      const step = 5 * scale + 14;
+      let x = Math.round(VIEW_W / 2 - (word.length * step - 14) / 2);
       [...word].forEach((ch, i) => {
         const dy = Math.round(Math.sin(this.frame / 14 + i * 0.6) * 2);
         PixelFont.draw(ctx, ch, x, y + dy, { color, scale, shadow, outline: UI.black });
-        x += PixelFont.ADVANCE * scale;
+        x += step;
       });
     };
     wave('ZOMBIE', 20, UI.green, '#2a5a1a');
@@ -321,6 +325,7 @@ class WinScene {
     this.rank = run.usedEasy ? -1 : Scores.rankFor(this.ms);
     this.letters = ['A', 'A', 'A'];
     this.cursor = 0;
+    Sound.setTempo(1);
     Sound.playSong('heal');
   }
 
