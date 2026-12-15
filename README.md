@@ -31,12 +31,14 @@ then open <http://localhost:8765>.
 |-------|--------|
 | Arrows / WASD | Move |
 | Enter / Space / Z | Confirm, skip stage card |
-| Esc / P | Pause |
+| Shift / X | Turn invisible for 3 seconds (recharges in 1 minute) |
+| Esc / P | Pause (or click the II button in the status bar) |
 | M | Toggle minimap |
 | N | Toggle sound |
 | C | Toggle CRT scanline filter |
 
-Gamepads work too: d-pad or left stick to move, A to confirm, Start to pause.
+Every menu and setting can also be clicked with the mouse. Gamepads work too: d-pad or left stick to move,
+A to confirm, X to turn invisible, Start to pause.
 
 ### The run
 
@@ -50,11 +52,30 @@ Gamepads work too: d-pad or left stick to move, A to confirm, Start to pause.
 
 - Zombies cost a heart on contact. In later stages they chase you if they see you up close.
 - A **shadow with a "!"** on the floor means a rock is about to land there. Move!
-- **Hearts** in the maze restore health. They stay put if you're already full.
+- **Hearts** in the maze restore health. Grab one at full health for a bonus heart beyond the usual five.
+- **Cornered?** Turn invisible. Zombies lose track of you, and any heading your way turn round and
+  walk off. It lasts 3 seconds, then needs a full minute to recharge (see the meter in the top-left).
+- Zombies you can't see directly still show faintly in parts of the maze you've already explored.
 - The **minimap** fills in as you explore. **Arrows** at the edge of the screen point to open
   exits and, on the way back, to the nearest zombie that still needs healing.
 - Out of hearts? **Continue** restarts the current stage with your keys and progress intact, for a
   30-second time penalty.
+
+### Settings and pausing
+
+- **Settings** on the title screen and the **pause menu** both hold the same toggles: minimap,
+  sound, CRT filter and easy mode. Map, sound and CRT are remembered between visits.
+- Pause with Esc / P or the small **II button** in the status bar. Every option is clickable.
+- **Easy mode** is a temporary testing aid: the whole maze is lit and you can't be hurt. It always
+  starts OFF, and a run that turns it on at any point isn't saved as a high score. To remove it,
+  delete its entry from `OPTIONS` in `js/settings.js`.
+
+---
+
+## Hosting on GitHub Pages
+
+The game is a plain static site with relative paths, so it works on GitHub Pages as-is: push the repo,
+then under **Settings → Pages** choose "Deploy from a branch", pick `main` and the `/ (root)` folder.
 
 ---
 
@@ -69,7 +90,8 @@ js/
   maze.js             seeded RNG + maze generator (recursive backtracker with braiding)
   sprites.js          pixel art (as text) -> canvases, palette swaps, brick/floor tiles
   audio.js            WebAudio chiptune sound effects and music
-  input.js            keyboard + gamepad -> actions
+  input.js            keyboard, mouse + gamepad -> actions
+  settings.js         minimap / sound / CRT / easy-mode toggles (saved in localStorage)
   level.js            Level: tile grid, gates, item placement, path-finding, line of sight
   entities.js         Player, Zombie, FallingRock, particle effects
   lighting.js         per-tile flashlight with shadows, fog of war, dithered darkness

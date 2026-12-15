@@ -15,12 +15,18 @@ const STEP_MS = 1000 / 60;  // fixed simulation step
 // Player
 const PLAYER_SPEED       = 1.35;  // px per frame
 const PLAYER_HALF        = 5;     // hitbox half-size (sprite is 16x16)
-const MAX_HEARTS         = 5;
+const MAX_HEARTS         = 5;     // normal cap; heart pickups can go past it
+const HEART_LIMIT        = 9;     // absolute cap so the status bar never overflows
 const START_HEARTS       = 5;
 const CONTINUE_HEARTS    = 3;
 const CONTINUE_PENALTY_MS = 30000;
 const INVULN_FRAMES      = 120;
 const CORNER_ASSIST_PX   = 8;     // how far the game nudges you around corners
+
+// Invisibility: zombies lose track of you and nearby ones walk away.
+const INVIS_FRAMES       = 180;   // 3 seconds
+const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again
+const INVIS_SCARE_TILES  = 7;     // zombies this close turn and walk away
 
 const PICKUP_RANGE  = 11;   // px between centres to grab an item
 const CONTACT_RANGE = 10;   // px between centres for a zombie to touch you
@@ -56,12 +62,12 @@ const THEMES = {
 //   rockEvery   frames between falling rocks (0 = none)
 const LEVELS = [
   { name: 'THE GARDEN', theme: 'garden', seed: 1101, cols: 11, rows: 6,  braid: 0.55,
-    keys: 3, hearts: 1, zombies: 3, zombieSpeed: 0.55, aggro: 0, light: 6,   rockEvery: 0 },
+    keys: 3, hearts: 1, zombies: 3, zombieSpeed: 0.42, aggro: 0, light: 6,   rockEvery: 0 },
   { name: 'THE CELLAR', theme: 'cellar', seed: 2207, cols: 15, rows: 8,  braid: 0.5,
-    keys: 4, hearts: 2, zombies: 4, zombieSpeed: 0.6,  aggro: 3, light: 5.5, rockEvery: 480 },
+    keys: 4, hearts: 2, zombies: 4, zombieSpeed: 0.46, aggro: 3, light: 5.5, rockEvery: 480 },
   { name: 'THE CAVES',  theme: 'caves',  seed: 3301, cols: 19, rows: 10, braid: 0.5,
-    keys: 5, hearts: 2, zombies: 6, zombieSpeed: 0.65, aggro: 4, light: 5,   rockEvery: 360 },
+    keys: 5, hearts: 2, zombies: 6, zombieSpeed: 0.5,  aggro: 4, light: 5,   rockEvery: 360 },
   { name: 'THE LAB',    theme: 'lab',    seed: 4409, cols: 19, rows: 10, braid: 0.6,  final: true,
-    keys: 0, hearts: 3, zombies: 3, chasers: 1, zombieSpeed: 0.6, chaserSpeed: 0.82, aggro: 4,
+    keys: 0, hearts: 3, zombies: 3, chasers: 1, zombieSpeed: 0.46, chaserSpeed: 0.66, aggro: 4,
     light: 5, rockEvery: 420 },
 ];

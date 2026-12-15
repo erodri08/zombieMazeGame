@@ -76,6 +76,26 @@ const Sprites = (() => {
     ['....NNN..NNN....', '...NNN....NNN...', '...GGG....GGG...', '................'],
   ];
 
+  // Healed people reuse the zombie pose (arms out, now for a hug!). This
+  // second body has long hair and a dress.
+  const HUMAN_LONG_HAIR_TOP = [
+    '................',
+    '.....hhhhhh.....',
+    '....hhhhhhhh....',
+    '...hhGGGGGGhh...',
+    '...hGRGGGGRGh...',
+    '...hGGGGGGGGh...',
+    '...hhGDDDDGhh...',
+    '..GGTTTTTTTTGG..',
+    '..G.TTtTTTTT.G..',
+    '....TTTTTtTT....',
+    '...TTtTTTTTTT...',
+    '...TTTTTTTTtT...',
+  ];
+  const HUMAN_DRESS_LEGS = [
+    ['.....GG..GG.....', '.....GG..GG.....', '....NNN..NNN....', '................'],
+  ];
+
   const ITEMS = {
     key: [
       '................',
@@ -196,7 +216,7 @@ const Sprites = (() => {
 
   // ------------------------------------------------------------ palettes ----
   const PLAYER_PAL = {
-    H: '#5a3a1e', S: '#f0c090', E: '#1a1a2e', J: '#3a6ad0', j: '#24448c',
+    H: '#3a2412', S: '#c68a56', E: '#1a1a2e', J: '#3a6ad0', j: '#24448c',
     P: '#3a3a50', B: '#7a4a20', F: '#ffe060',
   };
   const ITEM_PAL = {
@@ -209,15 +229,29 @@ const Sprites = (() => {
   const CURE_PAL = Object.assign({}, ITEM_PAL, { W: '#bfe6ff' });
   const ROCK_PAL = Object.assign({}, ITEM_PAL, { w: '#c8c0b8' });
 
-  const HUMAN_SHIRTS = ['#e0e0e0', '#e0a040', '#50a0e0', '#e070a0', '#80d070'];
+  // A varied crowd of survivors: a mix of skin tones, hair colours and
+  // body shapes. Zombie i turns into PEOPLE[i % PEOPLE.length] when healed.
+  const SKIN = { light: '#f3d0a8', fair: '#e0ac7c', tan: '#c68a56', brown: '#8d5a32', dark: '#5c3a1e' };
+  const HAIR = { black: '#1e1410', brown: '#5a3a1e', blonde: '#d8a840', auburn: '#8a3418', grey: '#a8a8b0' };
+  const PEOPLE = [
+    { body: 'short', skin: SKIN.fair,  hair: HAIR.brown,  shirt: '#e0e0e0' },
+    { body: 'long',  skin: SKIN.dark,  hair: HAIR.black,  shirt: '#e0a040' },
+    { body: 'short', skin: SKIN.brown, hair: HAIR.black,  shirt: '#50a0e0' },
+    { body: 'long',  skin: SKIN.light, hair: HAIR.blonde, shirt: '#e070a0' },
+    { body: 'short', skin: SKIN.dark,  hair: HAIR.grey,   shirt: '#80d070' },
+    { body: 'long',  skin: SKIN.tan,   hair: HAIR.auburn, shirt: '#a070e0' },
+    { body: 'short', skin: SKIN.light, hair: HAIR.auburn, shirt: '#e06050' },
+    { body: 'long',  skin: SKIN.brown, hair: HAIR.brown,  shirt: '#40c0b0' },
+  ];
 
   function zombiePalette(theme) {
     return { G: theme.zombie, g: theme.zombieDark, h: theme.zombie, R: '#ff3030', D: '#401010',
              T: '#6a5a8a', t: '#4a3e66', N: '#3a3a5a' };
   }
-  function humanPalette(shirt) {
-    return { G: '#f0c090', g: '#d8a070', h: '#5a3a1e', R: '#202030', D: '#c05050',
-             T: shirt, t: shadeHex(shirt, 0.75), N: '#4060a0' };
+  function humanPalette(person) {
+    return { G: person.skin, g: shadeHex(person.skin, 0.85), h: person.hair, R: '#202030', D: '#b04848',
+             T: person.shirt, t: shadeHex(person.shirt, 0.75),
+             N: person.body === 'long' ? '#3a2a2a' : '#4060a0' }; // shoes vs. jeans
   }
 
   // ------------------------------------------------------------- builder ----
@@ -391,7 +425,9 @@ const Sprites = (() => {
       sheet.zombies[name] = walker(ZOMBIE_TOP, ZOMBIE_LEGS, zombiePalette(theme));
       sheet.tiles[name] = tilesFor(theme);
     }
-    sheet.humans = HUMAN_SHIRTS.map((shirt) => walker(ZOMBIE_TOP, ZOMBIE_LEGS, humanPalette(shirt)));
+    sheet.humans = PEOPLE.map((person) => person.body === 'long'
+      ? walker(HUMAN_LONG_HAIR_TOP, HUMAN_DRESS_LEGS, humanPalette(person))
+      : walker(ZOMBIE_TOP, ZOMBIE_LEGS, humanPalette(person)));
 
     sheet.key   = build(ITEMS.key, ITEM_PAL);
     sheet.heart = build(ITEMS.heart, ITEM_PAL);

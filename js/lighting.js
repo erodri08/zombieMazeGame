@@ -31,8 +31,11 @@ class Lighting {
     this.rows = 0;
   }
 
-  /** Recalculate light for every tile in view and mark lit tiles explored. */
-  compute(level, player, camX, camY, radius) {
+  /**
+   * Recalculate light for every tile in view and mark lit tiles explored.
+   * `fullBright` (easy mode) lights the whole level.
+   */
+  compute(level, player, camX, camY, radius, fullBright = false) {
     // One spare tile on every side so screen shake never reveals unlit tiles.
     this.x0 = Math.floor(camX / TILE) - 1;
     this.y0 = Math.floor(camY / TILE) - 1;
@@ -47,6 +50,15 @@ class Lighting {
     };
     const { cols, rows, shade } = this;
     shade.fill(4);
+    if (fullBright) {
+      level.explored.fill(1);
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          if (level.inBounds(this.x0 + i, this.y0 + j)) shade[j * cols + i] = 0;
+        }
+      }
+      return;
+    }
 
     // Pass 1: open tiles the player can see directly.
     for (let j = 0; j < rows; j++) {

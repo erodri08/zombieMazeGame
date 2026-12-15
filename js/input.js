@@ -12,12 +12,13 @@ const Input = (() => {
     Enter: 'confirm', Space: 'confirm', KeyZ: 'confirm',
     Escape: 'pause', KeyP: 'pause',
     Backspace: 'back',
+    ShiftLeft: 'invis', ShiftRight: 'invis', KeyX: 'invis',
     KeyM: 'map',
     KeyN: 'mute',
     KeyC: 'crt',
   };
-  // Standard gamepad layout: A, B, Start, D-pad.
-  const PAD_BUTTONS = { 0: 'confirm', 1: 'back', 9: 'pause', 8: 'map', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  // Standard gamepad layout: A, B, X, Select, Start, D-pad.
+  const PAD_BUTTONS = { 0: 'confirm', 1: 'back', 2: 'invis', 9: 'pause', 8: 'map', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 
   const heldCodes = new Set();
   const queued = new Set();
@@ -27,6 +28,37 @@ const Input = (() => {
   let padHeld = new Set();
 
   const listeners = [];
+
+  // Mouse / touch, in game pixels (0..VIEW_W, 0..VIEW_H).
+  let canvas = null;
+  const pointer = { x: -1, y: -1, moved: false };
+  const clickQueue = []; // clicks wait here so two quick clicks in one frame aren't lost
+  let click = null;
+  let pointerMoved = false;
+
+  function toGame(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) / r.width) * VIEW_W,
+      y: ((e.clientY - r.top) / r.height) * VIEW_H,
+    };
+  }
+
+  let wantCursor = false;
+
+  function attach(el) {
+    canvas = el;
+    el.addEventListener('pointermove', (e) => {
+      Object.assign(pointer, toGame(e));
+      pointerMoved = true;
+    });
+    el.addEventListener('pointerdown', (e) => {
+      Object.assign(pointer, toGame(e));
+      clickQueue.push({ x: pointer.x, y: pointer.y });
+      pointerMoved = true;
+    });
+    el.addEventListener('pointerleave', () => { pointer.x = -1; pointer.y = -1; });
+  }
 
   window.addEventListener('keydown', (e) => {
     const action = KEYMAP[e.code];
@@ -66,6 +98,15 @@ const Input = (() => {
     queued.clear();
     typed = typedQueue;
     typedQueue = [];
+    click = clickQueue.shift() || null; // one click per step
+    pointer.moved = pointerMoved;
+    pointerMoved = false;
+    wantCursor = false;
+  }
+
+  /** Show a hand cursor if any scene asked for one during this frame's update. */
+  function endFrame() {
+    if (canvas) canvas.style.cursor = wantCursor ? 'pointer' : 'default';
   }
 
   function held(action) {
@@ -79,6 +120,14 @@ const Input = (() => {
     held,
     pressed: (action) => pressed.has(action),
     typedLetters: () => typed,
+    attach,
+    endFrame,
+    /** Call while the mouse is over something clickable. */
+    wantPointerCursor: () => { wantCursor = true; },
+    /** Where the mouse is, plus whether it moved this frame. */
+    pointer,
+    /** The click this frame ({x, y} in game pixels), or null. */
+    clicked: () => click,
     onAnyInput: (fn) => listeners.push(fn),
   };
 })();

@@ -36,15 +36,18 @@ const Hud = (() => {
     ctx.fillStyle = UI.dark;
     ctx.fillRect(0, HUD_H - 1, VIEW_W, 1);
 
-    for (let i = 0; i < MAX_HEARTS; i++) {
+    // Bonus hearts beyond the normal cap get extra slots.
+    const slots = Math.max(MAX_HEARTS, hearts);
+    for (let i = 0; i < slots; i++) {
       const icon = i < hearts ? Sprites.sheet.icon.heart : Sprites.sheet.icon.heartEmpty;
       // The last heart pulses when you're on your final life.
       const bob = hearts === 1 && i === 0 && (frame >> 4) % 2 ? 1 : 0;
       ctx.drawImage(icon, 4 + i * 9, 4 - bob);
     }
 
-    if (objectiveIcon) ctx.drawImage(objectiveIcon, 56, 4);
-    PixelFont.draw(ctx, objective, objectiveIcon ? 67 : 56, 5, { color: objectiveColor || UI.white });
+    const ox = 11 + slots * 9;
+    if (objectiveIcon) ctx.drawImage(objectiveIcon, ox, 4);
+    PixelFont.draw(ctx, objective, objectiveIcon ? ox + 11 : ox, 5, { color: objectiveColor || UI.white });
 
     PixelFont.draw(ctx, stage, VIEW_W - 78, 5, { color: UI.grey, align: 'right' });
     PixelFont.draw(ctx, formatTime(timeMs), VIEW_W - 4, 5, { color: UI.white, align: 'right' });
@@ -101,7 +104,33 @@ const Hud = (() => {
     PixelFont.draw(ctx, glyph, ax, ay - 3, { color, align: 'center', outline: UI.black });
   }
 
-  return { panel, statusBar, minimap, pointer, formatTime };
+  /** Invisibility status in the top-left corner: ready, active or recharging. */
+  function invisMeter(ctx, player, frame) {
+    const x = 4, y = HUD_H + 4, barW = 40;
+    let label, color, fill;
+    if (player.hidden) {
+      label = 'INVISIBLE';
+      color = UI.blue;
+      fill = player.invis / INVIS_FRAMES;
+    } else if (player.invisCooldown > 0) {
+      label = 'RECHARGING';
+      color = UI.grey;
+      fill = 1 - player.invisCooldown / INVIS_COOLDOWN;
+    } else {
+      label = 'SHIFT: HIDE';
+      color = (frame >> 5) % 2 ? UI.blue : UI.light;
+      fill = 1;
+    }
+    PixelFont.draw(ctx, label, x, y, { color, outline: UI.black });
+    ctx.fillStyle = UI.black;
+    ctx.fillRect(x - 1, y + 9, barW + 2, 5);
+    ctx.fillStyle = UI.dark;
+    ctx.fillRect(x, y + 10, barW, 3);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y + 10, Math.round(barW * fill), 3);
+  }
+
+  return { panel, statusBar, minimap, pointer, invisMeter, formatTime };
 })();
 
 // =============================================================================

@@ -23,7 +23,14 @@
   fit();
 
   Sprites.init();
+  Input.attach(canvas);
   Input.onAnyInput(() => Sound.unlock());
+
+  // Apply settings now and whenever they change.
+  Settings.onChange((key, value) => {
+    if (key === 'sound') Sound.setMuted(!value);
+    if (key === 'crt') frameEl.classList.toggle('crt', value);
+  });
 
   const game = {
     scene: null,
@@ -35,9 +42,12 @@
 
   function step() {
     Input.beginFrame();
-    if (Input.pressed('mute')) Sound.toggleMute();
-    if (Input.pressed('crt')) frameEl.classList.toggle('crt');
+    // Keyboard shortcuts work on every screen.
+    if (Input.pressed('mute')) Settings.toggle('sound');
+    if (Input.pressed('crt')) Settings.toggle('crt');
+    if (Input.pressed('map')) Settings.toggle('map');
     game.scene.update();
+    Input.endFrame();
   }
 
   let last = performance.now();

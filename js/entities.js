@@ -16,6 +16,8 @@ class Player {
     this.moving = false;
     this.walkTime = 0;
     this.invuln = 0;
+    this.invis = 0;          // frames of invisibility left
+    this.invisCooldown = 0;  // frames until invisibility can be used again
   }
 
   get tx() { return toTile(this.x); }
@@ -37,6 +39,19 @@ class Player {
 
     if (this.moving) this.walkTime++;
     if (this.invuln > 0) this.invuln--;
+    if (this.invis > 0) this.invis--;
+    else if (this.invisCooldown > 0) this.invisCooldown--;
+  }
+
+  get hidden() { return this.invis > 0; }
+  get canHide() { return this.invis === 0 && this.invisCooldown === 0; }
+
+  /** Turn invisible. Returns false if it's still recharging. */
+  hide() {
+    if (!this.canHide) return false;
+    this.invis = INVIS_FRAMES;
+    this.invisCooldown = INVIS_COOLDOWN;
+    return true;
   }
 
   collides(level, x, y) {
@@ -84,7 +99,13 @@ class Player {
     const cycle = [0, 1, 0, 2];
     const frame = this.moving ? cycle[(this.walkTime >> 3) % 4] : 0;
     const img = Sprites.sheet.player[this.facing][frame];
+    if (this.hidden) {
+      // Ghostly shimmer; flickers faster in the last second as a warning.
+      const rate = this.invis < 60 ? 2 : 4;
+      ctx.globalAlpha = (this.invis >> rate) % 2 ? 0.25 : 0.4;
+    }
     ctx.drawImage(img, Math.round(this.x - camX) - 8, Math.round(this.y - camY) - 11);
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -114,6 +135,19 @@ class Zombie {
 
   get isZombie() { return this.state === 'zombie'; }
 
+  /** Spooked by the player vanishing: if walking towards them, turn round. */
+  scare(player) {
+    if (!this.isZombie || !this.dir) return;
+    const dist = Math.abs(player.tx - this.tx) + Math.abs(player.ty - this.ty);
+    if (dist > INVIS_SCARE_TILES) return;
+    const towards = this.dir.x * (player.x - this.x) + this.dir.y * (player.y - this.y) > 0;
+    if (!towards) return;
+    // We're between two tile centres, so heading back to the last one is always open.
+    this.tx -= this.dir.x;
+    this.ty -= this.dir.y;
+    this.dir = { x: -this.dir.x, y: -this.dir.y };
+  }
+
   heal() {
     this.state = 'human';
     this.timer = 90;
@@ -142,16 +176,22 @@ class Zombie {
   chooseNext(level, player, world) {
     let options = DIRS.filter((d) => !level.blocksZombie(this.tx + d.x, this.ty + d.y));
     if (options.length === 0) return;
-    if (this.dir && options.length > 1) {
+    const ptx = player.tx, pty = player.ty;
+    const dist = Math.abs(ptx - this.tx) + Math.abs(pty - this.ty);
+    const fleeing = player.hidden && dist <= INVIS_SCARE_TILES;
+    // Normally zombies never turn back; a frightened one may.
+    if (this.dir && options.length > 1 && !fleeing) {
       options = options.filter((d) => !(d.x === -this.dir.x && d.y === -this.dir.y));
     }
 
-    const ptx = player.tx, pty = player.ty;
-    const near = Math.abs(ptx - this.tx) + Math.abs(pty - this.ty) <= this.aggroRange;
-    this.alerted = !world.hasCure && this.aggroRange > 0 && near && level.lineOfSight(this.tx, this.ty, ptx, pty);
+    const near = dist <= this.aggroRange;
+    this.alerted = !world.hasCure && !player.hidden && this.aggroRange > 0 && near &&
+      level.lineOfSight(this.tx, this.ty, ptx, pty);
 
     let choice;
-    if (this.chaser && world.chaseField) {
+    if (fleeing) {
+      choice = minBy(options, (d) => -Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
+    } else if (this.chaser && world.chaseField && !player.hidden) {
       // Follow the walking-distance field downhill towards the player.
       choice = minBy(options, (d) => {
         const v = world.chaseField[(this.ty + d.y) * level.w + this.tx + d.x];

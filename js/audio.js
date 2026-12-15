@@ -32,10 +32,9 @@ const Sound = (() => {
     if (pendingSong) playSong(pendingSong);
   }
 
-  function toggleMute() {
-    muted = !muted;
+  function setMuted(value) {
+    muted = value;
     if (master) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.02);
-    return muted;
   }
 
   const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -88,6 +87,7 @@ const Sound = (() => {
     death:   () => arp([67, 63, 60, 55, 51, 48], 0.12, { vol: 0.14 }),
     win:     () => arp([60, 64, 67, 72, 0, 67, 72, 76, 79, 84], 0.1, { vol: 0.12 }),
     pause:   () => arp([84, 79], 0.05, { vol: 0.08 }),
+    invis:   () => { tone(900, 0.4, { type: 'triangle', slide: -700, vol: 0.2 }); arp([84, 79, 76, 72], 0.04, { vol: 0.06 }); },
   };
 
   function sfx(name) {
@@ -156,5 +156,5 @@ const Sound = (() => {
     pendingSong = null;
   }
 
-  return { unlock, sfx, playSong, stopSong, toggleMute, get muted() { return muted; } };
+  return { unlock, sfx, playSong, stopSong, setMuted, get muted() { return muted; } };
 })();

@@ -6,6 +6,7 @@
 // =============================================================================
 class Run {
   constructor() {
+    this.usedEasy = false;    // set if easy mode was on at any point; keeps it off the score table
     this.levels = [];
     this.index = 0;
     this.returning = false;   // true on the way back out, after the final level
@@ -22,12 +23,20 @@ class Run {
 // =============================================================================
 //  The main gameplay scene.
 // =============================================================================
+const PAUSE_PANEL = { w: 200, h: 136 };
+PAUSE_PANEL.x = (VIEW_W - PAUSE_PANEL.w) / 2;
+PAUSE_PANEL.y = (VIEW_H - PAUSE_PANEL.h) / 2;
+const PAUSE_MENU_Y = PAUSE_PANEL.y + 32;
+
+// Small pause button in the status bar, between the objective and the stage name.
+const PAUSE_BUTTON = { x: 249, y: 2, w: 12, h: 12 };
+const inRect = (r, p) => p && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+
 class PlayScene {
   constructor(game, run) {
     this.game = game;
     this.run = run;
     this.lighting = new Lighting();
-    this.showMap = true;
     this.enterLevel(run.index, run.returning ? 'right' : 'left');
   }
 
@@ -74,22 +83,24 @@ class PlayScene {
 
   // ------------------------------------------------------------ update ----
   update() {
-    if (Input.pressed('map')) this.showMap = !this.showMap;
-
     if (this.paused) return this.updatePause();
     if (this.fade > 0) return this.updateFade();
     if (this.intro > 0) {
       this.intro--;
       this.frame++;
-      if (Input.pressed('confirm') && this.intro < 130) this.intro = 0;
+      Input.wantPointerCursor();
+      if ((Input.pressed('confirm') || Input.clicked()) && this.intro < 130) this.intro = 0;
       return;
     }
-    if (Input.pressed('pause')) {
+    const overButton = inRect(PAUSE_BUTTON, Input.pointer);
+    if (overButton) Input.wantPointerCursor();
+    if (Input.pressed('pause') || inRect(PAUSE_BUTTON, Input.clicked())) {
       this.paused = true;
-      this.pauseIndex = 0;
+      this.pauseMenu = { index: 0 };
       Sound.sfx('pause');
       return;
     }
+    if (Settings.get('easy')) this.run.usedEasy = true;
     if (this.dying > 0) {
       this.effects.update();
       if (--this.dying === 0) this.game.setScene(new GameOverScene(this.game, this.run));
@@ -100,6 +111,7 @@ class PlayScene {
     this.run.frames++;
     const L = this.level;
     this.player.update(L);
+    if (Input.pressed('invis')) this.turnInvisible();
 
     if (this.zombies.some((z) => z.chaser)) {
       const key = this.player.ty * L.w + this.player.tx;
@@ -123,21 +135,20 @@ class PlayScene {
     this.updateCamera();
   }
 
+  /** Pause menu: resume, the settings toggles, then quit. */
+  pauseItems() { return ['RESUME', ...Settings.labels(), 'QUIT TO TITLE']; }
+
   updatePause() {
-    const options = 2;
-    if (Input.pressed('up') || Input.pressed('down')) {
-      this.pauseIndex = (this.pauseIndex + 1) % options;
-      Sound.sfx('move');
-    }
-    if (Input.pressed('pause') || Input.pressed('back')) {
+    if (inRect(PAUSE_BUTTON, Input.pointer)) Input.wantPointerCursor();
+    if (Input.pressed('pause') || Input.pressed('back') || inRect(PAUSE_BUTTON, Input.clicked())) {
       this.paused = false;
       return;
     }
-    if (Input.pressed('confirm')) {
-      Sound.sfx('select');
-      if (this.pauseIndex === 0) this.paused = false;
-      else this.game.setScene(new TitleScene(this.game));
-    }
+    const items = this.pauseItems();
+    const choice = menuInput(this.pauseMenu, items, PAUSE_MENU_Y);
+    if (choice === 0) this.paused = false;
+    else if (choice === items.length - 1) this.game.setScene(new TitleScene(this.game));
+    else if (choice > 0) Settings.toggle(Settings.OPTIONS[choice - 1].key);
   }
 
   updateFade() {
@@ -171,13 +182,23 @@ class PlayScene {
         this.effects.text(z.x, z.y - 24, 'THANKS!', UI.yellow);
         Sound.sfx('heal');
         this.openEntryIfDone(true);
-      } else if (p.invuln === 0) {
+      } else if (p.invuln === 0 && !p.hidden) {
         this.damage();
       }
     }
   }
 
+  /** Vanish for a few seconds; zombies heading your way turn round. */
+  turnInvisible() {
+    const p = this.player;
+    if (this.run.hasCure || !p.hide()) return; // no need once zombies are harmless
+    for (const z of this.zombies) z.scare(p);
+    Sound.sfx('invis');
+    this.effects.burst(p.x, p.y - 4, [UI.blue, UI.white], 14, 1.2);
+  }
+
   damage() {
+    if (Settings.get('easy')) return;
     const p = this.player;
     this.run.hearts--;
     p.hurt();
@@ -212,7 +233,7 @@ class PlayScene {
     }
 
     for (const h of L.hearts) {
-      if (!near(h) || this.run.hearts >= MAX_HEARTS) continue; // full? leave it for later
+      if (!near(h) || this.run.hearts >= HEART_LIMIT) continue; // full health still gets a bonus heart
       h.taken = true;
       this.run.hearts++;
       Sound.sfx('heart');
@@ -320,7 +341,7 @@ class PlayScene {
     // Light radius flickers a tiny bit now and then, like a cheap torch.
     const flicker = Math.random() < 0.03 ? -0.6 : 0;
     const radius = L.cfg.light + (this.run.hasCure ? 1 : 0) + flicker;
-    this.lighting.compute(L, this.player, this.camX, this.camY, radius);
+    this.lighting.compute(L, this.player, this.camX, this.camY, radius, Settings.get('easy'));
 
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -328,7 +349,9 @@ class PlayScene {
     this.drawItems(ctx, ox, oy);
 
     // Y-sort characters so they overlap correctly.
-    const actors = this.zombies.filter((z) => this.lighting.isLit(toTile(z.x), toTile(z.y)));
+    // Zombies show in lit areas and, faintly (under the dither), in areas
+    // you've explored. They stay hidden in places you've never been.
+    const actors = this.zombies.filter((z) => this.lighting.shadeAt(toTile(z.x), toTile(z.y)) <= 3);
     if (this.dying === 0 || (this.dying >> 2) % 2) actors.push(this.player);
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) a === this.player ? a.draw(ctx, ox, oy) : a.draw(ctx, ox, oy, L.tileset);
@@ -346,7 +369,10 @@ class PlayScene {
       timeMs: this.run.timeMs,
       frame: this.frame,
     });
-    if (this.showMap) Hud.minimap(ctx, L, this.player, this.minimapItems(), this.frame);
+    this.drawPauseButton(ctx);
+    if (Settings.get('map')) Hud.minimap(ctx, L, this.player, this.minimapItems(), this.frame);
+    if (!this.run.hasCure) Hud.invisMeter(ctx, this.player, this.frame);
+    if (Settings.get('easy')) PixelFont.draw(ctx, 'EASY MODE', 4, HUD_H + 22, { color: UI.blue, outline: UI.black });
     if (this.toast) this.drawToast(ctx);
 
     if (this.intro > 0) this.drawIntro(ctx);
@@ -428,16 +454,19 @@ class PlayScene {
 
   drawIntro(ctx) {
     const L = this.level, run = this.run;
-    const w = 220, h = 78;
-    const x = (VIEW_W - w) / 2, y = HUD_H + (VIEW_H - HUD_H - h) / 2;
-    Hud.panel(ctx, x, y, w, h, L.theme.hi);
     const title = run.returning ? `STAGE ${L.index + 1} - RETURN` : L.cfg.final ? 'FINAL STAGE' : `STAGE ${L.index + 1}`;
-    PixelFont.draw(ctx, title, VIEW_W / 2, y + 10, { color: UI.white, align: 'center', scale: 2 });
-    PixelFont.draw(ctx, L.cfg.name, VIEW_W / 2, y + 30, { color: L.theme.hi, align: 'center' });
     let goal;
     if (run.hasCure) goal = `HEAL ALL ${L.healed.filter((h) => !h).length} ZOMBIES`;
     else if (L.cfg.final) goal = 'FIND THE CURE. ONE OF THEM HUNTS YOU!';
     else goal = `FIND ${L.keys.length} KEYS TO OPEN THE EXIT`;
+
+    // The box grows to fit its widest line, with a margin inside the border.
+    const textW = Math.max(PixelFont.measure(title, 2), PixelFont.measure(goal), PixelFont.measure(L.cfg.name));
+    const w = Math.max(220, textW + 28), h = 78;
+    const x = Math.round((VIEW_W - w) / 2), y = HUD_H + (VIEW_H - HUD_H - h) / 2;
+    Hud.panel(ctx, x, y, w, h, L.theme.hi);
+    PixelFont.draw(ctx, title, VIEW_W / 2, y + 10, { color: UI.white, align: 'center', scale: 2 });
+    PixelFont.draw(ctx, L.cfg.name, VIEW_W / 2, y + 30, { color: L.theme.hi, align: 'center' });
     PixelFont.draw(ctx, goal, VIEW_W / 2, y + 46, { color: UI.yellow, align: 'center' });
     if ((this.frame >> 4) % 2 === 0) {
       PixelFont.draw(ctx, 'PRESS ENTER', VIEW_W / 2, y + 62, { color: UI.grey, align: 'center' });
@@ -449,15 +478,23 @@ class PlayScene {
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.globalAlpha = 1;
-    const w = 200, h = 104, x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2;
+    const { x, y, w, h } = PAUSE_PANEL;
     Hud.panel(ctx, x, y, w, h);
-    PixelFont.draw(ctx, 'PAUSED', VIEW_W / 2, y + 10, { color: UI.white, align: 'center', scale: 2 });
-    ['RESUME', 'QUIT TO TITLE'].forEach((label, i) => {
-      const sel = i === this.pauseIndex;
-      PixelFont.draw(ctx, (sel ? '> ' : '  ') + label, x + 50, y + 34 + i * 12, { color: sel ? UI.yellow : UI.light });
-    });
-    PixelFont.draw(ctx, `M MAP   N SOUND ${Sound.muted ? 'OFF' : 'ON'}`, VIEW_W / 2, y + 70, { color: UI.grey, align: 'center' });
-    PixelFont.draw(ctx, 'C CRT FILTER', VIEW_W / 2, y + 82, { color: UI.grey, align: 'center' });
+    PixelFont.draw(ctx, 'PAUSED', VIEW_W / 2, y + 9, { color: UI.white, align: 'center', scale: 2 });
+    drawMenu(ctx, this.pauseItems(), this.pauseMenu.index, PAUSE_MENU_Y, this.frame);
+    PixelFont.draw(ctx, 'ESC OR CLICK II TO RESUME', VIEW_W / 2, y + h - 16, { color: UI.grey, align: 'center' });
+    this.drawPauseButton(ctx); // stays visible (and clickable) above the dimmed screen
+  }
+
+  /** The two-bar pause icon in the status bar; brightens under the mouse. */
+  drawPauseButton(ctx) {
+    const b = PAUSE_BUTTON;
+    const hover = inRect(b, Input.pointer);
+    ctx.fillStyle = hover || this.paused ? UI.dark : UI.black;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = hover ? UI.white : this.paused ? UI.yellow : UI.grey;
+    ctx.fillRect(b.x + 3, b.y + 3, 2, 6);
+    ctx.fillRect(b.x + 7, b.y + 3, 2, 6);
   }
 
   /** Stepped fade to black (0 = clear, 1 = black), in 4 hard steps. */
