@@ -28,6 +28,12 @@ const INVIS_FRAMES       = 180;   // 3 seconds
 const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again
 const INVIS_SCARE_TILES  = 7;     // zombies this close turn and walk away
 
+// Music speeds up as the run goes on: a bit faster for each stage you reach
+// (the way back counts too), plus a slow build the longer you spend in one.
+const TEMPO_PER_STAGE   = 0.08;  // +8% per stage
+const TEMPO_RAMP_MAX    = 0.25;  // up to +25% more within a stage...
+const TEMPO_RAMP_FRAMES = 7200;  // ...reached after 2 minutes
+
 const PICKUP_RANGE  = 11;   // px between centres to grab an item
 const CONTACT_RANGE = 10;   // px between centres for a zombie to touch you
 
