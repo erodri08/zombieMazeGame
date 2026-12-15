@@ -2,73 +2,26 @@
 
 **Created by Ethan Rodrigues**
 
-An object-oriented Java Swing game where the player navigates a dark maze, avoids enemies, collects keys, finds a cure, and heals every zombie before escaping. 
+A retro, 8-bit style maze game. Sneak through dark mazes with a flashlight, collect keys, find the cure,
+then fight your way back out, healing every zombie you pass.
 
----
-
-## Folder Structure
-
-```
-ZombieMaze/
-├── Makefile
-├── README.md
-├── src/                              - all Java source files
-│   ├── Main.java                           - entry point
-│   ├── GamePanel.java                      - game loop, level management, input
-│   ├── GameState.java                      - MENU / PLAYING / WIN / GAME_OVER
-│   ├── LevelData.java                      - per-level config (walls, keys, zombies, background…)
-│   ├── Levels.java                         - level index; routes level number to the right class
-│   ├── Level1.java                         - Level 1 definition: 12×6 grid, large cells, dark green
-│   ├── Level2.java                         - Level 2 definition: 17×9 grid, medium cells, dark red
-│   ├── Level3.java                         - Level 3 definition: 20×11 grid, small cells, dark blue
-│   ├── LevelFinal.java                     - Final level: same grid as Level 3, golden theme, chasing zombie
-│   ├── CollisionChecker.java               - AABB wall + gate collision from LevelData.walls
-│   ├── Player.java                         - movement, scale-aware sprite, invincibility
-│   ├── Zombie.java                         - PATROL / CHASING / HUMAN modes, heal state
-│   ├── Rock.java                           - falling rock hazard
-│   ├── HUD.java                            - hearts, keys, live timer, level indicator, control legend
-│   ├── MenuRenderer.java                   - all non-gameplay screens (menu, leaderboard, win, game over)
-│   ├── Leaderboard.java                    - persistent top-times list with name entry
-│   └── SpriteSheet.java                    - image loading / cropping / scaling utilities
-│
-├── assets/                             - game assets
-│   ├── Background1-4.png
-│   ├── RobotSpriteSheet.png
-│   ├── ZombieSpriteSheet.png
-│   ├── ZombieSpriteSheet2-4.png
-│   ├── ZombieSpriteSheetFinal.png
-│   ├── HumanSpriteSheet.png
-│   ├── cure.png
-│   ├── keyImage.png
-│   ├── heart.png
-│   ├── EmptyHeart.png
-│   ├── flashlightCircleSmaller.png
-│   ├── flashlightCircleSmaller.png
-│   └── leaderboard.json                    - game leaderboard file (generated once items are added to the leaderboard)
-│
-└── bin/                                - compiled .class files (created by make)
-```
+It runs in any modern browser. There's nothing to install or build, no images or sound files: every sprite is
+pixel art defined in code, the font is a hand-made 5x7 bitmap font, and the music and sound effects
+are synthesised chiptune.
 
 ---
 
 ## How to Run
 
-### Requirements
-- **Java JDK 11+**
-  - macOS: `brew install openjdk`
-  - Ubuntu: `sudo apt install default-jdk`
-  - Windows: `winget install Microsoft.OpenJDK.21`
+**Easiest:** double-click `index.html`.
 
-### Build & Run
+**Or** serve the folder (handy while editing, and needed by some browsers' privacy settings):
+
 ```bash
-cd ZombieMaze
-make run
+python3 -m http.server 8765
 ```
 
-Clean compiled files:
-```bash
-make clean
-```
+then open <http://localhost:8765>.
 
 ---
 
@@ -76,49 +29,63 @@ make clean
 
 | Input | Action |
 |-------|--------|
-| `W` / `↑` | Move up |
-| `S` / `↓` | Move down |
-| `A` / `←` | Move left |
-| `D` / `→` | Move right |
-| `Q` / `ESC` | Quit to main menu |
+| Arrows / WASD | Move |
+| Enter / Space / Z | Confirm, skip stage card |
+| Esc / P | Pause |
+| M | Toggle minimap |
+| N | Toggle sound |
+| C | Toggle CRT scanline filter |
+
+Gamepads work too: d-pad or left stick to move, A to confirm, Start to pause.
+
+### The run
+
+1. **Stages 1–3:** collect every **key** to unlock the exit gate on the right side of the maze.
+2. **Final stage (the Lab):** find the **cure**. One zombie here will hunt you.
+3. **The way back:** once you have the cure, zombies can't hurt you. Touching one heals it.
+   Each stage's left gate opens once every zombie on that stage is healed.
+4. Leave through Stage 1's left gate to win. Your total time goes on the high-score table.
+
+### Hazards and help
+
+- Zombies cost a heart on contact. In later stages they chase you if they see you up close.
+- A **shadow with a "!"** on the floor means a rock is about to land there. Move!
+- **Hearts** in the maze restore health. They stay put if you're already full.
+- The **minimap** fills in as you explore. **Arrows** at the edge of the screen point to open
+  exits and, on the way back, to the nearest zombie that still needs healing.
+- Out of hearts? **Continue** restarts the current stage with your keys and progress intact, for a
+  30-second time penalty.
 
 ---
 
-### The Full Game Loop
+## Project Layout
 
-#### Phase 1 — Levels 1–3
-- Collect **all keys** scattered through the maze to unlock the **exit gate** on the right
-- Avoid **patrolling zombies** and **falling rocks** — each hit costs 1 life
-- The maps for each level get bigger, making the player and their visible flashlight radius smaller each time 
-- Lives carry over between levels, the player may collect lives that are scattered throughout the maze to recover
+```
+index.html            page + script load order
+css/style.css         pixel-perfect scaling and the CRT filter
+js/
+  config.js           every tuning number: speeds, hearts, level list, colour themes
+  font.js             5x7 bitmap font renderer
+  maze.js             seeded RNG + maze generator (recursive backtracker with braiding)
+  sprites.js          pixel art (as text) -> canvases, palette swaps, brick/floor tiles
+  audio.js            WebAudio chiptune sound effects and music
+  input.js            keyboard + gamepad -> actions
+  level.js            Level: tile grid, gates, item placement, path-finding, line of sight
+  entities.js         Player, Zombie, FallingRock, particle effects
+  lighting.js         per-tile flashlight with shadows, fog of war, dithered darkness
+  hud.js              status bar, minimap, edge arrows, high-score storage
+  scenes/play.js      Run (one playthrough) + PlayScene (the game itself)
+  scenes/menus.js     title, how to play, high scores, game over, victory
+  main.js             boot, fixed-timestep game loop, screen scaling
+```
 
-#### Phase 2 — Final Level (Find the Cure)
-- A **chasing zombie** hunts you down
-- Find the **CURE vial** hidden in the maze and collect it — this restores your health and transforms the zombie back into a human once you come into contact with them
+### Notes for tinkering
 
-#### Phase 3 — Heal-Back Traversal (Coming Back Out)
-- Re-enter each previous level from the **right side**
-- The **left entrance is locked** — it only opens once you have **touched and healed every zombie** on that level
-- After healing all zombies on a level, the entrance gate opens and you proceed further left
-- Heal all zombies across all levels and exit through **Level 1's left gate** to win
-
----
-
-### HUD (In-Game Display)
-
-| Element | Location | Description |
-|---------|----------|-------------|
-| Hearts | Top-left | Remaining lives |
-| Timer | Top-left (below hearts) | Elapsed time, used on the leaderboard |
-| Level badge | Top-right | Level number or "FINAL LEVEL" |
-| Key icons | Bottom-right | Keys collected so far (Shown only on levels 1–3) |
-| Cure status | Bottom-right | Heal progress on the final level |
-| Control legend | Bottom strip | Always visible, indicates controls to the player |
-
----
-
-### Win Screen & Leaderboard
-- Your **total completion time** is shown on the win screen
-- Your **leaderboard rank** is displayed before you submit your name
-- Enter your name and press **ENTER** to save your time
-- View the full leaderboard from the main menu at any time
+- **Levels are generated from a fixed seed** in `LEVELS` (`js/config.js`), so everyone plays the
+  same mazes and every one is guaranteed solvable. Change `seed`, `cols`, `rows` or `braid` to get
+  a new layout. A higher `braid` means more loops and fewer dead ends, so the stage is easier.
+- Difficulty is all in `config.js`: zombie speed, how far zombies can see you (`aggro`),
+  flashlight radius (`light`), rock frequency (`rockEvery`), keys, and hearts.
+- The game runs at a fixed 60 updates per second, whatever the monitor's refresh rate.
+- High scores live in the browser's `localStorage`.
+- Open `index.html?debug` to expose the game as `window.zombieMaze` in the browser console.

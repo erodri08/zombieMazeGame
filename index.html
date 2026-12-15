@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zombie Maze</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="frame" class="crt">
+    <canvas id="screen"></canvas>
+  </div>
+  <noscript>Zombie Maze needs JavaScript to run.</noscript>
+
+  <!-- Plain scripts (not modules) so the game runs straight from the file system. Order matters. -->
+  <script src="js/config.js"></script>
+  <script src="js/font.js"></script>
+  <script src="js/maze.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/level.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/lighting.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/scenes/play.js"></script>
+  <script src="js/scenes/menus.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
