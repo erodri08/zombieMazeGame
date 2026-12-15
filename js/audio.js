@@ -129,7 +129,7 @@ const Sound = (() => {
 
   function scheduler() {
     if (!ctx || !song) return;
-    const stepDur = 60 / song.bpm / 2; // eighth notes
+    const stepDur = 60 / (song.bpm * tempo) / 2; // eighth notes
     while (nextStepTime < ctx.currentTime + 0.12) {
       const at = nextStepTime - ctx.currentTime;
       const b = song.bass[stepIndex % song.bass.length];
@@ -140,6 +140,11 @@ const Sound = (() => {
       stepIndex++;
     }
   }
+
+  // Multiplier on every song's speed (1 = as written). Changes take effect
+  // on the next note, so the music can speed up smoothly while it plays.
+  let tempo = 1;
+  function setTempo(value) { tempo = value; }
 
   function playSong(name) {
     pendingSong = name;
@@ -156,5 +161,5 @@ const Sound = (() => {
     pendingSong = null;
   }
 
-  return { unlock, sfx, playSong, stopSong, setMuted, get muted() { return muted; } };
+  return { unlock, sfx, playSong, stopSong, setMuted, setTempo, get muted() { return muted; } };
 })();
