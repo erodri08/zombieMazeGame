@@ -55,8 +55,9 @@ A to confirm, X to turn invisible, Start to pause.
 - **Hearts** in the maze restore health. Grab one at full health for a bonus heart beyond the usual five.
 - **Cornered?** Turn invisible. Zombies lose track of you, and any heading your way turn round and
   walk off. It lasts 3 seconds, then needs a full minute to recharge (see the meter in the top-left).
-- Zombies you can't see directly still show faintly in parts of the maze you've already explored.
-- The **minimap** fills in as you explore. **Arrows** at the edge of the screen point to open
+- Zombies you can't see directly still show faintly in parts of the maze you've walked through.
+- The **minimap** fills in only where you've actually walked; spotting a corridor with the
+  flashlight isn't enough. **Arrows** at the edge of the screen point to open
   exits and, on the way back, to the nearest zombie that still needs healing.
 - Out of hearts? **Continue** restarts the current stage with your keys and progress intact, for a
   30-second time penalty.
