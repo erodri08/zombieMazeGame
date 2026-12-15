@@ -5,7 +5,9 @@
 //  ordered-dither patterns rather than smooth gradients.
 //
 //  Shade levels: 0 = fully lit, 1-2 = dithered edge of the beam,
-//                3 = remembered (explored but not lit), 4 = never seen.
+//                3 = remembered (somewhere you've walked, but not lit now),
+//                4 = dark. Seeing a place with the flashlight doesn't make it
+//                remembered; only walking there does (see Level.visit).
 // =============================================================================
 class Lighting {
   constructor() {
@@ -32,8 +34,8 @@ class Lighting {
   }
 
   /**
-   * Recalculate light for every tile in view and mark lit tiles explored.
-   * `fullBright` (easy mode) lights the whole level.
+   * Recalculate light for every tile in view.
+   * `fullBright` (easy mode) lights and reveals the whole level.
    */
   compute(level, player, camX, camY, radius, fullBright = false) {
     // One spare tile on every side so screen shake never reveals unlit tiles.
@@ -86,14 +88,13 @@ class Lighting {
         if (litNeighbour) shade[j * cols + i] = shadeFor(tx, ty) === 4 ? 2 : shadeFor(tx, ty);
       }
     }
-    // Pass 3: remember what we've seen; show remembered tiles dimly.
+    // Pass 3: unlit places you've walked through show dimly.
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         const tx = this.x0 + i, ty = this.y0 + j;
-        if (!level.inBounds(tx, ty)) continue;
-        const k = ty * level.w + tx;
-        if (shade[j * cols + i] < 4) level.explored[k] = 1;
-        else if (level.explored[k]) shade[j * cols + i] = 3;
+        if (shade[j * cols + i] === 4 && level.inBounds(tx, ty) && level.explored[ty * level.w + tx]) {
+          shade[j * cols + i] = 3;
+        }
       }
     }
   }

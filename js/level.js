@@ -95,6 +95,24 @@ class Level {
     return this.isWallTile(tx, ty) || this.gateAt(tx, ty) !== null;
   }
 
+  /**
+   * The player is standing on (tx, ty): remember that tile, plus the walls
+   * and gates around it so the minimap shows the corridor's shape. Tiles you only saw
+   * with the flashlight are not remembered.
+   */
+  visit(tx, ty) {
+    if (!this.inBounds(tx, ty)) return;
+    this.explored[ty * this.w + tx] = 1;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = tx + dx, ny = ty + dy;
+        if (this.inBounds(nx, ny) && (this.isWallTile(nx, ny) || this.gateAt(nx, ny))) {
+          this.explored[ny * this.w + nx] = 1;
+        }
+      }
+    }
+  }
+
   keysLeft() { return this.keys.filter((k) => !k.taken).length; }
 
   /** Breadth-first walking distance (in tiles) from (sx,sy) to every tile. */

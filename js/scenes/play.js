@@ -73,8 +73,20 @@ class PlayScene {
     this.paused = false;
 
     this.openEntryIfDone(false);
+    L.visit(this.player.tx, this.player.ty);
     this.updateCamera();
+    Sound.setTempo(this.musicTempo());
     Sound.playSong(run.hasCure ? 'heal' : L.cfg.final ? 'final' : 'dungeon');
+  }
+
+  /** How far through the run this stage is: 0..3 on the way in, 4..6 on the way back. */
+  get progressStep() {
+    return this.run.returning ? 2 * (LEVELS.length - 1) - this.level.index : this.level.index;
+  }
+
+  musicTempo() {
+    const ramp = Math.min(1, this.frame / TEMPO_RAMP_FRAMES) * TEMPO_RAMP_MAX;
+    return 1 + this.progressStep * TEMPO_PER_STAGE + ramp;
   }
 
   get healPhase() {
@@ -109,8 +121,10 @@ class PlayScene {
 
     this.frame++;
     this.run.frames++;
+    Sound.setTempo(this.musicTempo());
     const L = this.level;
     this.player.update(L);
+    L.visit(this.player.tx, this.player.ty);
     if (Input.pressed('invis')) this.turnInvisible();
 
     if (this.zombies.some((z) => z.chaser)) {

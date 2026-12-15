@@ -53,7 +53,7 @@ const Hud = (() => {
     PixelFont.draw(ctx, formatTime(timeMs), VIEW_W - 4, 5, { color: UI.white, align: 'right' });
   }
 
-  /** One pixel per tile. Shows only what you've explored. */
+  /** One pixel per tile. Shows only where you've walked (and the walls beside it). */
   function minimap(ctx, level, player, items, frame) {
     const x0 = VIEW_W - level.w - 5;
     const y0 = HUD_H + 4;
