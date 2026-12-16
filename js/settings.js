@@ -1,23 +1,22 @@
 'use strict';
 // =============================================================================
 //  Player settings, shared by the Settings screen, the pause menu and the
-//  keyboard shortcuts (M, N, C). Map, sound and CRT are remembered between
-//  visits; easy mode is not, so a testing toggle can't stay on by accident.
+//  keyboard shortcuts (M, N, C). Sound and CRT are remembered between visits.
+//  The minimap isn't: it switches back on at the start of every level.
 // =============================================================================
 const Settings = (() => {
   const KEY = 'zombieMaze.settings.v1';
-  const SAVED = ['map', 'sound', 'crt'];
+  const SAVED = ['sound', 'crt'];
 
-  // Menu order and labels. `easy` is a TEMP testing aid: the whole maze is
-  // lit and you can't be hurt; runs that use it don't go on the score table.
+  // Menu order and labels. `levelOnly` options appear in the pause menu but
+  // not on the title's Settings screen.
   const OPTIONS = [
-    { key: 'map',   label: 'MINIMAP' },
+    { key: 'map',   label: 'MINIMAP', levelOnly: true },
     { key: 'sound', label: 'SOUND' },
     { key: 'crt',   label: 'CRT FILTER' },
-    { key: 'easy',  label: 'EASY MODE' },
   ];
 
-  const values = { map: true, sound: true, crt: true, easy: false };
+  const values = { map: true, sound: true, crt: true };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
     for (const k of SAVED) if (typeof saved[k] === 'boolean') values[k] = saved[k];
@@ -37,13 +36,16 @@ const Settings = (() => {
     listeners.forEach((fn) => fn(key, value));
   }
 
+  /** The options for a menu: every one in a level, or only the general ones. */
+  const options = (inLevel) => OPTIONS.filter((o) => inLevel || !o.levelOnly);
+
   return {
-    OPTIONS,
+    options,
     get: (key) => values[key],
     set,
     toggle: (key) => set(key, !values[key]),
     /** Menu labels for the toggles, e.g. "SOUND: ON". */
-    labels: () => OPTIONS.map((o) => `${o.label}: ${values[o.key] ? 'ON' : 'OFF'}`),
+    labels: (inLevel) => options(inLevel).map((o) => `${o.label}: ${values[o.key] ? 'ON' : 'OFF'}`),
     /** Call fn(key, value) on every change, and once now for each setting. */
     onChange(fn) {
       listeners.push(fn);
