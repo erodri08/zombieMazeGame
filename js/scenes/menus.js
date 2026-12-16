@@ -188,7 +188,7 @@ class TitleScene {
     word('MAZE', 54, UI.white, UI.grey, 7);
 
     drawMenu(ctx, TITLE_ITEMS, this.index, TITLE_MENU_Y, this.frame);
-    PixelFont.draw(ctx, 'ARROWS + ENTER, OR CLICK', VIEW_W / 2, TITLE_MENU_Y + TITLE_ITEMS.length * MENU_ROW + 8,
+    PixelFont.draw(ctx, Input.say('ARROWS + ENTER, OR CLICK', 'TAP TO CHOOSE'), VIEW_W / 2, TITLE_MENU_Y + TITLE_ITEMS.length * MENU_ROW + 8,
       { color: UI.grey, align: 'center' });
 
     this.drawParade(ctx, theme);
@@ -265,7 +265,7 @@ class StoryScene {
     ctx.drawImage(s.cure, 300, y - 2 + Math.round(Math.sin(this.frame / 12) * 2));
 
     if ((this.frame >> 4) % 2 === 0) {
-      const prompt = this.shown < this.total ? 'PRESS ENTER TO SKIP' : 'PRESS ENTER OR CLICK';
+      const prompt = this.shown < this.total ? Input.say('PRESS ENTER TO SKIP', 'TAP TO SKIP') : Input.say('PRESS ENTER OR CLICK', 'TAP TO CONTINUE');
       PixelFont.draw(ctx, prompt, VIEW_W / 2, 186, { color: UI.yellow, align: 'center' });
     }
   }

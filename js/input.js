@@ -1,7 +1,8 @@
 'use strict';
 // =============================================================================
-//  Input: keyboard + gamepad mapped to abstract actions. Scenes only ever ask
-//  "is ACTION held?" or "was ACTION pressed this frame?".
+//  Input: keyboard, gamepad and the on-screen touch controls, mapped to
+//  abstract actions. Scenes only ever ask "is ACTION held?" or "was ACTION
+//  pressed this frame?".
 // =============================================================================
 const Input = (() => {
   const KEYMAP = {
@@ -26,6 +27,17 @@ const Input = (() => {
   let typedQueue = [];
   let typed = [];
   let padHeld = new Set();
+  const touchHeld = new Set(); // actions held on the on-screen touch controls (see touch.js)
+
+  // Touch devices get the on-screen pad and touch wording in the menus. A
+  // phone or tablet is detected up front; any later touch switches it on too.
+  let touch = window.matchMedia('(pointer: coarse)').matches;
+  const touchListeners = [];
+  function sawTouch() {
+    if (touch) return;
+    touch = true;
+    touchListeners.forEach((fn) => fn());
+  }
 
   const listeners = [];
 
@@ -53,6 +65,7 @@ const Input = (() => {
       pointerMoved = true;
     });
     el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') sawTouch();
       Object.assign(pointer, toGame(e));
       clickQueue.push({ x: pointer.x, y: pointer.y });
       pointerMoved = true;
@@ -110,7 +123,7 @@ const Input = (() => {
   }
 
   function held(action) {
-    if (padHeld.has(action)) return true;
+    if (padHeld.has(action) || touchHeld.has(action)) return true;
     for (const code of heldCodes) if (KEYMAP[code] === action) return true;
     return false;
   }
@@ -129,5 +142,21 @@ const Input = (() => {
     /** The click this frame ({x, y} in game pixels), or null. */
     clicked: () => click,
     onAnyInput: (fn) => listeners.push(fn),
+    /** Hold or release an action from the on-screen touch controls. */
+    setTouch(action, down) {
+      if (down && !touchHeld.has(action)) {
+        touchHeld.add(action);
+        queued.add(action);
+        listeners.forEach((fn) => fn()); // e.g. lets the first tap start the sound
+      } else if (!down) {
+        touchHeld.delete(action);
+      }
+    },
+    /** True on phones and tablets (or once anything has been touched). */
+    get touch() { return touch; },
+    onTouchDetected: (fn) => touchListeners.push(fn),
+    sawTouch,
+    /** Pick the wording for the player's controls: keyboard or touch. */
+    say: (keys, taps) => (touch ? taps : keys),
   };
 })();

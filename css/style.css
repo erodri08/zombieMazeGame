@@ -41,3 +41,105 @@ body {
     ),
     radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.45) 100%);
 }
+
+/* ---------------------------------------------------------------- mobile -- */
+/* No scrolling, pinch-zoom, text selection or grey tap flashes while playing. */
+html,
+body {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* On-screen controls (js/touch.js): thin see-through outlines over the game. */
+#touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  --pad: clamp(104px, 34vmin, 150px);
+  --btn: clamp(52px, 16vmin, 72px);
+  --edge: max(14px, env(safe-area-inset-left));
+  --edge-r: max(14px, env(safe-area-inset-right));
+  --edge-b: max(12px, env(safe-area-inset-bottom));
+}
+body.touch #touch.show { display: block; }
+
+.touch-pad,
+.touch-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-pad {
+  left: var(--edge);
+  bottom: var(--edge-b);
+  width: var(--pad);
+  height: var(--pad);
+}
+.touch-pad svg { width: 100%; height: 100%; overflow: visible; }
+.touch-pad .ring { fill: rgba(255, 255, 255, 0.05); stroke: rgba(255, 255, 255, 0.35); stroke-width: 2; }
+.touch-pad .arrow { fill: rgba(255, 255, 255, 0.12); stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.5; stroke-linejoin: round; }
+.touch-pad .arrow.on { fill: rgba(255, 255, 255, 0.45); }
+.touch-pad .knob { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 1.5; }
+.touch-pad .knob.on { fill: rgba(255, 255, 255, 0.12); stroke: rgba(255, 255, 255, 0.5); }
+
+.touch-btn {
+  width: var(--btn);
+  height: var(--btn);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: calc(var(--btn) * 0.24);
+  font-weight: bold;
+  letter-spacing: 0.05em;
+}
+.touch-btn.on { background: rgba(255, 255, 255, 0.35); color: #fff; }
+.touch-use  { right: var(--edge-r); bottom: calc(var(--edge-b) + var(--btn) * 0.55); }
+.touch-hide { right: calc(var(--edge-r) + var(--btn) * 1.15); bottom: var(--edge-b); border-color: rgba(120, 180, 255, 0.55); color: rgba(170, 210, 255, 0.85); }
+.touch-pause {
+  right: var(--edge-r);
+  bottom: calc(var(--edge-b) + var(--btn) * 1.75);
+  width: calc(var(--btn) * 0.62);
+  height: calc(var(--btn) * 0.62);
+  font-size: calc(var(--btn) * 0.2);
+  margin-right: calc(var(--btn) * 0.19);
+}
+
+/* Phones held upright: the game is wide, so ask for landscape. */
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  background: rgba(0, 0, 0, 0.88);
+  color: #e0e0e8;
+  font: bold 16px ui-monospace, Menlo, Consolas, monospace;
+  text-align: center;
+  padding: 24px;
+  z-index: 2;
+}
+#rotate .phone {
+  width: 34px;
+  height: 56px;
+  border: 3px solid #e0e0e8;
+  border-radius: 6px;
+  animation: turn 2s ease-in-out infinite;
+}
+@keyframes turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+@media (orientation: portrait) {
+  body.touch #rotate { display: flex; }
+}

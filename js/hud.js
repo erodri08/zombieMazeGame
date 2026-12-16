@@ -127,7 +127,7 @@ const Hud = (() => {
       color = UI.grey;
       fill = 1 - player.invisCooldown / INVIS_COOLDOWN;
     } else {
-      label = 'SHIFT: HIDE';
+      label = Input.say('SHIFT: HIDE', 'HIDE READY');
       color = (frame >> 5) % 2 ? UI.blue : UI.light;
       fill = 1;
     }

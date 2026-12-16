@@ -12,18 +12,25 @@
 
   const frameEl = document.getElementById('frame');
 
-  /** Scale the canvas by the largest whole number that fits the window. */
+  /**
+   * Scale the canvas to fit the window. Big screens use a whole number so
+   * every game pixel is the same size; phones and small windows fill the
+   * screen instead, since a whole-number fit there can be tiny.
+   */
   function fit() {
-    const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H)));
+    const fits = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+    const scale = fits >= 3 ? Math.floor(fits) : fits;
     frameEl.style.width = `${VIEW_W * scale}px`;
     frameEl.style.height = `${VIEW_H * scale}px`;
     frameEl.style.setProperty('--px', `${scale}px`);
   }
   window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', () => setTimeout(fit, 100));
   fit();
 
   Sprites.init();
   Input.attach(canvas);
+  Touch.init();
   Input.onAnyInput(() => Sound.unlock());
 
   // Apply settings now and whenever they change.
@@ -48,6 +55,9 @@
     if (Input.pressed('map')) Settings.toggle('map');
     game.scene.update();
     Input.endFrame();
+    // The touch pad only shows while you're actually moving around a level.
+    const s = game.scene;
+    Touch.show(s instanceof PlayScene && !s.paused && !s.dying && !s.fade);
   }
 
   let last = performance.now();

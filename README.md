@@ -42,6 +42,17 @@ then open <http://localhost:8765>.
 Every menu and setting can also be clicked with the mouse, and switches can be clicked too. Gamepads
 work: d-pad or left stick to move, A to confirm, X to turn invisible, Start to pause.
 
+### Phones and tablets
+
+Hold the phone sideways (upright shows a reminder to turn it). Menus are all tap-to-choose. While
+you play, see-through controls sit over the corners of the screen:
+
+- **Movement pad** (bottom left): drag your thumb toward any arrow; diagonals work too.
+- **USE** flips a switch next to you, **HIDE** turns you invisible, and **II** pauses.
+
+On small screens the game stretches to fill the display; on big screens it scales in whole steps
+so every pixel stays the same size.
+
 ### Levels
 
 **Play** opens the level select: one level per screen, browsed with the arrows (keys or the on-screen
@@ -116,13 +127,14 @@ onto one small canvas.
 
 ```
 zombieMazeGame/
-├── index.html              The page: the game canvas and the <script> tags. Scripts share globals,
+├── index.html              The page: the game canvas, mobile settings (no zooming, full-screen when
+│                           added to the home screen) and the <script> tags. Scripts share globals,
 │                           so their order here matters (each file only uses ones loaded before it).
 ├── README.md               This file.
 ├── .gitignore              Files git should skip (macOS .DS_Store, logs, local tool settings).
 ├── css/
-│   └── style.css           Centres the canvas, scales it up in whole steps so pixels stay sharp,
-│                           and draws the optional CRT scanline overlay.
+│   └── style.css           Centres the canvas, draws the optional CRT scanline overlay, and styles
+│                           the touch controls and the "turn your phone sideways" reminder.
 └── js/
     ├── config.js           Every tuning number in one place: speeds, hearts, timings, the 10 levels
     │                       (size, seed, keys, zombies), the colour themes and their hazards, the
@@ -137,8 +149,11 @@ zombieMazeGame/
     │                       theme, hazards, decorations and icons.
     ├── audio.js            Chiptune sound effects and music generated live with WebAudio, including
     │                       the tempo speed-up and the shark chase song.
-    ├── input.js            Keyboard, mouse/touch and gamepad, turned into actions such as "up",
-    │                       "confirm" or "pause" so the rest of the game doesn't care which was used.
+    ├── input.js            Keyboard, mouse/touch, gamepad and the touch controls, turned into actions
+    │                       such as "up", "confirm" or "pause" so the rest of the game doesn't care
+    │                       which was used. Also picks keyboard or touch wording for on-screen hints.
+    ├── touch.js            The see-through on-screen movement pad and USE / HIDE / pause buttons
+    │                       shown on phones and tablets during a level.
     ├── settings.js         The minimap, sound and CRT toggles shared by Settings and the pause menu,
     │                       and the debug-mode switches (full light, damage, click to walk).
     ├── level.js            Builds one level from its config: the tile grid, themed zones, keys,
@@ -158,8 +173,9 @@ zombieMazeGame/
     │   ├── menus.js        The title screen (pixel fade-in, theme parade), the story, settings and debug.
     │   └── levels.js       The level select, the How to Play briefing before each level, Game Over,
     │                       and the results screen with initials entry and the best-times table.
-    └── main.js             Starts everything: sets up the canvas, runs the game at a fixed 60
-                            updates a second, and switches between scenes.
+    └── main.js             Starts everything: scales the canvas to the screen, runs the game at a
+                            fixed 60 updates a second, switches between scenes, and shows the touch
+                            controls only while a level is being played.
 ```
 
 ### Notes for tinkering

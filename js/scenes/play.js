@@ -371,7 +371,7 @@ class PlayScene {
       const steps = Math.abs(p.tx - sw.fx) + Math.abs(p.ty - sw.fy);
       const onSwitch = (pt) => pt && pt.y > HUD_H && toTile(pt.x + this.camX) === sw.x && toTile(pt.y + this.camY - HUD_H) === sw.y;
       if (onSwitch(Input.pointer)) Input.wantPointerCursor();
-      if (steps <= 1) this.prompt = 'PRESS E OR CLICK THE SWITCH';
+      if (steps <= 1) this.prompt = Input.say('PRESS E OR CLICK THE SWITCH', 'TAP USE OR TAP THE SWITCH');
       const clicked = onSwitch(click);
       if ((steps <= 1 && Input.pressed('confirm')) || (clicked && steps <= 3)) {
         door.open = true;
@@ -626,7 +626,7 @@ class PlayScene {
       const notes = [];
       if (Debug.get('fullLight')) notes.push('FULL LIGHT');
       if (!Debug.get('damage')) notes.push('NO DAMAGE');
-      if (Debug.get('clickWalk')) notes.push('CLICK TO WALK');
+      if (Debug.get('clickWalk')) notes.push(Input.say('CLICK TO WALK', 'TAP TO WALK'));
       PixelFont.draw(ctx, ['DEBUG', ...notes].join('  '), 4, y + 12, { color: UI.blue, outline: UI.black });
     }
     if (this.toast) this.drawToast(ctx, this.toast.text, this.toast.color, this.toast.t);
@@ -741,7 +741,7 @@ class PlayScene {
     Hud.panel(ctx, x, y, w, h, THEMES[this.zoneTheme].accent);
     PixelFont.draw(ctx, 'PAUSED', VIEW_W / 2, y + 9, { color: UI.white, align: 'center', scale: 2 });
     drawMenu(ctx, items, this.pauseMenu.index, menuY, this.frame);
-    PixelFont.draw(ctx, 'ESC OR CLICK II TO RESUME', VIEW_W / 2, y + h - 15, { color: UI.grey, align: 'center' });
+    PixelFont.draw(ctx, Input.say('ESC OR CLICK II TO RESUME', 'TAP II TO RESUME'), VIEW_W / 2, y + h - 15, { color: UI.grey, align: 'center' });
     this.drawPauseButton(ctx); // stays visible (and clickable) above the dimmed screen
   }
 

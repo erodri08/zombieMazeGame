@@ -114,7 +114,7 @@ class LevelSelectScene {
     PixelFont.draw(ctx, bestText, cx, 126, { color: best ? UI.yellow : UI.grey, align: 'center' });
 
     if (ox === 0) drawMenu(ctx, ['PLAY'], 0, SELECT_PLAY_Y, this.frame);
-    const hint = this.lockedMsg > 0 ? 'BEAT THIS LEVEL TO UNLOCK THE NEXT ONE' : '← → CHOOSE   ENTER PLAY';
+    const hint = this.lockedMsg > 0 ? 'BEAT THIS LEVEL TO UNLOCK THE NEXT ONE' : Input.say('← → CHOOSE   ENTER PLAY', 'TAP < > TO CHOOSE');
     PixelFont.draw(ctx, hint, cx, 172, { color: this.lockedMsg > 0 ? UI.red : UI.grey, align: 'center' });
 
     // Arrows either side, and a dot per level along the bottom.
@@ -180,10 +180,10 @@ function briefingLines(index) {
     if (t.jets) lines.push([s.themeIcon.wind, 'WIND JETS IN THE WALLS BLOW YOU OVER THE HEDGES.', t.accent]);
     if (t.shoot === 'zap') lines.push([s.zombies.electric.right[0], 'ELECTRIC ZOMBIES ZAP YOU UP CLOSE (1/4 HEART).', t.accent]);
     if (t.fall === 'strike') lines.push([s.themeIcon.electric, 'SPARKS ON THE GROUND MEAN LIGHTNING. MOVE!', t.accent]);
-    if (cfg.doors) lines.push([s.switchOff, 'LOCKED DOOR? FIND ITS SWITCH. PRESS E OR CLICK IT.', '#f0ff40']);
+    if (cfg.doors) lines.push([s.switchOff, Input.say('LOCKED DOOR? FIND ITS SWITCH. PRESS E OR CLICK IT.', 'LOCKED DOOR? FIND ITS SWITCH AND TAP USE BESIDE IT.'), '#f0ff40']);
   }
   const me = theme === 'water' ? s.playerSnorkel : s.player;
-  lines.push([me.down[0], 'CORNERED? SHIFT MAKES YOU INVISIBLE FOR 3 SECONDS.', UI.blue]);
+  lines.push([me.down[0], Input.say('CORNERED? SHIFT MAKES YOU INVISIBLE FOR 3 SECONDS.', 'CORNERED? HIDE MAKES YOU INVISIBLE FOR 3 SECONDS.'), UI.blue]);
   return lines;
 }
 
@@ -229,9 +229,12 @@ class BriefingScene {
       PixelFont.draw(ctx, text, 42, y, { color });
     });
 
-    PixelFont.draw(ctx, 'MOVE: ARROWS/WASD   HIDE: SHIFT   PAUSE: ESC', VIEW_W / 2, 170, { color: UI.grey, align: 'center' });
+    const controls = Input.say('MOVE: ARROWS/WASD   HIDE: SHIFT   PAUSE: ESC', 'MOVE: PAD   HIDE: HIDE BUTTON   PAUSE: II');
+    PixelFont.draw(ctx, controls, VIEW_W / 2, 170, { color: UI.grey, align: 'center' });
     if ((this.frame >> 4) % 2 === 0) {
-      const prompt = this.resume ? 'PRESS ENTER OR CLICK TO GO BACK' : 'PRESS ENTER OR CLICK TO START';
+      const prompt = this.resume
+        ? Input.say('PRESS ENTER OR CLICK TO GO BACK', 'TAP TO GO BACK')
+        : Input.say('PRESS ENTER OR CLICK TO START', 'TAP TO START');
       PixelFont.draw(ctx, prompt, VIEW_W / 2, 188, { color: UI.yellow, align: 'center' });
     }
   }
@@ -390,7 +393,7 @@ class ResultsScene {
           ctx.fillRect(x, ResultsScene.LETTER_Y + 24, 15, 2);
         }
       });
-      PixelFont.draw(ctx, '↑↓ LETTER  ←→ MOVE  ENTER OK', VIEW_W / 2, 134, { color: UI.grey, align: 'center' });
+      PixelFont.draw(ctx, Input.say('↑↓ LETTER  ←→ MOVE  ENTER OK', 'TAP THE TOP OR BOTTOM OF A LETTER'), VIEW_W / 2, 134, { color: UI.grey, align: 'center' });
       drawMenu(ctx, ['DONE'], 0, ResultsScene.DONE_Y, this.frame);
       return;
     }
