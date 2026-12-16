@@ -521,14 +521,11 @@ const Sprites = (() => {
         }
         break;
       }
-      case 'puddle':
-        if (rng.chance(0.6)) {
-          g.fillStyle = t.mortar;
-          const x = rng.int(9), y = 3 + rng.int(9);
-          px(x + 1, y, 5, 1); px(x, y + 1, 7, 2); px(x + 1, y + 3, 5, 1);
-          g.fillStyle = t.speck;
-          px(x + 2, y + 1, 2, 1);
-        }
+      case 'puddle': // soft, uneven mud: a few low smudges rather than dark holes
+        g.fillStyle = t.lo;
+        for (let i = 0; i < 3; i++) px(rng.int(TILE - 4), rng.int(TILE - 1), 2 + rng.int(3), 1);
+        g.fillStyle = t.speck;
+        for (let i = 0; i < 2; i++) px(rng.int(TILE - 3), rng.int(TILE), 3, 1);
         break;
       case 'flag': // flagstones
         g.fillStyle = t.mortar;
