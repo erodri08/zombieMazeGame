@@ -53,3 +53,24 @@ const Settings = (() => {
     },
   };
 })();
+
+// =============================================================================
+//  Debug mode (Settings > DEBUG): a testing aid. While it's on, every level is
+//  unlocked, and levels are played with these switches. Times from a debug run
+//  aren't saved and don't unlock anything. Going back to the title ends it.
+// =============================================================================
+const Debug = (() => {
+  const OPTIONS = [
+    { key: 'fullLight', label: 'FULL LIGHT' },    // light the whole maze instead of just the flashlight
+    { key: 'damage',    label: 'DAMAGE' },        // OFF: nothing can hurt you
+    { key: 'clickWalk', label: 'CLICK TO WALK' }, // click a spot in the maze to walk there
+  ];
+  const values = { fullLight: true, damage: false, clickWalk: true };
+  return {
+    active: false,
+    get: (key) => values[key],
+    toggle: (key) => { values[key] = !values[key]; },
+    options: () => OPTIONS,
+    labels: () => OPTIONS.map((o) => `${o.label}: ${values[o.key] ? 'ON' : 'OFF'}`),
+  };
+})();

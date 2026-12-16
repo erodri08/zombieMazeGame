@@ -22,7 +22,7 @@ class Player {
     this.flight = null;      // set while a wind jet carries you over a hedge
     this.jetCooldown = 0;
     this.snorkel = false;    // drawn with goggles and snorkel underwater
-    this.path = null;        // easy mode: tiles to walk through after a click
+    this.path = null;        // debug click-to-walk: tiles to walk through after a click
   }
 
   get tx() { return toTile(this.x); }

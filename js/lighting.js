@@ -36,7 +36,7 @@ class Lighting {
   /**
    * Recalculate light for every tile in view. `lights` are extra sources
    * such as fires and lightning: [{x, y, r}] in world pixels, r in tiles.
-   * `fullBright` (easy mode) lights and reveals the whole level.
+   * `fullBright` (debug mode's FULL LIGHT) lights and reveals the whole level.
    */
   compute(level, player, camX, camY, radius, fullBright = false, lights = []) {
     // One spare tile on every side so screen shake never reveals unlit tiles.

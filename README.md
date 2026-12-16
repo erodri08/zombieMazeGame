@@ -91,10 +91,14 @@ initials if you made the board.
   The **pause menu** has those plus the minimap, which starts ON in every level (M hides it).
 - Pause with Esc / P or the small **II button** in the status bar. Every option is clickable, and
   **Back to home** returns to the title screen.
-- **Debug** (in Settings) is a testing aid: it opens the level select with every level unlocked,
-  and every level you start from there is in **easy mode**: the whole maze is lit, nothing hurts
-  you, and you can click anywhere in the maze to walk there. Easy-mode times aren't saved and
-  don't unlock levels. Going back to the title screen leaves debug mode.
+- **Debug** (in Settings) is a testing aid. Its screen has three switches, also in the pause menu
+  during a debug run:
+  - **Full light:** light the whole maze instead of just the flashlight (default ON).
+  - **Damage:** whether anything can hurt you (default OFF).
+  - **Click to walk:** click anywhere in the maze to walk there (default ON).
+
+  **Choose level** then opens the level select with every level unlocked. Debug times aren't
+  saved and don't unlock levels. Going back to the title screen leaves debug mode.
 
 ---
 
@@ -135,11 +139,12 @@ zombieMazeGame/
     │                       the tempo speed-up and the shark chase song.
     ├── input.js            Keyboard, mouse/touch and gamepad, turned into actions such as "up",
     │                       "confirm" or "pause" so the rest of the game doesn't care which was used.
-    ├── settings.js         The minimap, sound and CRT toggles shared by Settings and the pause menu.
+    ├── settings.js         The minimap, sound and CRT toggles shared by Settings and the pause menu,
+    │                       and the debug-mode switches (full light, damage, click to walk).
     ├── level.js            Builds one level from its config: the tile grid, themed zones, keys,
     │                       hearts, exit, cure, doors and switches, wind jets and decorations, plus
     │                       path-finding and line-of-sight checks used by zombies and the shark.
-    ├── entities.js         Things that move: the player (including easy mode's click-to-walk),
+    ├── entities.js         Things that move: the player (including debug mode's click-to-walk),
     │                       zombies, the shark, ice and electric shots, and particle effects.
     ├── hazards.js          Level dangers (falling rocks, quicksand, lightning strikes, fires) and
     │                       the drifting background particles that give each theme its mood.
@@ -150,7 +155,7 @@ zombieMazeGame/
     ├── scenes/             Each screen of the game is a "scene" with update() and draw().
     │   ├── play.js         The game itself: one attempt at a level, movement, hazards, damage,
     │   │                   pickups, the shark, switches, the pause menu and drawing the maze.
-    │   ├── menus.js        The title screen (pixel fade-in, theme parade), the story and settings.
+    │   ├── menus.js        The title screen (pixel fade-in, theme parade), the story, settings and debug.
     │   └── levels.js       The level select, the How to Play briefing before each level, Game Over,
     │                       and the results screen with initials entry and the best-times table.
     └── main.js             Starts everything: sets up the canvas, runs the game at a fixed 60

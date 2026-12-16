@@ -4,10 +4,10 @@
 //  have the cure (final level only).
 // =============================================================================
 class Run {
-  /** `easy` (debug mode only): the whole maze is lit, nothing hurts, and you can click to walk. */
-  constructor(index, easy = false) {
+  /** `debug`: played in debug mode, using the Debug switches; the time isn't saved. */
+  constructor(index, debug = false) {
     this.index = index;
-    this.easy = easy;
+    this.debug = debug;
     this.hearts = START_HEARTS;
     this.frames = 0;
     this.penaltyMs = 0;
@@ -23,10 +23,12 @@ class Run {
 // =============================================================================
 const PAUSE_ITEMS_BEFORE = ['RESUME', 'HOW TO PLAY'];
 const PAUSE_ITEMS_AFTER = ['RESTART LEVEL', 'BACK TO HOME'];
-const PAUSE_PANEL = { w: 210, h: 150 };
-PAUSE_PANEL.x = (VIEW_W - PAUSE_PANEL.w) / 2;
-PAUSE_PANEL.y = (VIEW_H - PAUSE_PANEL.h) / 2;
-const PAUSE_MENU_Y = PAUSE_PANEL.y + 32;
+/** The pause panel, sized to fit `rows` menu items; `menuY` is where the first item sits. */
+function pausePanel(rows) {
+  const w = 210, h = rows * MENU_ROW + 59;
+  const x = (VIEW_W - w) / 2, y = Math.round((VIEW_H - h) / 2);
+  return { x, y, w, h, menuY: y + 32 };
+}
 
 // Small pause button in the status bar, just left of the level number.
 const PAUSE_BUTTON = { x: 257, y: 2, w: 12, h: 12 };
@@ -117,7 +119,8 @@ class PlayScene {
     Sound.setTempo(this.musicTempo());
     const L = this.level, p = this.player;
     p.snorkel = this.zoneTheme === 'water';
-    if (this.run.easy) this.handleClickToMove();
+    if (this.debugOn('clickWalk')) this.handleClickToMove();
+    else p.path = null; // switched off mid-walk
     p.update(L);
     L.visit(p.tx, p.ty);
     if (Input.pressed('invis')) this.turnInvisible();
@@ -148,7 +151,10 @@ class PlayScene {
   }
 
   /** Pause menu: resume, how to play, the settings toggles, restart, quit. */
-  pauseItems() { return [...PAUSE_ITEMS_BEFORE, ...Settings.labels(true), ...PAUSE_ITEMS_AFTER]; }
+  pauseItems() {
+    const debug = this.run.debug ? Debug.labels() : [];
+    return [...PAUSE_ITEMS_BEFORE, ...Settings.labels(true), ...debug, ...PAUSE_ITEMS_AFTER];
+  }
 
   updatePause() {
     this.frame++;
@@ -158,13 +164,19 @@ class PlayScene {
       return;
     }
     const items = this.pauseItems();
-    const choice = items[menuInput(this.pauseMenu, items, PAUSE_MENU_Y)];
+    const choice = items[menuInput(this.pauseMenu, items, pausePanel(items.length).menuY)];
     if (choice === undefined) return;
     if (choice === 'RESUME') this.paused = false;
     else if (choice === 'HOW TO PLAY') this.game.setScene(new BriefingScene(this.game, this.run.index, this));
-    else if (choice === 'RESTART LEVEL') this.game.setScene(new PlayScene(this.game, new Run(this.run.index, this.run.easy)));
+    else if (choice === 'RESTART LEVEL') this.game.setScene(new PlayScene(this.game, new Run(this.run.index, this.run.debug)));
     else if (choice === 'BACK TO HOME') this.game.setScene(new TitleScene(this.game));
-    else Settings.toggle(Settings.options(true)[this.pauseMenu.index - PAUSE_ITEMS_BEFORE.length].key);
+    else {
+      // One of the toggles: the settings first, then (in debug runs) the debug switches.
+      const settings = Settings.options(true);
+      const i = this.pauseMenu.index - PAUSE_ITEMS_BEFORE.length;
+      if (i < settings.length) Settings.toggle(settings[i].key);
+      else Debug.toggle(Debug.options()[i - settings.length].key);
+    }
   }
 
   updateFade() {
@@ -228,7 +240,7 @@ class PlayScene {
 
   /** Lose `amount` hearts (1 for most things, 0.25 for ice and sparks). */
   damage(amount) {
-    if (this.run.easy || this.dying) return;
+    if ((this.run.debug && !Debug.get('damage')) || this.dying) return;
     const p = this.player;
     this.run.hearts = Math.max(0, Math.round((this.run.hearts - amount) * 4) / 4);
     p.hurt(amount < 1 ? SMALL_HIT_INVULN : INVULN_FRAMES);
@@ -296,7 +308,7 @@ class PlayScene {
 
   finish() {
     if (this.fade) return;
-    if (!this.run.easy) Progress.complete(this.run.index); // debug runs don't unlock anything
+    if (!this.run.debug) Progress.complete(this.run.index); // debug runs don't unlock anything
     this.fade = 30;
     Sound.stopSong();
     Sound.sfx('win');
@@ -311,8 +323,11 @@ class PlayScene {
     return { x, y };
   }
 
-  // ------------------------------------------------------ easy mode ----
-  /** Easy mode: click (or tap) a spot in the maze and the player walks there. */
+  // ----------------------------------------------------- debug mode ----
+  /** Is this Debug switch on for this run? (Always false outside debug mode.) */
+  debugOn(key) { return this.run.debug && Debug.get(key); }
+
+  /** Debug mode: click (or tap) a spot in the maze and the player walks there. */
   handleClickToMove() {
     const L = this.level, p = this.player;
     if (['up', 'down', 'left', 'right'].some((a) => Input.held(a))) { p.path = null; return; } // the keys take over
@@ -549,7 +564,7 @@ class PlayScene {
     const flicker = Math.random() < 0.03 ? -0.6 : 0;
     const radius = L.cfg.light + (this.run.hasCure ? 1 : 0) + flicker;
     const lights = [...this.fires, ...this.hazards].map((h) => ({ x: h.x, y: h.y, r: h.light }));
-    this.lighting.compute(L, p, this.camX, this.camY, radius, this.run.easy, lights);
+    this.lighting.compute(L, p, this.camX, this.camY, radius, this.debugOn('fullLight'), lights);
 
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -606,7 +621,14 @@ class PlayScene {
     if (this.shark && !this.shark.leaving && (this.frame >> 3) % 2) {
       PixelFont.draw(ctx, `SHARK! ${Math.ceil(this.shark.timer / 60)}`, 4, y, { color: UI.red, outline: UI.black });
     }
-    if (this.run.easy) PixelFont.draw(ctx, 'EASY MODE - CLICK TO WALK', 4, y + 12, { color: UI.blue, outline: UI.black });
+    if (this.run.debug) {
+      // List whatever differs from normal play.
+      const notes = [];
+      if (Debug.get('fullLight')) notes.push('FULL LIGHT');
+      if (!Debug.get('damage')) notes.push('NO DAMAGE');
+      if (Debug.get('clickWalk')) notes.push('CLICK TO WALK');
+      PixelFont.draw(ctx, ['DEBUG', ...notes].join('  '), 4, y + 12, { color: UI.blue, outline: UI.black });
+    }
     if (this.toast) this.drawToast(ctx, this.toast.text, this.toast.color, this.toast.t);
     else if (this.prompt) this.drawToast(ctx, this.prompt, UI.white, 99);
   }
@@ -714,10 +736,11 @@ class PlayScene {
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.globalAlpha = 1;
-    const { x, y, w, h } = PAUSE_PANEL;
+    const items = this.pauseItems();
+    const { x, y, w, h, menuY } = pausePanel(items.length);
     Hud.panel(ctx, x, y, w, h, THEMES[this.zoneTheme].accent);
     PixelFont.draw(ctx, 'PAUSED', VIEW_W / 2, y + 9, { color: UI.white, align: 'center', scale: 2 });
-    drawMenu(ctx, this.pauseItems(), this.pauseMenu.index, PAUSE_MENU_Y, this.frame);
+    drawMenu(ctx, items, this.pauseMenu.index, menuY, this.frame);
     PixelFont.draw(ctx, 'ESC OR CLICK II TO RESUME', VIEW_W / 2, y + h - 15, { color: UI.grey, align: 'center' });
     this.drawPauseButton(ctx); // stays visible (and clickable) above the dimmed screen
   }

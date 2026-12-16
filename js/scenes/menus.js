@@ -100,7 +100,7 @@ class TitleScene {
     this.index = 0;
     this.frame = 0;
     this.jitter = 0;
-    game.debug = false; // back home leaves debug mode (Settings > DEBUG)
+    Debug.active = false; // back home leaves debug mode (Settings > DEBUG)
     // The very first time the title appears, it fades in pixel by pixel.
     this.reveal = game.booted ? 1 : 0;
     game.booted = true;
@@ -295,9 +295,7 @@ class SettingsScene {
     if (choice === undefined) return;
     if (choice === 'BACK') this.game.setScene(new TitleScene(this.game));
     else if (choice === 'DEBUG') {
-      // Testing aid: every level unlocked, and every level played in easy mode.
-      this.game.debug = true;
-      this.game.setScene(new LevelSelectScene(this.game, 0));
+      this.game.setScene(new DebugScene(this.game));
     } else Settings.toggle(Settings.options(false)[this.index].key);
   }
 
@@ -311,8 +309,51 @@ class SettingsScene {
   }
 }
 
+// --------------------------------------------------------------- debug ----
+/** Settings > DEBUG: pick the debug switches, then choose any level to test. */
+class DebugScene {
+  constructor(game) {
+    this.game = game;
+    this.index = 0;
+    this.frame = 0;
+  }
+
+  items() { return [...Debug.labels(), 'CHOOSE LEVEL', 'BACK']; }
+
+  update() {
+    this.frame++;
+    const back = () => this.game.setScene(new SettingsScene(this.game));
+    if (backPressed()) {
+      Sound.sfx('select');
+      back();
+      return;
+    }
+    const items = this.items();
+    const choice = items[menuInput(this, items, SETTINGS_MENU_Y)];
+    if (choice === undefined) return;
+    if (choice === 'BACK') back();
+    else if (choice === 'CHOOSE LEVEL') {
+      Debug.active = true; // every level unlocked until you go back to the title
+      this.game.setScene(new LevelSelectScene(this.game, 0));
+    } else Debug.toggle(Debug.options()[this.index].key);
+  }
+
+  draw(ctx) {
+    ctx.fillStyle = UI.black;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    drawBrickFrame(ctx, 'stone');
+    PixelFont.draw(ctx, 'DEBUG', VIEW_W / 2, 28, { color: UI.blue, align: 'center', scale: 2, shadow: UI.dark });
+    drawMenu(ctx, this.items(), this.index, SETTINGS_MENU_Y, this.frame);
+    const note = (text, y) => PixelFont.draw(ctx, text, VIEW_W / 2, y, { color: UI.grey, align: 'center' });
+    note('FOR TESTING: EVERY LEVEL IS UNLOCKED.', 140);
+    note('TIMES ARE NOT SAVED AND NOTHING NEW UNLOCKS.', 151);
+    note('THESE CAN ALSO BE CHANGED FROM THE PAUSE MENU.', 168);
+  }
+}
+
+/** Small print under the settings list. */
 function drawSettingsNotes(ctx, y) {
-  PixelFont.draw(ctx, 'DEBUG UNLOCKS EVERY LEVEL IN EASY MODE: NO DAMAGE,', VIEW_W / 2, y, { color: UI.grey, align: 'center' });
-  PixelFont.draw(ctx, 'FULL LIGHT, CLICK TO WALK. TIMES ARE NOT SAVED.', VIEW_W / 2, y + 11, { color: UI.grey, align: 'center' });
+  PixelFont.draw(ctx, 'DEBUG: TEST ANY LEVEL WITH FULL LIGHT,', VIEW_W / 2, y, { color: UI.grey, align: 'center' });
+  PixelFont.draw(ctx, 'NO DAMAGE OR CLICK TO WALK.', VIEW_W / 2, y + 11, { color: UI.grey, align: 'center' });
   PixelFont.draw(ctx, 'SHORTCUTS: M MAP   N SOUND   C CRT', VIEW_W / 2, y + 28, { color: UI.grey, align: 'center' });
 }
