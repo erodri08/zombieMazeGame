@@ -22,6 +22,7 @@ class Player {
     this.flight = null;      // set while a wind jet carries you over a hedge
     this.jetCooldown = 0;
     this.snorkel = false;    // drawn with goggles and snorkel underwater
+    this.path = null;        // easy mode: tiles to walk through after a click
   }
 
   get tx() { return toTile(this.x); }
@@ -39,6 +40,7 @@ class Player {
 
     const ix = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
     const iy = (Input.held('down') ? 1 : 0) - (Input.held('up') ? 1 : 0);
+    if (!ix && !iy && this.path) return this.followPath(level);
     this.moving = ix !== 0 || iy !== 0;
 
     if (ix) this.facing = ix > 0 ? 'right' : 'left';
@@ -52,6 +54,30 @@ class Player {
     if (this.moving) this.walkTime++;
   }
 
+  /**
+   * Easy mode's click-to-walk: head for the centre of the next tile on the
+   * path. Every tile on it is open, so this needs no wall checks.
+   */
+  followPath(level) {
+    const next = this.path[0];
+    if (!next || level.blocksPlayer(next.x, next.y)) { this.path = null; this.moving = false; return; }
+    const dx = tileCentre(next.x) - this.x, dy = tileCentre(next.y) - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (Math.abs(dx) > Math.abs(dy)) this.facing = dx > 0 ? 'right' : 'left';
+    else if (dy) this.facing = dy > 0 ? 'down' : 'up';
+    if (dist <= PLAYER_SPEED) {
+      this.x += dx;
+      this.y += dy;
+      this.path.shift();
+      if (!this.path.length) this.path = null;
+    } else {
+      this.x += (dx / dist) * PLAYER_SPEED;
+      this.y += (dy / dist) * PLAYER_SPEED;
+    }
+    this.moving = true;
+    this.walkTime++;
+  }
+
   /** Turn invisible. Returns false if it's still recharging. */
   hide() {
     if (!this.canHide) return false;
@@ -63,6 +89,7 @@ class Player {
   /** Blown by a wind jet: fly in an arc to the centre of tile (tx, ty). */
   launch(tx, ty) {
     this.flight = { x0: this.x, y0: this.y, x1: tileCentre(tx), y1: tileCentre(ty), t: 0 };
+    this.path = null;
   }
 
   updateFlight() {

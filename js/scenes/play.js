@@ -4,13 +4,14 @@
 //  have the cure (final level only).
 // =============================================================================
 class Run {
-  constructor(index) {
+  /** `easy` (debug mode only): the whole maze is lit, nothing hurts, and you can click to walk. */
+  constructor(index, easy = false) {
     this.index = index;
+    this.easy = easy;
     this.hearts = START_HEARTS;
     this.frames = 0;
     this.penaltyMs = 0;
     this.continues = 0;
-    this.usedEasy = false;   // set if easy mode was on at any point; keeps it off the leaderboard
     this.hasCure = false;
   }
   get cfg() { return LEVELS[this.index]; }
@@ -21,8 +22,8 @@ class Run {
 //  The main gameplay scene.
 // =============================================================================
 const PAUSE_ITEMS_BEFORE = ['RESUME', 'HOW TO PLAY'];
-const PAUSE_ITEMS_AFTER = ['RESTART LEVEL', 'LEVEL SELECT'];
-const PAUSE_PANEL = { w: 210, h: 164 };
+const PAUSE_ITEMS_AFTER = ['RESTART LEVEL', 'BACK TO HOME'];
+const PAUSE_PANEL = { w: 210, h: 150 };
 PAUSE_PANEL.x = (VIEW_W - PAUSE_PANEL.w) / 2;
 PAUSE_PANEL.y = (VIEW_H - PAUSE_PANEL.h) / 2;
 const PAUSE_MENU_Y = PAUSE_PANEL.y + 32;
@@ -37,6 +38,7 @@ class PlayScene {
     this.run = run;
     const L = (this.level = new Level(run.index));
     this.lighting = new Lighting();
+    Settings.set('map', true); // every level starts with the minimap on (M hides it)
     this.ambience = new Ambience();
     this.effects = new Effects();
     this.player = new Player(tileCentre(1), tileCentre(L.entry.y), 'right');
@@ -75,7 +77,13 @@ class PlayScene {
 
   startMusic() {
     Sound.setTempo(this.musicTempo());
-    Sound.playSong(this.run.hasCure ? 'heal' : this.level.cfg.final ? 'final' : 'dungeon');
+    Sound.playSong(this.songName());
+  }
+
+  songName() {
+    if (this.run.hasCure) return 'heal';
+    if (this.shark && !this.shark.leaving) return 'shark';
+    return this.level.cfg.final ? 'final' : 'dungeon';
   }
 
   musicTempo() {
@@ -98,7 +106,6 @@ class PlayScene {
       Sound.sfx('pause');
       return;
     }
-    if (Settings.get('easy')) this.run.usedEasy = true;
     if (this.dying > 0) {
       this.effects.update();
       if (--this.dying === 0) this.game.setScene(new GameOverScene(this.game, this));
@@ -110,6 +117,7 @@ class PlayScene {
     Sound.setTempo(this.musicTempo());
     const L = this.level, p = this.player;
     p.snorkel = this.zoneTheme === 'water';
+    if (this.run.easy) this.handleClickToMove();
     p.update(L);
     L.visit(p.tx, p.ty);
     if (Input.pressed('invis')) this.turnInvisible();
@@ -129,7 +137,7 @@ class PlayScene {
     this.updateHazards();
     this.updateFires();
     this.effects.update();
-    this.ambience.update(this.zoneTheme);
+    this.ambience.update(this.zoneTheme, () => this.litFloorSpot());
     this.handleExit();
 
     if (this.finishTimer > 0 && --this.finishTimer === 0) this.finish();
@@ -140,7 +148,7 @@ class PlayScene {
   }
 
   /** Pause menu: resume, how to play, the settings toggles, restart, quit. */
-  pauseItems() { return [...PAUSE_ITEMS_BEFORE, ...Settings.labels(), ...PAUSE_ITEMS_AFTER]; }
+  pauseItems() { return [...PAUSE_ITEMS_BEFORE, ...Settings.labels(true), ...PAUSE_ITEMS_AFTER]; }
 
   updatePause() {
     this.frame++;
@@ -154,9 +162,9 @@ class PlayScene {
     if (choice === undefined) return;
     if (choice === 'RESUME') this.paused = false;
     else if (choice === 'HOW TO PLAY') this.game.setScene(new BriefingScene(this.game, this.run.index, this));
-    else if (choice === 'RESTART LEVEL') this.game.setScene(new PlayScene(this.game, new Run(this.run.index)));
-    else if (choice === 'LEVEL SELECT') this.game.setScene(new LevelSelectScene(this.game, this.run.index));
-    else Settings.toggle(Settings.OPTIONS[this.pauseMenu.index - PAUSE_ITEMS_BEFORE.length].key);
+    else if (choice === 'RESTART LEVEL') this.game.setScene(new PlayScene(this.game, new Run(this.run.index, this.run.easy)));
+    else if (choice === 'BACK TO HOME') this.game.setScene(new TitleScene(this.game));
+    else Settings.toggle(Settings.options(true)[this.pauseMenu.index - PAUSE_ITEMS_BEFORE.length].key);
   }
 
   updateFade() {
@@ -220,7 +228,7 @@ class PlayScene {
 
   /** Lose `amount` hearts (1 for most things, 0.25 for ice and sparks). */
   damage(amount) {
-    if (Settings.get('easy') || this.dying) return;
+    if (this.run.easy || this.dying) return;
     const p = this.player;
     this.run.hearts = Math.max(0, Math.round((this.run.hearts - amount) * 4) / 4);
     p.hurt(amount < 1 ? SMALL_HIT_INVULN : INVULN_FRAMES);
@@ -288,10 +296,54 @@ class PlayScene {
 
   finish() {
     if (this.fade) return;
-    Progress.complete(this.run.index);
+    if (!this.run.easy) Progress.complete(this.run.index); // debug runs don't unlock anything
     this.fade = 30;
     Sound.stopSong();
     Sound.sfx('win');
+  }
+
+  /** A random point on lit floor near the player, in the zone you're in, or null. */
+  litFloorSpot() {
+    const L = this.level, p = this.player, reach = 4 * TILE;
+    const x = p.x + (Math.random() * 2 - 1) * reach, y = p.y + (Math.random() * 2 - 1) * reach;
+    const tx = toTile(x), ty = toTile(y);
+    if (L.isWallTile(tx, ty) || !this.lighting.isLit(tx, ty) || L.themeNameAt(tx, ty) !== this.zoneTheme) return null;
+    return { x, y };
+  }
+
+  // ------------------------------------------------------ easy mode ----
+  /** Easy mode: click (or tap) a spot in the maze and the player walks there. */
+  handleClickToMove() {
+    const L = this.level, p = this.player;
+    if (['up', 'down', 'left', 'right'].some((a) => Input.held(a))) { p.path = null; return; } // the keys take over
+    const click = Input.clicked();
+    if (!click || click.y <= HUD_H || inRect(PAUSE_BUTTON, click)) return;
+    const tx = toTile(click.x + this.camX), ty = toTile(click.y + this.camY - HUD_H);
+    if (L.blocksPlayer(tx, ty) || (tx === p.tx && ty === p.ty)) return;
+    const path = this.findPath(p.tx, p.ty, tx, ty);
+    if (path) p.path = [{ x: p.tx, y: p.ty }, ...path]; // centre up first so you never clip a corner
+  }
+
+  /** Shortest walkable route between two tiles (a list of tiles, start excluded), or null. */
+  findPath(sx, sy, gx, gy) {
+    const L = this.level;
+    const prev = new Int32Array(L.w * L.h).fill(-1);
+    const start = sy * L.w + sx, goal = gy * L.w + gx;
+    const queue = [start];
+    prev[start] = start;
+    for (let head = 0; head < queue.length && prev[goal] < 0; head++) {
+      const i = queue[head], x = i % L.w, y = (i / L.w) | 0;
+      for (const d of DIRS) {
+        const nx = x + d.x, ny = y + d.y, ni = ny * L.w + nx;
+        if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h || prev[ni] >= 0 || L.blocksPlayer(nx, ny)) continue;
+        prev[ni] = i;
+        queue.push(ni);
+      }
+    }
+    if (prev[goal] < 0) return null;
+    const path = [];
+    for (let i = goal; i !== start; i = prev[i]) path.unshift({ x: i % L.w, y: (i / L.w) | 0 });
+    return path;
   }
 
   // ------------------------------------------------- switches and jets ----
@@ -362,6 +414,7 @@ class PlayScene {
     const inWater = !!THEMES[this.zoneTheme].shark;
     if (this.shark) {
       const s = this.shark;
+      const wasLeaving = s.leaving;
       if (this.run.hasCure || !inWater) s.leave();
       const key = p.ty * L.w + p.tx;
       if (key !== this.sharkFrom) {
@@ -370,6 +423,7 @@ class PlayScene {
       }
       s.update(L, p, this.sharkField);
       if (s.dangerous && this.canBeHit() && !p.hidden && Math.abs(s.x - p.x) < 11 && Math.abs(s.y - p.y) < 10) this.damage(1);
+      if (s.leaving && !wasLeaving) this.startMusic(); // the chase is over
       if (s.gone) {
         this.shark = null;
         this.sharkTimer = SHARK_EVERY;
@@ -391,6 +445,7 @@ class PlayScene {
     this.shark = new Shark(at.tx, at.ty, this.sharkZone);
     this.sharkFrom = -1;
     Sound.sfx('shark');
+    this.startMusic();
     this.say('A ZOMBIE SHARK! SWIM FOR IT!', UI.red, 200);
   }
 
@@ -494,7 +549,7 @@ class PlayScene {
     const flicker = Math.random() < 0.03 ? -0.6 : 0;
     const radius = L.cfg.light + (this.run.hasCure ? 1 : 0) + flicker;
     const lights = [...this.fires, ...this.hazards].map((h) => ({ x: h.x, y: h.y, r: h.light }));
-    this.lighting.compute(L, p, this.camX, this.camY, radius, Settings.get('easy'), lights);
+    this.lighting.compute(L, p, this.camX, this.camY, radius, this.run.easy, lights);
 
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -518,7 +573,7 @@ class PlayScene {
     this.lighting.draw(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof Strike) h.draw(ctx, ox, oy);
     this.effects.draw(ctx, ox, oy);
-    this.ambience.draw(ctx);
+    this.ambience.draw(ctx, ox, oy);
     this.drawPointers(ctx, ox, oy);
     this.drawHud(ctx);
 
@@ -551,7 +606,7 @@ class PlayScene {
     if (this.shark && !this.shark.leaving && (this.frame >> 3) % 2) {
       PixelFont.draw(ctx, `SHARK! ${Math.ceil(this.shark.timer / 60)}`, 4, y, { color: UI.red, outline: UI.black });
     }
-    if (Settings.get('easy')) PixelFont.draw(ctx, 'EASY MODE', 4, y + 12, { color: UI.blue, outline: UI.black });
+    if (this.run.easy) PixelFont.draw(ctx, 'EASY MODE - CLICK TO WALK', 4, y + 12, { color: UI.blue, outline: UI.black });
     if (this.toast) this.drawToast(ctx, this.toast.text, this.toast.color, this.toast.t);
     else if (this.prompt) this.drawToast(ctx, this.prompt, UI.white, 99);
   }

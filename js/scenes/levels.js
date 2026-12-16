@@ -34,10 +34,13 @@ const SELECT_LEFT = { x: 6, y: 86, w: 26, h: 36 };
 const SELECT_RIGHT = { x: VIEW_W - 32, y: 86, w: 26, h: 36 };
 const SELECT_BACK = { x: 2, y: 2, w: 48, h: 12 };
 
+/** How many levels you can pick: all of them in debug mode (Settings > DEBUG). */
+const unlockedLevels = (game) => (game.debug ? LEVELS.length : Progress.unlocked);
+
 class LevelSelectScene {
   constructor(game, index = Progress.last) {
     this.game = game;
-    this.index = Math.max(0, Math.min(Progress.unlocked - 1, index));
+    this.index = Math.max(0, Math.min(unlockedLevels(this.game) - 1, index));
     this.frame = 0;
     this.menu = { index: 0 };
     this.lockedMsg = 0;
@@ -68,7 +71,7 @@ class LevelSelectScene {
   move(dir) {
     const next = this.index + dir;
     if (next < 0) return;
-    if (next >= Progress.unlocked) {
+    if (next >= unlockedLevels(this.game)) {
       // Future levels stay hidden until the one before them is beaten.
       if (next < LEVELS.length) { this.lockedMsg = 120; Sound.sfx('hurt'); }
       return;
@@ -115,7 +118,7 @@ class LevelSelectScene {
     PixelFont.draw(ctx, hint, cx, 172, { color: this.lockedMsg > 0 ? UI.red : UI.grey, align: 'center' });
 
     // Arrows either side, and a dot per level along the bottom.
-    const canLeft = this.index > 0, canRight = this.index + 1 < Progress.unlocked;
+    const canLeft = this.index > 0, canRight = this.index + 1 < unlockedLevels(this.game);
     const arrow = (glyph, r, on) => {
       const hover = inRect(r, Input.pointer);
       PixelFont.draw(ctx, glyph, r.x + r.w / 2, r.y + 8, {
@@ -128,10 +131,11 @@ class LevelSelectScene {
     for (let i = 0; i < LEVELS.length; i++) {
       ctx.fillStyle = UI.black;
       ctx.fillRect(dotsX + i * 10 - 1, 203, 8, 8);
-      ctx.fillStyle = i === this.index ? t.accent : i < Progress.unlocked ? UI.light : UI.dark;
+      ctx.fillStyle = i === this.index ? t.accent : i < unlockedLevels(this.game) ? UI.light : UI.dark;
       ctx.fillRect(dotsX + i * 10, 204, 6, 6);
     }
     PixelFont.draw(ctx, '< BACK', 6, 5, { color: inRect(SELECT_BACK, Input.pointer) ? UI.yellow : UI.white, outline: UI.black });
+    if (this.game.debug) PixelFont.draw(ctx, 'DEBUG: EASY MODE', VIEW_W - 6, 5, { color: UI.blue, align: 'right', outline: UI.black });
   }
 
   drawHazard(ctx, cfg, x, y) {
@@ -207,7 +211,7 @@ class BriefingScene {
       this.resume.paused = true;
       this.game.setScene(this.resume);
     } else {
-      this.game.setScene(new PlayScene(this.game, new Run(this.index)));
+      this.game.setScene(new PlayScene(this.game, new Run(this.index, this.game.debug)));
     }
   }
 
@@ -254,7 +258,7 @@ class GameOverScene {
       this.play.revive();
       this.game.setScene(this.play);
     } else if (choice === 'RETRY LEVEL') {
-      this.game.setScene(new PlayScene(this.game, new Run(level)));
+      this.game.setScene(new PlayScene(this.game, new Run(level, this.game.debug)));
     } else if (choice === 'LEVEL SELECT') {
       this.game.setScene(new LevelSelectScene(this.game, level));
     }
@@ -289,7 +293,7 @@ class ResultsScene {
     this.frame = 0;
     this.ms = Math.round(run.timeMs);
     // Easy-mode runs don't go on the leaderboard.
-    this.rank = run.usedEasy ? -1 : LevelScores.rankFor(run.index, this.ms);
+    this.rank = run.easy ? -1 : LevelScores.rankFor(run.index, this.ms);
     this.entering = this.rank >= 0;
     this.highlight = -1;
     this.letters = ['A', 'A', 'A'];
@@ -369,8 +373,8 @@ class ResultsScene {
     PixelFont.draw(ctx, `LEVEL ${run.index + 1} - ${cfg.name}`, VIEW_W / 2, 34, { color: UI.grey, align: 'center' });
     PixelFont.draw(ctx, `TIME  ${Hud.formatTime(this.ms)}`, VIEW_W / 2, 46, { color: UI.white, align: 'center' });
     let note = run.continues ? `CONTINUES USED: ${run.continues} (+30 SEC EACH)` : 'NO CONTINUES. NICE!';
-    if (run.usedEasy) note = 'EASY MODE - TIME NOT RECORDED';
-    PixelFont.draw(ctx, note, VIEW_W / 2, 57, { color: run.usedEasy ? UI.blue : UI.grey, align: 'center' });
+    if (run.easy) note = 'EASY MODE - TIME NOT RECORDED';
+    PixelFont.draw(ctx, note, VIEW_W / 2, 57, { color: run.easy ? UI.blue : UI.grey, align: 'center' });
     if (cfg.final) this.drawCrowd(ctx);
     if (this.frame < 50) return;
 

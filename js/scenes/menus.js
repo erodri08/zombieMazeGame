@@ -100,6 +100,7 @@ class TitleScene {
     this.index = 0;
     this.frame = 0;
     this.jitter = 0;
+    game.debug = false; // back home leaves debug mode (Settings > DEBUG)
     // The very first time the title appears, it fades in pixel by pixel.
     this.reveal = game.booted ? 1 : 0;
     game.booted = true;
@@ -156,9 +157,16 @@ class TitleScene {
     const theme = this.theme, t = THEMES[theme];
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    // When the theme changes the whole screen shakes for a moment, fading out.
+    ctx.save();
+    if (this.jitter > 0) {
+      const amp = Math.ceil(this.jitter / 8);
+      const n = (this.frame >> 1) * 53;
+      ctx.translate((n % (2 * amp + 1)) - amp, ((n >> 2) % (2 * amp + 1)) - amp);
+    }
     drawBrickFrame(ctx, theme);
 
-    // Big letters. They sit still, and shake for a moment when the theme changes.
+    // Big letters. They sit still, and each one shakes on its own when the theme changes.
     // Each letter is 20px wide at this scale; the gap leaves room for the
     // outline and drop shadow so neighbouring letters never touch.
     const word = (text, y, color, shadow, seed) => {
@@ -184,6 +192,7 @@ class TitleScene {
       { color: UI.grey, align: 'center' });
 
     this.drawParade(ctx, theme);
+    ctx.restore();
   }
 
   /** A survivor running from a conga line of this theme's zombies, on a strip of its floor. */
@@ -272,7 +281,7 @@ class SettingsScene {
     this.frame = 0;
   }
 
-  items() { return [...Settings.labels(), 'BACK']; }
+  items() { return [...Settings.labels(false), 'DEBUG', 'BACK']; }
 
   update() {
     this.frame++;
@@ -282,9 +291,14 @@ class SettingsScene {
       return;
     }
     const items = this.items();
-    const choice = menuInput(this, items, SETTINGS_MENU_Y);
-    if (choice === items.length - 1) this.game.setScene(new TitleScene(this.game));
-    else if (choice >= 0) Settings.toggle(Settings.OPTIONS[choice].key);
+    const choice = items[menuInput(this, items, SETTINGS_MENU_Y)];
+    if (choice === undefined) return;
+    if (choice === 'BACK') this.game.setScene(new TitleScene(this.game));
+    else if (choice === 'DEBUG') {
+      // Testing aid: every level unlocked, and every level played in easy mode.
+      this.game.debug = true;
+      this.game.setScene(new LevelSelectScene(this.game, 0));
+    } else Settings.toggle(Settings.options(false)[this.index].key);
   }
 
   draw(ctx) {
@@ -297,9 +311,8 @@ class SettingsScene {
   }
 }
 
-/** Small print under a settings list. */
 function drawSettingsNotes(ctx, y) {
-  PixelFont.draw(ctx, 'EASY MODE LIGHTS THE WHOLE MAZE AND STOPS DAMAGE.', VIEW_W / 2, y, { color: UI.grey, align: 'center' });
-  PixelFont.draw(ctx, 'TIMES SET WITH IT ARE NOT SAVED.', VIEW_W / 2, y + 11, { color: UI.grey, align: 'center' });
+  PixelFont.draw(ctx, 'DEBUG UNLOCKS EVERY LEVEL IN EASY MODE: NO DAMAGE,', VIEW_W / 2, y, { color: UI.grey, align: 'center' });
+  PixelFont.draw(ctx, 'FULL LIGHT, CLICK TO WALK. TIMES ARE NOT SAVED.', VIEW_W / 2, y + 11, { color: UI.grey, align: 'center' });
   PixelFont.draw(ctx, 'SHORTCUTS: M MAP   N SOUND   C CRT', VIEW_W / 2, y + 28, { color: UI.grey, align: 'center' });
 }
