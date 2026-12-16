@@ -175,14 +175,17 @@ const HAZARD_TYPES = { rock: FallingRock, quicksand: Quicksand, strike: Strike }
 
 // =============================================================================
 //  Ambience: drifting screen-space particles that set each theme's mood
-//  (petals, dust, bubbles and fish, snow, embers, gusts, sparks).
+//  (petals, dust, bubbles and fish, snow, embers, gusts, sparks). Mud bubbles
+//  are the exception: they pop on the ground, so they live in the world and
+//  scroll with it, and only on lit mud floor.
 // =============================================================================
 class Ambience {
   constructor() {
     this.parts = [];
   }
 
-  update(theme) {
+  /** `floorSpot()`: a random world point on lit floor near the player, or null. */
+  update(theme, floorSpot) {
     const r = Math.random;
     const add = (p) => this.parts.push(Object.assign({ life: 400, w: 1, h: 1 }, p));
     const top = HUD_H, bottom = VIEW_H;
@@ -194,7 +197,11 @@ class Ambience {
         if (r() < 0.3) add({ x: -2, y: top + r() * (bottom - top), vx: 1 + r(), vy: (r() - 0.5) * 0.2, color: '#d8c090' });
         break;
       case 'mud':
-        if (r() < 0.04) add({ x: r() * VIEW_W, y: top + r() * (bottom - top), vx: 0, vy: 0, color: '#8e6640', life: 24, w: 2, h: 2, pop: true });
+        if (r() < 0.05) {
+          let at = null;
+          for (let tries = 0; tries < 8 && !at; tries++) at = floorSpot(); // most nearby spots are walls
+          if (at) add({ x: at.x, y: at.y, vx: 0, vy: 0, color: '#8e6640', life: 24, w: 2, h: 2, pop: true });
+        }
         break;
       case 'stone':
         if (r() < 0.08) add({ x: r() * VIEW_W, y: top, vx: 0, vy: 0.4 + r() * 0.3, color: '#a0a0a8' });
@@ -225,14 +232,15 @@ class Ambience {
       p.y += p.vy;
       p.life--;
     }
-    this.parts = this.parts.filter((p) => p.life > 0 && p.x > -20 && p.x < VIEW_W + 20 && p.y >= HUD_H - 2 && p.y <= VIEW_H + 2);
+    this.parts = this.parts.filter((p) => p.life > 0 && (p.pop || (p.x > -20 && p.x < VIEW_W + 20 && p.y >= HUD_H - 2 && p.y <= VIEW_H + 2)));
     if (this.parts.length > 160) this.parts.splice(0, this.parts.length - 160);
   }
 
-  draw(ctx) {
+  /** The camera offset (screen = world - offset), for the mud bubbles. */
+  draw(ctx, ox, oy) {
     ctx.globalAlpha = 0.55;
     for (const p of this.parts) {
-      const x = Math.round(p.x), y = Math.round(p.y);
+      const x = Math.round(p.pop ? p.x - ox : p.x), y = Math.round(p.pop ? p.y - oy : p.y);
       ctx.fillStyle = p.color;
       if (p.fish) {
         const d = p.vx > 0 ? 1 : -1;
