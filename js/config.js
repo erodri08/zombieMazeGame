@@ -46,9 +46,9 @@ const SHARK_SPEED    = 0.95;
 const SHOOT_RANGE    = 3;     // tiles: ice and electric zombies fire this close
 const SHOOT_RELOAD   = 120;   // ~2 seconds between shots
 const SHOT_DAMAGE    = 0.25;  // a quarter heart
-const FIRE_EVERY     = 200;   // frames between new fires (Volcanic)
+const FIRE_EVERY     = 300;   // frames between new fires (Volcanic)
 const FIRE_MAX       = 6;
-const FIRE_FRAMES    = 900;   // a fire burns for 15 seconds
+const FIRE_FRAMES    = 480;   // a fire burns for 8 seconds
 const JET_FLIGHT     = 40;    // frames spent flying over a hedge
 
 // Palette shared by UI elements.

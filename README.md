@@ -58,7 +58,7 @@ In levels 1–9, collect every **key** to open the exit. Each level is bigger th
 | 4 | Rocky Terrain | stone | falling grey rocks |
 | 5 | Just Keep Swimming | underwater | a zombie shark hunts you for 15 s every 2 minutes (you wear a snorkel) |
 | 6 | The Glacier | ice | falling ice; zombies throw ice within 3 tiles (1/4 heart, ~2 s reload) |
-| 7 | Volcanic | fire | burning rocks; fires flare up for 15 s, hurt you and light the area |
+| 7 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area |
 | 8 | Windswept | wind | wind jets in the hedges blow you over a wall into another part of the maze |
 | 9 | Zapped | electric | lightning strikes (they light the area), zapping zombies, switches that open doors |
 | 10 | The Cure | all of them | see below |

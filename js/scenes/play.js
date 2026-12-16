@@ -509,7 +509,7 @@ class PlayScene {
     this.hazards.push(new HAZARD_TYPES[kind](target.tx, target.ty, L.themeNameAt(target.tx, target.ty)));
   }
 
-  /** Volcanic: fires flare up near you, burn for 15 seconds, then die down. */
+  /** Volcanic: fires flare up near you, burn for 8 seconds, then die down. */
   updateFires() {
     const p = this.player;
     if (THEMES[this.zoneTheme].fires && --this.fireTimer <= 0) {
