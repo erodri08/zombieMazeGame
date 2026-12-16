@@ -87,12 +87,14 @@ initials if you made the board.
 
 ### Settings and pausing
 
-- **Settings** on the title screen and the **pause menu** both hold the same toggles: minimap,
-  sound, CRT filter and easy mode. Map, sound and CRT are remembered between visits.
-- Pause with Esc / P or the small **II button** in the status bar. Every option is clickable.
-- **Easy mode** is a temporary testing aid: the whole maze is lit and you can't be hurt. It always
-  starts OFF, and a level played with it on isn't saved as a best time. To remove it,
-  delete its entry from `OPTIONS` in `js/settings.js`.
+- **Settings** on the title screen holds sound and the CRT filter, both remembered between visits.
+  The **pause menu** has those plus the minimap, which starts ON in every level (M hides it).
+- Pause with Esc / P or the small **II button** in the status bar. Every option is clickable, and
+  **Back to home** returns to the title screen.
+- **Debug** (in Settings) is a testing aid: it opens the level select with every level unlocked,
+  and every level you start from there is in **easy mode**: the whole maze is lit, nothing hurts
+  you, and you can click anywhere in the maze to walk there. Easy-mode times aren't saved and
+  don't unlock levels. Going back to the title screen leaves debug mode.
 
 ---
 
@@ -103,29 +105,56 @@ then under **Settings → Pages** choose "Deploy from a branch", pick `main` and
 
 ---
 
-## Project Layout
+## File Tree
+
+There are no images, sound files, libraries or build step: everything is plain JavaScript drawn
+onto one small canvas.
 
 ```
-index.html            page + script load order
-css/style.css         pixel-perfect scaling and the CRT filter
-js/
-  config.js           tuning numbers, the 10 levels, colour themes, final-level layout, story text
-  font.js             5x7 bitmap font renderer with word wrap
-  maze.js             seeded RNG + maze generator (recursive backtracker, braiding, shaped masks)
-  storage.js          saved progress (unlocked levels) and per-level best times
-  sprites.js          pixel art (as text) -> canvases: themed tiles, zombies, shark, hazards, decor
-  audio.js            WebAudio chiptune sound effects and music
-  input.js            keyboard, mouse + gamepad -> actions
-  settings.js         minimap / sound / CRT / easy-mode toggles (saved in localStorage)
-  level.js            Level: tile grid, zones, doors/switches, wind jets, item placement, path-finding
-  entities.js         Player, Zombie, Shark, projectiles, particle effects
-  hazards.js          falling rocks, quicksand, lightning, fires, and background ambience
-  lighting.js         per-tile flashlight with shadows, extra light sources, dithered darkness
-  hud.js              status bar, minimap, edge arrows
-  scenes/play.js      Run (one attempt at a level) + PlayScene (the game itself)
-  scenes/menus.js     title, story, settings
-  scenes/levels.js    level select, how-to-play briefing, game over, results + best times
-  main.js             boot, fixed-timestep game loop, screen scaling
+zombieMazeGame/
+├── index.html              The page: the game canvas and the <script> tags. Scripts share globals,
+│                           so their order here matters (each file only uses ones loaded before it).
+├── README.md               This file.
+├── .gitignore              Files git should skip (macOS .DS_Store, logs, local tool settings).
+├── css/
+│   └── style.css           Centres the canvas, scales it up in whole steps so pixels stay sharp,
+│                           and draws the optional CRT scanline overlay.
+└── js/
+    ├── config.js           Every tuning number in one place: speeds, hearts, timings, the 10 levels
+    │                       (size, seed, keys, zombies), the colour themes and their hazards, the
+    │                       final level's section layout, and the story text.
+    ├── font.js             The hand-made 5x7 pixel font: draws text and wraps it to a width.
+    ├── maze.js             Seeded random numbers and the maze generator (so every player gets the
+    │                       same mazes), including shaped mazes for the final level.
+    ├── storage.js          Saving to the browser: which levels are unlocked, whether the story was
+    │                       seen, and each level's top-5 best times.
+    ├── sprites.js          All the pixel art, written as text grids and turned into images at start:
+    │                       the player, themed zombies, people, shark, walls and floors for every
+    │                       theme, hazards, decorations and icons.
+    ├── audio.js            Chiptune sound effects and music generated live with WebAudio, including
+    │                       the tempo speed-up and the shark chase song.
+    ├── input.js            Keyboard, mouse/touch and gamepad, turned into actions such as "up",
+    │                       "confirm" or "pause" so the rest of the game doesn't care which was used.
+    ├── settings.js         The minimap, sound and CRT toggles shared by Settings and the pause menu.
+    ├── level.js            Builds one level from its config: the tile grid, themed zones, keys,
+    │                       hearts, exit, cure, doors and switches, wind jets and decorations, plus
+    │                       path-finding and line-of-sight checks used by zombies and the shark.
+    ├── entities.js         Things that move: the player (including easy mode's click-to-walk),
+    │                       zombies, the shark, ice and electric shots, and particle effects.
+    ├── hazards.js          Level dangers (falling rocks, quicksand, lightning strikes, fires) and
+    │                       the drifting background particles that give each theme its mood.
+    ├── lighting.js         The flashlight: which tiles you can see, shadows from walls, extra light
+    │                       from fires and lightning, and the dithered darkness.
+    ├── hud.js              On-screen info: hearts, keys and timer bar, minimap, edge arrows and
+    │                       the invisibility meter.
+    ├── scenes/             Each screen of the game is a "scene" with update() and draw().
+    │   ├── play.js         The game itself: one attempt at a level, movement, hazards, damage,
+    │   │                   pickups, the shark, switches, the pause menu and drawing the maze.
+    │   ├── menus.js        The title screen (pixel fade-in, theme parade), the story and settings.
+    │   └── levels.js       The level select, the How to Play briefing before each level, Game Over,
+    │                       and the results screen with initials entry and the best-times table.
+    └── main.js             Starts everything: sets up the canvas, runs the game at a fixed 60
+                            updates a second, and switches between scenes.
 ```
 
 ### Notes for tinkering
