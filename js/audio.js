@@ -56,7 +56,7 @@ const Sound = (() => {
     osc.stop(t + dur + 0.02);
   }
 
-  function noise(dur, { vol = 0.2, at = 0, filter = 1200 } = {}) {
+  function noise(dur, { vol = 0.2, at = 0, filter = 1200, bus = master } = {}) {
     if (!ctx) return;
     const t = ctx.currentTime + at;
     const src = ctx.createBufferSource();
@@ -67,7 +67,7 @@ const Sound = (() => {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(vol, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(lp).connect(gain).connect(master);
+    src.connect(lp).connect(gain).connect(bus);
     src.start(t);
     src.stop(t + dur + 0.02);
   }
@@ -107,6 +107,7 @@ const Sound = (() => {
 
   // --------------------------------------------------------------- music ----
   // Songs are 16-step loops. Each channel is an array of MIDI notes; 0 = rest.
+  // An optional `drums` channel plays noise hits: 1 = kick, 2 = snare.
   const SONGS = {
     title: {
       bpm: 104,
@@ -122,6 +123,13 @@ const Sound = (() => {
       bpm: 104,
       bass: [33, 33, 45, 33, 33, 45, 33, 36, 31, 31, 43, 31, 32, 32, 44, 32],
       lead: [69, 0, 68, 0, 69, 0, 72, 0, 71, 0, 69, 0, 68, 0, 64, 0],
+    },
+    // The zombie shark's chase: fast, low and pounding, with drums.
+    shark: {
+      bpm: 150,
+      bass: [28, 29, 28, 29, 28, 29, 28, 29, 28, 29, 28, 29, 31, 30, 29, 28],
+      lead: [64, 0, 0, 0, 65, 0, 0, 0, 64, 0, 67, 0, 70, 0, 69, 0],
+      drums: [1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 1, 2, 2],
     },
     heal: {
       bpm: 112,
@@ -145,6 +153,9 @@ const Sound = (() => {
       const l = song.lead[stepIndex % song.lead.length];
       if (b) tone(midi(b), stepDur * 0.9, { type: 'square', vol: 0.1, at, bus: musicBus });
       if (l) tone(midi(l), stepDur * 1.8, { type: 'triangle', vol: 0.18, at, bus: musicBus });
+      const d = song.drums ? song.drums[stepIndex % song.drums.length] : 0;
+      if (d === 1) tone(110, 0.09, { type: 'triangle', vol: 0.3, slide: -70, at, bus: musicBus });
+      if (d === 2) noise(0.07, { vol: 0.12, at, filter: 3000, bus: musicBus });
       nextStepTime += stepDur;
       stepIndex++;
     }
