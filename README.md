@@ -1,5 +1,7 @@
 # Zombie Maze
 
+Play the game at: https://erodri08.github.io/zombieMazeGame/
+
 **Created by Ethan Rodrigues**
 
 A retro, 8-bit style maze game. A disease has turned the world into zombies, and only you are immune.
