@@ -8,9 +8,9 @@ A retro, 8-bit style maze game. A disease has turned the world into zombies, and
 Fight through ten themed mazes, from a quiet garden to a volcano and an electric storm, to reach a
 secret underground lab, find the cure and heal everyone.
 
-It runs in any modern browser. There's nothing to install or build, no images or sound files: every sprite is
-pixel art defined in code, the font is a hand-made 5x7 bitmap font, and the music and sound effects
-are synthesised chiptune.
+It runs in any modern browser, with nothing to install or build. Every sprite is pixel art defined in
+code, the font is a hand-made 5x7 bitmap font, and all sound is synthesised chiptune. The music is
+stored as ordinary MIDI files you can edit (see [Changing the music](#changing-the-music)).
 
 ---
 
@@ -125,7 +125,8 @@ then under **Settings → Pages** choose "Deploy from a branch", pick `main` and
 ## File Tree
 
 There are no libraries or build step: the game is plain JavaScript drawn onto one small canvas,
-and its art, font and sound are all generated in code. The only image files are the site icons.
+and its art, font and sound effects are generated in code. The only other files are the site icons
+and the songs.
 
 ```
 zombieMazeGame/
@@ -136,10 +137,16 @@ zombieMazeGame/
 ├── .gitignore                  Files git should skip (macOS .DS_Store, logs, local tool settings).
 │
 ├── assets/
-│   └── icons/                  The green zombie head shown in the browser tab and on phone home screens.
-│       ├── favicon.svg         Browser tab icon (transparent background).
-│       ├── favicon.png         The same as a PNG, for browsers without SVG icons.
-│       └── apple-touch-icon.png  180x180 on black, for "Add to Home Screen".
+│   ├── icons/                  The green zombie head shown in the browser tab and on phone home screens.
+│   │   ├── favicon.svg         Browser tab icon (transparent background).
+│   │   ├── favicon.png         The same as a PNG, for browsers without SVG icons.
+│   │   └── apple-touch-icon.png  180x180 on black, for "Add to Home Screen".
+│   └── music/                  The songs, as MIDI files (see "Changing the music").
+│       ├── title.mid           Title screen and menus.
+│       ├── dungeon.mid         Levels 1-9 (it speeds up level by level and the longer you take).
+│       ├── final.mid           The final level, until you find the cure.
+│       ├── shark.mid           While the zombie shark is chasing you.
+│       └── heal.mid            After you have the cure, and on the results screen.
 │
 ├── css/
 │   └── style.css               Centres and scales the canvas, the optional CRT scanline overlay, the
@@ -152,8 +159,11 @@ zombieMazeGame/
 │   │   │                       hazards, the final level's section layout, and the story text.
 │   │   ├── storage.js          Saving to the browser: unlocked levels, whether the story was seen,
 │   │   │                       and each level's top-5 best times.
-│   │   ├── audio.js            Chiptune sound effects and music generated live with WebAudio,
-│   │   │                       including the tempo speed-up and the shark chase song.
+│   │   ├── midi.js             Reads MIDI files: turns a song into notes for the chiptune synth.
+│   │   ├── music-data.js       GENERATED copies of the songs, used only when the game is opened
+│   │   │                       straight from disk. Rebuild with tools/embed-music.py.
+│   │   ├── audio.js            The chiptune synth (WebAudio): every sound effect, written in code,
+│   │   │                       and the music player, including the per-level tempo speed-up.
 │   │   ├── input.js            Keyboard, mouse/touch, gamepad and the touch controls, turned into
 │   │   │                       actions such as "up", "confirm" or "pause". Also picks keyboard or
 │   │   │                       touch wording for on-screen hints.
@@ -194,10 +204,34 @@ zombieMazeGame/
 │                               fixed 60 updates a second, switches scenes, and shows the touch
 │                               controls only while a level is being played.
 │
-└── tools/
-    └── make-icons.py           Redraws the icons in assets/icons/ (python3 tools/make-icons.py).
-                                Not used by the game itself.
+└── tools/                      Helper scripts; the game itself never runs these.
+    ├── embed-music.py          Copies the songs into js/core/music-data.js after you edit them.
+    └── make-icons.py           Redraws the icons in assets/icons/.
 ```
+
+### Changing the music
+
+Each song is a standard MIDI file (`.mid` or `.midi`) in `assets/music/`. Open it in any MIDI editor (GarageBand,
+MuseScore, Logic, the free online [Signal](https://signal.vercel.app/edit) editor and so on), change it,
+and save it back under the same name.
+
+- **Parts:** the game plays each MIDI track on one of its chiptune voices, chosen by the track's name:
+  - a track named **Lead** (or Melody): soft triangle wave
+  - a track named **Bass**: square wave
+  - **Drums** (MIDI channel 10, or a track named Drums): kick on notes up to 36, snare/clap on
+    37-40, hi-hat/cymbal above that
+  - Unnamed tracks: the first plays as the lead and the rest as bass.
+- **Tempo:** set by the file's first tempo marking. The game also speeds songs up in later levels.
+- **Length:** the song loops at the end of its last bar.
+- **Loudness:** note velocity 100 is the normal volume.
+
+**After editing, run** `python3 tools/embed-music.py`. On GitHub Pages or a local server the game
+reads the `.mid` files directly, so your change is heard straight away. A page opened by
+double-clicking `index.html` isn't allowed to read files, so it plays the copies in
+`js/core/music-data.js`, which this command updates.
+
+Sound effects (pickups, hits, wind and so on) are still written in code in `js/core/audio.js`,
+because they rely on pitch slides and noise that MIDI can't express well.
 
 ### Notes for tinkering
 

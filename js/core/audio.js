@@ -1,7 +1,8 @@
 'use strict';
 // =============================================================================
-//  Chiptune sound: every effect and song is synthesised with WebAudio square,
-//  triangle and noise channels, so there are no audio files to ship.
+//  Chiptune sound, synthesised with WebAudio square, triangle and noise
+//  channels. Sound effects are written in code below; songs are MIDI files in
+//  assets/music/, read by midi.js and played on the same chiptune channels.
 //  Browsers block audio until the first key press, so call Sound.unlock()
 //  from an input handler.
 // =============================================================================
@@ -106,73 +107,85 @@ const Sound = (() => {
   }
 
   // --------------------------------------------------------------- music ----
-  // Songs are 16-step loops. Each channel is an array of MIDI notes; 0 = rest.
-  // An optional `drums` channel plays noise hits: 1 = kick, 2 = snare.
-  const SONGS = {
-    title: {
-      bpm: 104,
-      bass: [45, 0, 52, 0, 45, 0, 48, 47, 45, 0, 52, 0, 43, 0, 40, 0],
-      lead: [69, 0, 0, 72, 0, 71, 0, 67, 69, 0, 0, 0, 64, 0, 0, 0],
-    },
-    dungeon: {
-      bpm: 92,
-      bass: [33, 0, 33, 0, 40, 0, 33, 0, 36, 0, 36, 0, 35, 0, 31, 0],
-      lead: [0, 0, 57, 0, 0, 0, 60, 0, 0, 0, 59, 0, 0, 0, 52, 0],
-    },
-    final: {
-      bpm: 104,
-      bass: [33, 33, 45, 33, 33, 45, 33, 36, 31, 31, 43, 31, 32, 32, 44, 32],
-      lead: [69, 0, 68, 0, 69, 0, 72, 0, 71, 0, 69, 0, 68, 0, 64, 0],
-    },
-    // The zombie shark's chase: fast, low and pounding, with drums.
-    shark: {
-      bpm: 150,
-      bass: [28, 29, 28, 29, 28, 29, 28, 29, 28, 29, 28, 29, 31, 30, 29, 28],
-      lead: [64, 0, 0, 0, 65, 0, 0, 0, 64, 0, 67, 0, 70, 0, 69, 0],
-      drums: [1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 1, 2, 2],
-    },
-    heal: {
-      bpm: 112,
-      bass: [36, 0, 43, 0, 41, 0, 43, 0, 33, 0, 40, 0, 41, 0, 43, 0],
-      lead: [72, 0, 76, 0, 79, 0, 76, 0, 77, 0, 76, 0, 74, 0, 71, 0],
-    },
+  // Songs are MIDI files in assets/music/ (see midi.js for how their parts are
+  // played). Edit them in any MIDI editor. Pages served over http (GitHub
+  // Pages, a local server) load the files directly; a page opened straight
+  // from disk can't, so it uses the copies embedded in music-data.js instead.
+  // Run tools/embed-music.py after editing to refresh those copies.
+  const SONG_NAMES = Object.keys(typeof MUSIC_FILES === 'object' ? MUSIC_FILES : {});
+  const SONGS = {};
+
+  async function loadSong(name) {
+    for (const ext of ['mid', 'midi']) {
+      try {
+        const res = await fetch(`assets/music/${name}.${ext}`, { cache: 'no-cache' });
+        if (!res.ok) continue;
+        SONGS[name] = Midi.parse(await res.arrayBuffer());
+        return;
+      } catch { break; } // opened from disk: files can't be read at all
+    }
+    SONGS[name] = Midi.parse(Midi.fromBase64(MUSIC_FILES[name]));
+  }
+  if (typeof fetch === 'function') {
+    Promise.all(SONG_NAMES.map((n) => loadSong(n).catch((e) => console.warn(`Song "${n}" failed to load:`, e))))
+      .then(() => { if (pendingSong && !song) playSong(pendingSong); });
+  }
+
+  // How each chiptune part sounds. Velocity 100 plays at `vol`.
+  const PARTS = {
+    lead: { type: 'triangle', vol: 0.18 },
+    bass: { type: 'square', vol: 0.1 },
   };
+  /** Drum notes (General MIDI numbers): kicks, snares/claps, hi-hats/cymbals. */
+  function drum(note, velocity, at) {
+    const v = velocity / 100;
+    if (note <= 36) tone(110, 0.09, { type: 'triangle', vol: 0.3 * v, slide: -70, at, bus: musicBus });
+    else if (note <= 40) noise(0.07, { vol: 0.12 * v, at, filter: 3000, bus: musicBus });
+    else noise(0.03, { vol: 0.06 * v, at, filter: 9000, bus: musicBus });
+  }
 
   let song = null;
   let pendingSong = null;
-  let stepIndex = 0;
-  let nextStepTime = 0;
   let schedulerId = null;
+  // Playback position: `cursorTick` in the song is heard at audio time `cursorTime`.
+  let cursorTick = 0;
+  let cursorTime = 0;
 
+  /** Every 25 ms, queue the notes due in the next ~0.12 s. */
   function scheduler() {
     if (!ctx || !song) return;
-    const stepDur = 60 / (song.bpm * tempo) / 2; // eighth notes
-    while (nextStepTime < ctx.currentTime + 0.12) {
-      const at = nextStepTime - ctx.currentTime;
-      const b = song.bass[stepIndex % song.bass.length];
-      const l = song.lead[stepIndex % song.lead.length];
-      if (b) tone(midi(b), stepDur * 0.9, { type: 'square', vol: 0.1, at, bus: musicBus });
-      if (l) tone(midi(l), stepDur * 1.8, { type: 'triangle', vol: 0.18, at, bus: musicBus });
-      const d = song.drums ? song.drums[stepIndex % song.drums.length] : 0;
-      if (d === 1) tone(110, 0.09, { type: 'triangle', vol: 0.3, slide: -70, at, bus: musicBus });
-      if (d === 2) noise(0.07, { vol: 0.12, at, filter: 3000, bus: musicBus });
-      nextStepTime += stepDur;
-      stepIndex++;
+    const ticksPerSec = (song.ppq * song.bpm * tempo) / 60;
+    const windowEnd = ctx.currentTime + 0.12;
+    if (cursorTime < ctx.currentTime) cursorTime = ctx.currentTime; // after a stall, don't play catch-up
+    const endTick = cursorTick + (windowEnd - cursorTime) * ticksPerSec;
+    // The window may run past the loop point, so look at this lap and the next.
+    for (const lap of [0, song.loopTicks]) {
+      for (const n of song.notes) {
+        const tick = n.tick + lap;
+        if (tick < cursorTick || tick >= endTick) continue;
+        const at = cursorTime + (tick - cursorTick) / ticksPerSec - ctx.currentTime;
+        if (n.part === 'drums') { drum(n.note, n.velocity, at); continue; }
+        const p = PARTS[n.part];
+        tone(midi(n.note), n.length / ticksPerSec, { type: p.type, vol: (p.vol * n.velocity) / 100, at, bus: musicBus });
+      }
     }
+    cursorTick = endTick;
+    cursorTime = windowEnd;
+    if (cursorTick >= song.loopTicks) cursorTick -= song.loopTicks;
   }
 
   // Multiplier on every song's speed (1 = as written). Changes take effect
-  // on the next note, so the music can speed up smoothly while it plays.
+  // within a fraction of a second, so the music can speed up smoothly.
   let tempo = 1;
   function setTempo(value) { tempo = value; }
 
   function playSong(name) {
     pendingSong = name;
-    if (!ctx) return;
+    if (!ctx || !SONGS[name]) return; // starts once sound is allowed and the song has loaded
     if (song === SONGS[name] && schedulerId) return;
-    song = SONGS[name] || null;
-    stepIndex = 0;
-    nextStepTime = ctx.currentTime + 0.05;
+    song = SONGS[name];
+    cursorTick = 0;
+    cursorTime = ctx.currentTime + 0.05;
     if (!schedulerId) schedulerId = setInterval(scheduler, 25);
   }
 
