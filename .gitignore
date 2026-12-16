@@ -3,3 +3,6 @@
 
 # editor / tool scratch
 *.log
+
+# local Claude Code settings
+.claude/
