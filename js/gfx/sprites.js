@@ -131,24 +131,25 @@ const Sprites = (() => {
     ['.....GG..GG.....', '.....GG..GG.....', '....NNN..NNN....', '................'],
   ];
 
-  // A zombie shark, side on, facing right.
+  // A zombie shark, side on, facing right: blue-grey back, white belly, a
+  // pointed tail, a fin facing forward, gills, a dark eye and a toothy mouth. Wider than a tile;
+  // the builder adds the black outline.
   const SHARK = [
-    '................',
-    '................',
-    '.........F......',
-    '........FF......',
-    '.......FFF......',
-    'F.....FFFFF.....',
-    'FF..FFFFFFFFFF..',
-    'FFFFFFFFFFFFRFF.',
-    'FFFFFFFFFFFFFFFF',
-    'FF.FBBBBBBBWBWBF',
-    'F...BBBBBBBBWBW.',
-    '.......F...BBB..',
-    '................',
-    '................',
-    '................',
-    '................',
+    '..........................',
+    '.f........................',
+    '.f..........f.............',
+    '.ff.........ff............',
+    '..ff........fff...........',
+    '..fff..ffffffffff.........',
+    '..FFFFFFFFFFFFFFFFFFF.....',
+    '...FFFFFFFFFgFgFFFFEFF....',
+    '....FFFFFFFFFgFgFFFFFFFFF.',
+    '...FFFFFFBBBBBBBBBmmmmmm..',
+    '..FF...BBBBBBBBBBBWWWM....',
+    '..F.......BBFFFBBBB.......',
+    '...........FFF............',
+    '...........F..............',
+    '..........................',
   ];
 
   // ------------------------------------------------------------- items ----
@@ -394,8 +395,12 @@ const Sprites = (() => {
   };
   const CURE_PAL = Object.assign({}, ITEM_PAL, { W: '#bfe6ff' });
   const FIRE_PAL = { Y: '#ffd040', O: '#ff8a20', R: '#ff4a10', W: '#fff4b0' };
-  const SHARK_PAL = { F: '#6a8a7a', B: '#c8d8c8', R: '#ff3030', W: '#ffffff' };
-
+  const SHARK_PAL = {
+    f: '#4e6a88', F: '#7590b0',   // darker back and fins, blue-grey sides
+    B: '#e2eaf2',                 // white belly
+    g: '#33485f',                 // gills
+    E: '#10141c', W: '#ffffff', M: '#d02828', m: '#2a1820', // eye, teeth, tongue, mouth
+  };
   // A varied crowd of survivors: a mix of skin tones, hair colours and
   // body shapes. Zombie i turns into PEOPLE[i % PEOPLE.length] when healed.
   const SKIN = { light: '#f3d0a8', fair: '#e0ac7c', tan: '#c68a56', brown: '#8d5a32', dark: '#5c3a1e' };
@@ -742,7 +747,10 @@ const Sprites = (() => {
       : walker(ZOMBIE_TOP, ZOMBIE_LEGS, humanPalette(person)));
 
     const shark = build(SHARK, SHARK_PAL);
-    sheet.shark = { right: shark, left: flipH(shark) };
+    // `icon`: the front half (head and fin), to fit a 16-pixel icon slot.
+    const sharkIcon = makeCanvas(TILE, SHARK.length);
+    sharkIcon.getContext('2d').drawImage(shark, -(shark.width - TILE), 0);
+    sheet.shark = { right: shark, left: flipH(shark), icon: sharkIcon };
     const fire = build(ITEMS.fire, FIRE_PAL, null);
     sheet.fire = [fire, flipH(fire)];
     sheet.switchOff = switchOverlay(false);

@@ -355,7 +355,8 @@ class Shark {
   draw(ctx, camX, camY) {
     const bob = Math.round(Math.sin(this.t / 8) * 1.5);
     ctx.globalAlpha = Math.max(0, this.alpha);
-    ctx.drawImage(Sprites.sheet.shark[this.faceLeft ? 'left' : 'right'], Math.round(this.x - camX) - 8, Math.round(this.y - camY) - 10 + bob);
+    const img = Sprites.sheet.shark[this.faceLeft ? 'left' : 'right'];
+    ctx.drawImage(img, Math.round(this.x - camX - img.width / 2), Math.round(this.y - camY) - 9 + bob);
     ctx.globalAlpha = 1;
   }
 }

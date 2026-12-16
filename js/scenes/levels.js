@@ -141,7 +141,7 @@ class LevelSelectScene {
   drawHazard(ctx, cfg, x, y) {
     const s = Sprites.sheet, t = THEMES[cfg.theme];
     if (cfg.final) ctx.drawImage(s.cure, x, y + Math.round(Math.sin(this.frame / 12) * 2));
-    else if (t.shark) ctx.drawImage(s.shark.left, x, y);
+    else if (t.shark) ctx.drawImage(s.shark.left, x - 2, y); // wider than a tile
     else if (t.fires) ctx.drawImage(s.fire[(this.frame >> 3) % 2], x, y - 2);
     else if (t.fall === 'rock') ctx.drawImage(s.rocks[cfg.theme], x, y - 2 - Math.abs(Math.round(Math.sin(this.frame / 10) * 4)));
     else if (t.fall === 'quicksand') {
@@ -161,7 +161,7 @@ function briefingLines(index) {
   if (cfg.final) {
     lines.push([s.cure, 'THE CURE IS IN THE LAB AT THE FAR END OF THE TUNNELS.', UI.purple]);
     lines.push([s.zombies.ice.right[0], 'EACH ZONE HAS ITS OWN ZOMBIES AND ITS OWN DANGERS.', UI.light]);
-    lines.push([s.shark.right, 'QUICKSAND, ROCKS, SHARK, ICE, FIRE, WIND, LIGHTNING.', UI.light]);
+    lines.push([s.shark.icon, 'QUICKSAND, ROCKS, SHARK, ICE, FIRE, WIND, LIGHTNING.', UI.light]);
     lines.push([s.humans[3].right[0], 'WITH THE CURE, ZOMBIES RUN. CATCH THEM ALL TO WIN!', UI.green]);
   } else {
     lines.push([s.key, `FIND ALL ${cfg.keys} KEYS, THEN ESCAPE THROUGH THE EXIT.`, UI.yellow]);
@@ -174,7 +174,7 @@ function briefingLines(index) {
       const what = theme === 'fire' ? 'A FIREBALL' : theme === 'ice' ? 'ICE' : 'A ROCK';
       lines.push([s.rocks[theme], `A SHADOW ON THE GROUND? ${what} IS FALLING!`, t.accent]);
     }
-    if (t.shark) lines.push([s.shark.right, 'A ZOMBIE SHARK HUNTS YOU EVERY 2 MINUTES. SWIM!', UI.red]);
+    if (t.shark) lines.push([s.shark.icon, 'A ZOMBIE SHARK HUNTS YOU EVERY 2 MINUTES. SWIM!', UI.red]);
     if (t.shoot === 'ice') lines.push([s.zombies.ice.right[0], 'ICE ZOMBIES THROW ICE UP CLOSE (1/4 HEART).', t.accent]);
     if (t.fires) lines.push([s.fire[0], "FIRES FLARE UP AROUND YOU. DON'T WALK INTO THEM.", t.accent]);
     if (t.jets) lines.push([s.themeIcon.wind, 'WIND JETS IN THE WALLS BLOW YOU OVER THE HEDGES.', t.accent]);
