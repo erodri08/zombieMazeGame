@@ -124,65 +124,84 @@ then under **Settings → Pages** choose "Deploy from a branch", pick `main` and
 
 ## File Tree
 
-There are no images, sound files, libraries or build step: everything is plain JavaScript drawn
-onto one small canvas.
+There are no libraries or build step: the game is plain JavaScript drawn onto one small canvas,
+and its art, font and sound are all generated in code. The only image files are the site icons.
 
 ```
 zombieMazeGame/
-├── index.html              The page: the game canvas, mobile settings (no zooming, full-screen when
-│                           added to the home screen) and the <script> tags. Scripts share globals,
-│                           so their order here matters (each file only uses ones loaded before it).
-├── README.md               This file.
-├── .gitignore              Files git should skip (macOS .DS_Store, logs, local tool settings).
+├── index.html                  The page: the game canvas, mobile settings (no zooming, full screen
+│                               from the home screen), the site icons, and the <script> tags. Scripts
+│                               share globals, so their order matters: each file only uses ones above it.
+├── README.md                   This file.
+├── .gitignore                  Files git should skip (macOS .DS_Store, logs, local tool settings).
+│
+├── assets/
+│   └── icons/                  The green zombie head shown in the browser tab and on phone home screens.
+│       ├── favicon.svg         Browser tab icon (transparent background).
+│       ├── favicon.png         The same as a PNG, for browsers without SVG icons.
+│       └── apple-touch-icon.png  180x180 on black, for "Add to Home Screen".
+│
 ├── css/
-│   └── style.css           Centres the canvas, draws the optional CRT scanline overlay, and styles
-│                           the touch controls and the "turn your phone sideways" reminder.
-└── js/
-    ├── config.js           Every tuning number in one place: speeds, hearts, timings, the 10 levels
-    │                       (size, seed, keys, zombies), the colour themes and their hazards, the
-    │                       final level's section layout, and the story text.
-    ├── font.js             The hand-made 5x7 pixel font: draws text and wraps it to a width.
-    ├── maze.js             Seeded random numbers and the maze generator (so every player gets the
-    │                       same mazes), including shaped mazes for the final level.
-    ├── storage.js          Saving to the browser: which levels are unlocked, whether the story was
-    │                       seen, and each level's top-5 best times.
-    ├── sprites.js          All the pixel art, written as text grids and turned into images at start:
-    │                       the player, themed zombies, people, shark, walls and floors for every
-    │                       theme, hazards, decorations and icons.
-    ├── audio.js            Chiptune sound effects and music generated live with WebAudio, including
-    │                       the tempo speed-up and the shark chase song.
-    ├── input.js            Keyboard, mouse/touch, gamepad and the touch controls, turned into actions
-    │                       such as "up", "confirm" or "pause" so the rest of the game doesn't care
-    │                       which was used. Also picks keyboard or touch wording for on-screen hints.
-    ├── touch.js            The see-through on-screen movement pad and USE / HIDE / pause buttons
-    │                       shown on phones and tablets during a level.
-    ├── settings.js         The minimap, sound and CRT toggles shared by Settings and the pause menu,
-    │                       and the debug-mode switches (full light, damage, click to walk).
-    ├── level.js            Builds one level from its config: the tile grid, themed zones, keys,
-    │                       hearts, exit, cure, doors and switches, wind jets and decorations, plus
-    │                       path-finding and line-of-sight checks used by zombies and the shark.
-    ├── entities.js         Things that move: the player (including debug mode's click-to-walk),
-    │                       zombies, the shark, ice and electric shots, and particle effects.
-    ├── hazards.js          Level dangers (falling rocks, quicksand, lightning strikes, fires) and
-    │                       the drifting background particles that give each theme its mood.
-    ├── lighting.js         The flashlight: which tiles you can see, shadows from walls, extra light
-    │                       from fires and lightning, and the dithered darkness.
-    ├── hud.js              On-screen info: hearts, keys and timer bar, minimap, edge arrows and
-    │                       the invisibility meter.
-    ├── scenes/             Each screen of the game is a "scene" with update() and draw().
-    │   ├── play.js         The game itself: one attempt at a level, movement, hazards, damage,
-    │   │                   pickups, the shark, switches, the pause menu and drawing the maze.
-    │   ├── menus.js        The title screen (pixel fade-in, theme parade), the story, settings and debug.
-    │   └── levels.js       The level select, the How to Play briefing before each level, Game Over,
-    │                       and the results screen with initials entry and the best-times table.
-    └── main.js             Starts everything: scales the canvas to the screen, runs the game at a
-                            fixed 60 updates a second, switches between scenes, and shows the touch
-                            controls only while a level is being played.
+│   └── style.css               Centres and scales the canvas, the optional CRT scanline overlay, the
+│                               touch controls and the "turn your phone sideways" reminder.
+│
+├── js/
+│   ├── core/                   Groundwork the rest of the game builds on.
+│   │   ├── config.js           Every tuning number in one place: speeds, hearts, timings, the 10
+│   │   │                       levels (size, seed, keys, zombies), the colour themes and their
+│   │   │                       hazards, the final level's section layout, and the story text.
+│   │   ├── storage.js          Saving to the browser: unlocked levels, whether the story was seen,
+│   │   │                       and each level's top-5 best times.
+│   │   ├── audio.js            Chiptune sound effects and music generated live with WebAudio,
+│   │   │                       including the tempo speed-up and the shark chase song.
+│   │   ├── input.js            Keyboard, mouse/touch, gamepad and the touch controls, turned into
+│   │   │                       actions such as "up", "confirm" or "pause". Also picks keyboard or
+│   │   │                       touch wording for on-screen hints.
+│   │   ├── touch.js            The see-through on-screen movement pad and USE / HIDE / pause
+│   │   │                       buttons shown on phones and tablets during a level.
+│   │   └── settings.js         The minimap, sound and CRT toggles, and the debug-mode switches
+│   │                           (full light, damage, click to walk).
+│   │
+│   ├── world/                  The mazes and everything in them.
+│   │   ├── maze.js             Seeded random numbers and the maze generator (so every player gets
+│   │   │                       the same mazes), including shaped mazes for the final level.
+│   │   ├── level.js            Builds one level from its config: tile grid, themed zones, keys,
+│   │   │                       hearts, exit, cure, doors and switches, wind jets and decorations,
+│   │   │                       plus path-finding and line-of-sight checks.
+│   │   ├── entities.js         Things that move: the player (including debug click-to-walk),
+│   │   │                       zombies, the shark, ice and electric shots, and particle effects.
+│   │   └── hazards.js          Level dangers (falling rocks, quicksand, lightning, fires) and the
+│   │                           drifting background particles that give each theme its mood.
+│   │
+│   ├── gfx/                    Drawing.
+│   │   ├── font.js             The hand-made 5x7 pixel font: draws text and wraps it to a width.
+│   │   ├── sprites.js          All the pixel art, written as text grids and turned into images at
+│   │   │                       start: player, themed zombies, people, shark, walls and floors for
+│   │   │                       every theme, hazards, decorations and icons.
+│   │   ├── lighting.js         The flashlight: which tiles you can see, shadows from walls, extra
+│   │   │                       light from fires and lightning, and the dithered darkness.
+│   │   └── hud.js              On-screen info: hearts, keys and timer bar, minimap, edge arrows and
+│   │                           the invisibility meter.
+│   │
+│   ├── scenes/                 Each screen of the game is a "scene" with update() and draw().
+│   │   ├── play.js             The game itself: one attempt at a level, movement, hazards, damage,
+│   │   │                       pickups, the shark, switches, the pause menu and drawing the maze.
+│   │   ├── menus.js            The title screen (pixel fade-in, theme parade), story, settings, debug.
+│   │   └── levels.js           Level select, the How to Play briefing before each level, Game Over,
+│   │                           and the results screen with initials entry and best times.
+│   │
+│   └── main.js                 Starts everything: scales the canvas to the screen, runs the game at a
+│                               fixed 60 updates a second, switches scenes, and shows the touch
+│                               controls only while a level is being played.
+│
+└── tools/
+    └── make-icons.py           Redraws the icons in assets/icons/ (python3 tools/make-icons.py).
+                                Not used by the game itself.
 ```
 
 ### Notes for tinkering
 
-- **Levels are generated from a fixed seed** in `LEVELS` (`js/config.js`), so everyone plays the
+- **Levels are generated from a fixed seed** in `LEVELS` (`js/core/config.js`), so everyone plays the
   same mazes and every one is guaranteed solvable. Change `seed`, `cols`, `rows` or `braid` to get
   a new layout. A higher `braid` means more loops and fewer dead ends, so the level is easier.
 - Each level picks a theme from `THEMES`, which sets its colours, zombies and hazards

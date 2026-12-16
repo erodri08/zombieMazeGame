@@ -54,7 +54,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* On-screen controls (js/touch.js): thin see-through outlines over the game. */
+/* On-screen controls (js/core/touch.js): thin see-through outlines over the game. */
 #touch {
   position: fixed;
   inset: 0;

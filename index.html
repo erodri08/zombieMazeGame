@@ -8,6 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="theme-color" content="#000000">
   <title>Zombie Maze</title>
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -17,21 +20,26 @@
   <div id="rotate"><div class="phone"></div>Turn your phone sideways to play</div>
   <noscript>Zombie Maze needs JavaScript to run.</noscript>
 
-  <!-- Plain scripts (not modules) so the game runs straight from the file system. Order matters. -->
-  <script src="js/config.js"></script>
-  <script src="js/font.js"></script>
-  <script src="js/maze.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/sprites.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/input.js"></script>
-  <script src="js/touch.js"></script>
-  <script src="js/settings.js"></script>
-  <script src="js/level.js"></script>
-  <script src="js/entities.js"></script>
-  <script src="js/hazards.js"></script>
-  <script src="js/lighting.js"></script>
-  <script src="js/hud.js"></script>
+  <!-- Plain scripts (not modules) so the game runs straight from the file system.
+       They share globals, so order matters: each file only uses ones loaded above it. -->
+  <!-- core: settings, saving, sound and input -->
+  <script src="js/core/config.js"></script>
+  <script src="js/core/storage.js"></script>
+  <script src="js/core/audio.js"></script>
+  <script src="js/core/input.js"></script>
+  <script src="js/core/touch.js"></script>
+  <script src="js/core/settings.js"></script>
+  <!-- world: maze generation, levels and everything in them -->
+  <script src="js/world/maze.js"></script>
+  <script src="js/world/level.js"></script>
+  <script src="js/world/entities.js"></script>
+  <script src="js/world/hazards.js"></script>
+  <!-- gfx: drawing -->
+  <script src="js/gfx/font.js"></script>
+  <script src="js/gfx/sprites.js"></script>
+  <script src="js/gfx/lighting.js"></script>
+  <script src="js/gfx/hud.js"></script>
+  <!-- scenes: the screens of the game -->
   <script src="js/scenes/play.js"></script>
   <script src="js/scenes/menus.js"></script>
   <script src="js/scenes/levels.js"></script>
