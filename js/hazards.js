@@ -175,7 +175,7 @@ const HAZARD_TYPES = { rock: FallingRock, quicksand: Quicksand, strike: Strike }
 
 // =============================================================================
 //  Ambience: drifting screen-space particles that set each theme's mood
-//  (petals, dust, bubbles and fish, snow, embers, gusts, sparks). Mud bubbles
+//  (petals, dust, bubbles, snow, embers and gusts). Mud bubbles
 //  are the exception: they pop on the ground, so they live in the world and
 //  scroll with it, and only on lit mud floor.
 // =============================================================================
@@ -208,10 +208,6 @@ class Ambience {
         break;
       case 'water':
         if (r() < 0.15) add({ x: r() * VIEW_W, y: bottom, vx: 0, vy: -0.4 - r() * 0.4, color: '#a8d8ff', w: r() < 0.3 ? 2 : 1, h: r() < 0.3 ? 2 : 1, sway: true });
-        if (r() < 0.006) {
-          const left = r() < 0.5;
-          add({ x: left ? -8 : VIEW_W + 8, y: top + 10 + r() * (bottom - top - 20), vx: left ? 0.6 : -0.6, vy: 0, color: r() < 0.5 ? '#ffb040' : '#f06a8a', fish: true, life: 900 });
-        }
         break;
       case 'ice':
         if (r() < 0.25) add({ x: r() * VIEW_W, y: top, vx: -0.1, vy: 0.35 + r() * 0.3, color: '#ffffff', sway: true });
@@ -222,9 +218,6 @@ class Ambience {
       case 'wind':
         if (r() < 0.3) add({ x: -10, y: top + r() * (bottom - top), vx: 3 + r() * 2, vy: 0, color: '#ffffff', w: 4 + Math.floor(r() * 6) });
         if (r() < 0.03) add({ x: -4, y: top + r() * (bottom - top), vx: 1.6, vy: 0.2, color: '#d8b050', w: 2, h: 2, sway: true });
-        break;
-      case 'electric':
-        if (r() < 0.2) add({ x: r() * VIEW_W, y: top + r() * (bottom - top), vx: 0, vy: 0, color: '#f0ff40', life: 5, spark: true });
         break;
     }
     for (const p of this.parts) {
@@ -242,17 +235,7 @@ class Ambience {
     for (const p of this.parts) {
       const x = Math.round(p.pop ? p.x - ox : p.x), y = Math.round(p.pop ? p.y - oy : p.y);
       ctx.fillStyle = p.color;
-      if (p.fish) {
-        const d = p.vx > 0 ? 1 : -1;
-        ctx.fillRect(x - 3, y - 1, 6, 3);
-        ctx.fillRect(x - 4 * d - (d > 0 ? 1 : 0), y - 2, 1, 5); // tail
-        ctx.fillStyle = UI.black;
-        ctx.fillRect(x + 2 * d, y - 1, 1, 1);
-      } else if (p.spark) {
-        ctx.fillRect(x, y, 1, 1);
-        ctx.fillRect(x + 1, y - 1, 1, 1);
-        ctx.fillRect(x - 1, y + 1, 1, 1);
-      } else if (p.pop) {
+      if (p.pop) {
         ctx.fillRect(x, y, p.w, 1);
         ctx.fillRect(x, y + 2, p.w, 1);
       } else {

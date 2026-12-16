@@ -364,8 +364,8 @@ const Sprites = (() => {
     ice:      { a: '#c8f0ff', b: '#ffffff', c: '#7ab8e0' },
     fire:     { a: '#5a2a1a', b: '#ff7a20', c: '#c43a10', d: '#ffd040' },
     wind:     { a: '#8aa48a', b: '#d8b050', c: '#6a7a5a', d: '#ffffff' },
-    electric: { a: '#f0ff40', b: '#8a8a40', c: '#a0a0a8' },
-    lab:      { a: '#c8d4dc', b: '#7dff6a', c: '#5a6a78', d: '#e04040' },
+    electric: { a: '#6a6a34', b: '#8a8a40', c: '#a0a0a8' }, // dull, so they don't look like a lightning warning
+    lab:      { a: '#c8d4dc', b: '#6aa8e0', c: '#5a6a78', d: '#e04040' }, // blue, so it never looks like the cure
   };
   const ICON_PAL = {
     grass:    { a: '#e85050', b: '#ffd23f', c: '#6ad04c' },
