@@ -40,18 +40,26 @@ const DIRS = [
  * Carve a maze with an iterative recursive-backtracker, then "braid" it by
  * removing some dead ends so there are loops to escape zombies through.
  * Returns a tile grid of (cols*2+1) x (rows*2+1); cell (cx,cy) sits at tile
- * (cx*2+1, cy*2+1).
+ * (cx*2+1, cy*2+1). An optional `mask(cx, cy)` limits which cells exist, so
+ * the maze can take any shape; cells outside it stay solid wall.
  */
-function generateMaze(cols, rows, rng, braid) {
+function generateMaze(cols, rows, rng, braid, mask = null) {
   const w = cols * 2 + 1;
   const h = rows * 2 + 1;
   const tiles = new Uint8Array(w * h).fill(WALL);
   const open = (x, y) => { tiles[y * w + x] = FLOOR; };
   const isOpen = (x, y) => tiles[y * w + x] === FLOOR;
-  const inCells = (cx, cy) => cx >= 0 && cy >= 0 && cx < cols && cy < rows;
+  const inCells = (cx, cy) => cx >= 0 && cy >= 0 && cx < cols && cy < rows && (!mask || mask(cx, cy));
 
   const visited = new Uint8Array(cols * rows);
-  const start = { x: rng.int(cols), y: rng.int(rows) };
+  let start;
+  if (mask) {
+    const cells = [];
+    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) if (mask(cx, cy)) cells.push({ x: cx, y: cy });
+    start = rng.pick(cells);
+  } else {
+    start = { x: rng.int(cols), y: rng.int(rows) };
+  }
   const stack = [start];
   visited[start.y * cols + start.x] = 1;
   open(start.x * 2 + 1, start.y * 2 + 1);
@@ -77,7 +85,7 @@ function generateMaze(cols, rows, rng, braid) {
   // Braid: knock through some dead ends.
   const exits = (cx, cy) => DIRS.filter((d) => isOpen(cx * 2 + 1 + d.x, cy * 2 + 1 + d.y)).length;
   const order = [];
-  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) order.push({ x: cx, y: cy });
+  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) if (inCells(cx, cy)) order.push({ x: cx, y: cy });
   rng.shuffle(order);
   for (const c of order) {
     if (exits(c.x, c.y) !== 1 || !rng.chance(braid)) continue;
@@ -90,4 +98,48 @@ function generateMaze(cols, rows, rng, braid) {
   }
 
   return { w, h, tiles };
+}
+
+/**
+ * Make sure every cell for which `inGroup(cx, cy)` is true can reach every
+ * other one without leaving the group, knocking through walls where needed.
+ * Used after walling off a section so the section is still one piece.
+ */
+function connectCells(tiles, w, cols, rows, inGroup, rng) {
+  const cellOpen = (cx, cy, d) => tiles[(cy * 2 + 1 + d.y) * w + cx * 2 + 1 + d.x] === FLOOR;
+  const members = [];
+  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) if (inGroup(cx, cy)) members.push({ x: cx, y: cy });
+  if (!members.length) return;
+  const reached = new Uint8Array(cols * rows);
+  const flood = (start) => {
+    const stack = [start];
+    reached[start.y * cols + start.x] = 1;
+    while (stack.length) {
+      const c = stack.pop();
+      for (const d of DIRS) {
+        const nx = c.x + d.x, ny = c.y + d.y;
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !inGroup(nx, ny)) continue;
+        if (reached[ny * cols + nx] || !cellOpen(c.x, c.y, d)) continue;
+        reached[ny * cols + nx] = 1;
+        stack.push({ x: nx, y: ny });
+      }
+    }
+  };
+  flood(members[0]);
+  for (;;) {
+    // Find walls between a reached cell and an unreached group neighbour.
+    const joins = [];
+    for (const c of members) {
+      if (!reached[c.y * cols + c.x]) continue;
+      for (const d of DIRS) {
+        const nx = c.x + d.x, ny = c.y + d.y;
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !inGroup(nx, ny) || reached[ny * cols + nx]) continue;
+        joins.push({ c, d, n: { x: nx, y: ny } });
+      }
+    }
+    if (!joins.length) return;
+    const j = rng.pick(joins);
+    tiles[(j.c.y * 2 + 1 + j.d.y) * w + j.c.x * 2 + 1 + j.d.x] = FLOOR;
+    flood(j.n);
+  }
 }

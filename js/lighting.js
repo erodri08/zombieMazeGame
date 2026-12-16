@@ -34,10 +34,11 @@ class Lighting {
   }
 
   /**
-   * Recalculate light for every tile in view.
+   * Recalculate light for every tile in view. `lights` are extra sources
+   * such as fires and lightning: [{x, y, r}] in world pixels, r in tiles.
    * `fullBright` (easy mode) lights and reveals the whole level.
    */
-  compute(level, player, camX, camY, radius, fullBright = false) {
+  compute(level, player, camX, camY, radius, fullBright = false, lights = []) {
     // One spare tile on every side so screen shake never reveals unlit tiles.
     this.x0 = Math.floor(camX / TILE) - 1;
     this.y0 = Math.floor(camY / TILE) - 1;
@@ -50,6 +51,7 @@ class Lighting {
       const d = Math.hypot(tileCentre(tx) - player.x, tileCentre(ty) - player.y) / TILE;
       return d < radius - 2 ? 0 : d < radius - 1 ? 1 : d <= radius ? 2 : 4;
     };
+    const sources = lights.filter((l) => l.r > 0).map((l) => ({ x: l.x, y: l.y, r: l.r, tx: toTile(l.x), ty: toTile(l.y) }));
     const { cols, rows, shade } = this;
     shade.fill(4);
     if (fullBright) {
@@ -67,8 +69,14 @@ class Lighting {
       for (let i = 0; i < cols; i++) {
         const tx = this.x0 + i, ty = this.y0 + j;
         if (level.isWallTile(tx, ty)) continue;
-        const s = shadeFor(tx, ty);
-        if (s < 4 && level.lineOfSight(ptx, pty, tx, ty)) shade[j * cols + i] = s;
+        let s = shadeFor(tx, ty);
+        if (s < 4 && !level.lineOfSight(ptx, pty, tx, ty)) s = 4;
+        for (const l of sources) {
+          const d = Math.hypot(tileCentre(tx) - l.x, tileCentre(ty) - l.y) / TILE;
+          const ls = d < l.r - 1.5 ? 0 : d < l.r - 0.5 ? 1 : d <= l.r ? 2 : 4;
+          if (ls < s && level.lineOfSight(l.tx, l.ty, tx, ty)) s = ls;
+        }
+        shade[j * cols + i] = s;
       }
     }
     // Pass 2: walls are lit when they border a lit open tile (including
@@ -77,15 +85,15 @@ class Lighting {
       for (let i = 0; i < cols; i++) {
         const tx = this.x0 + i, ty = this.y0 + j;
         if (!level.inBounds(tx, ty) || !level.isWallTile(tx, ty)) continue;
-        let litNeighbour = false;
-        for (let dj = -1; dj <= 1 && !litNeighbour; dj++) {
+        let best = 4;
+        for (let dj = -1; dj <= 1; dj++) {
           for (let di = -1; di <= 1; di++) {
             const ni = i + di, nj = j + dj;
-            if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
-            if (shade[nj * cols + ni] < 4 && !level.isWallTile(tx + di, ty + dj)) { litNeighbour = true; break; }
+            if (ni < 0 || nj < 0 || ni >= cols || nj >= rows || level.isWallTile(tx + di, ty + dj)) continue;
+            best = Math.min(best, shade[nj * cols + ni]);
           }
         }
-        if (litNeighbour) shade[j * cols + i] = shadeFor(tx, ty) === 4 ? 2 : shadeFor(tx, ty);
+        if (best < 4) shade[j * cols + i] = best;
       }
     }
     // Pass 3: unlit places you've walked through show dimly.

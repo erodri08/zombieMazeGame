@@ -1,6 +1,6 @@
 'use strict';
 // =============================================================================
-//  Non-gameplay screens: title, how-to-play, high scores, game over, victory.
+//  Shared menu helpers, plus the title, story and settings screens.
 // =============================================================================
 
 const MENU_ROW = 13;
@@ -58,8 +58,8 @@ function drawMenu(ctx, items, index, y, frame) {
   });
 }
 
-/** Rows of brick tiles along the top and bottom of a menu screen. */
-function drawBrickFrame(ctx, theme = 'garden') {
+/** Rows of wall tiles along the top and bottom of a menu screen. */
+function drawBrickFrame(ctx, theme = 'grass') {
   const t = Sprites.sheet.tiles[theme];
   for (let x = 0; x < VIEW_W; x += TILE) {
     ctx.drawImage(t.wallFace, x, 0);
@@ -67,68 +67,198 @@ function drawBrickFrame(ctx, theme = 'garden') {
   }
 }
 
+/** A themed floor (with decorations) framed by walls: the backdrop for level screens. */
+function drawThemeBackdrop(ctx, theme) {
+  const s = Sprites.sheet, t = s.tiles[theme];
+  for (let ty = 0; ty * TILE < VIEW_H; ty++) {
+    for (let tx = 0; tx * TILE < VIEW_W; tx++) {
+      const h = (tx * 7 + ty * 13) % 11;
+      ctx.drawImage(t.floors[h % 4], tx * TILE, ty * TILE);
+      if (h === 3 || h === 8) ctx.drawImage(s.decor[theme][h % 3], tx * TILE + 4, ty * TILE + 4);
+    }
+  }
+  for (let x = 0; x < VIEW_W; x += TILE) {
+    ctx.drawImage(t.wallFace, x, 0);
+    ctx.drawImage(t.wall, x, VIEW_H - TILE);
+  }
+}
+
+/** The text you'd use for "go back" on each screen. */
+const backPressed = () => Input.pressed('pause') || Input.pressed('back');
+
 // --------------------------------------------------------------- title ----
-const TITLE_ITEMS = ['START GAME', 'SETTINGS', 'HOW TO PLAY', 'HIGH SCORES'];
+const TITLE_ITEMS = ['PLAY', 'STORY', 'SETTINGS'];
 const TITLE_MENU_Y = 100;
+const TITLE_THEMES = LEVELS.map((l) => l.theme);
+const PARADE_SPEED = 0.9;
+const PARADE_SPAN = VIEW_W + 160;
+const REVEAL_FRAMES = 80;
 
 class TitleScene {
   constructor(game) {
     this.game = game;
     this.index = 0;
     this.frame = 0;
+    this.jitter = 0;
+    // The very first time the title appears, it fades in pixel by pixel.
+    this.reveal = game.booted ? 1 : 0;
+    game.booted = true;
     Sound.setTempo(1);
     Sound.playSong('title');
   }
 
+  /** Each lap of the parade along the bottom switches to the next level's theme. */
+  get lap() { return Math.floor((this.frame * PARADE_SPEED) / PARADE_SPAN); }
+  get theme() { return TITLE_THEMES[this.lap % TITLE_THEMES.length]; }
+
   update() {
+    const lap = this.lap;
     this.frame++;
+    if (this.lap !== lap) this.jitter = 24;
+    if (this.jitter > 0) this.jitter--;
+    if (this.reveal < 1) {
+      this.reveal = Math.min(1, this.reveal + 1 / REVEAL_FRAMES);
+      if (anyKeyOrClick()) this.reveal = 1;
+      return;
+    }
     const choice = TITLE_ITEMS[menuInput(this, TITLE_ITEMS, TITLE_MENU_Y)];
-    if (choice === 'START GAME') this.game.setScene(new PlayScene(this.game, new Run()));
+    if (choice === 'PLAY') {
+      this.game.setScene(Progress.seenStory ? new LevelSelectScene(this.game) : new StoryScene(this.game, true));
+    }
+    if (choice === 'STORY') this.game.setScene(new StoryScene(this.game, false));
     if (choice === 'SETTINGS') this.game.setScene(new SettingsScene(this.game));
-    if (choice === 'HOW TO PLAY') this.game.setScene(new HowToScene(this.game));
-    if (choice === 'HIGH SCORES') this.game.setScene(new ScoresScene(this.game, -1));
   }
 
   draw(ctx) {
+    if (this.reveal >= 1) {
+      this.drawScreen(ctx);
+      return;
+    }
+    // Draw off-screen, then copy over only the pixels that have "arrived".
+    if (!this.buffer) {
+      this.buffer = document.createElement('canvas');
+      this.buffer.width = VIEW_W;
+      this.buffer.height = VIEW_H;
+      this.order = new Float32Array(VIEW_W * VIEW_H).map(() => Math.random());
+    }
+    const g = this.buffer.getContext('2d');
+    this.drawScreen(g);
+    const img = g.getImageData(0, 0, VIEW_W, VIEW_H);
+    const d = img.data;
+    for (let i = 0; i < this.order.length; i++) {
+      if (this.order[i] < this.reveal) continue;
+      d[i * 4] = 11; d[i * 4 + 1] = 11; d[i * 4 + 2] = 18; // UI.black
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  drawScreen(ctx) {
+    const theme = this.theme, t = THEMES[theme];
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    drawBrickFrame(ctx);
+    drawBrickFrame(ctx, theme);
 
-    // Wavy title, one letter at a time.
+    // Big letters. They sit still, and shake for a moment when the theme changes.
     // Each letter is 20px wide at this scale; the gap leaves room for the
     // outline and drop shadow so neighbouring letters never touch.
-    const wave = (word, y, color, shadow) => {
+    const word = (text, y, color, shadow, seed) => {
       const scale = 4;
       const step = 5 * scale + 14;
-      let x = Math.round(VIEW_W / 2 - (word.length * step - 14) / 2);
-      [...word].forEach((ch, i) => {
-        const dy = Math.round(Math.sin(this.frame / 14 + i * 0.6) * 2);
-        PixelFont.draw(ctx, ch, x, y + dy, { color, scale, shadow, outline: UI.black });
+      let x = Math.round(VIEW_W / 2 - (text.length * step - 14) / 2);
+      [...text].forEach((ch, i) => {
+        let dx = 0, dy = 0;
+        if (this.jitter > 0) {
+          const n = (i + seed) * 97 + (this.frame >> 1) * 31;
+          dx = (n % 5) - 2;
+          dy = ((n >> 3) % 5) - 2;
+        }
+        PixelFont.draw(ctx, ch, x + dx, y + dy, { color, scale, shadow, outline: UI.black });
         x += step;
       });
     };
-    wave('ZOMBIE', 20, UI.green, '#2a5a1a');
-    wave('MAZE', 54, UI.white, UI.grey);
+    word('ZOMBIE', 20, t.accent, t.lo, 0);
+    word('MAZE', 54, UI.white, UI.grey, 7);
 
     drawMenu(ctx, TITLE_ITEMS, this.index, TITLE_MENU_Y, this.frame);
-    PixelFont.draw(ctx, 'ARROWS + ENTER, OR CLICK', VIEW_W / 2, TITLE_MENU_Y + TITLE_ITEMS.length * MENU_ROW + 6,
+    PixelFont.draw(ctx, 'ARROWS + ENTER, OR CLICK', VIEW_W / 2, TITLE_MENU_Y + TITLE_ITEMS.length * MENU_ROW + 8,
       { color: UI.grey, align: 'center' });
 
-    this.drawParade(ctx);
+    this.drawParade(ctx, theme);
   }
 
-  /** A survivor running from a conga line of zombies along the bottom. */
-  drawParade(ctx) {
-    const s = Sprites.sheet;
-    const span = VIEW_W + 160;
-    const baseX = (this.frame * 0.9) % span - 40;
-    const y = VIEW_H - TILE - 18;
+  /** A survivor running from a conga line of this theme's zombies, on a strip of its floor. */
+  drawParade(ctx, theme) {
+    const s = Sprites.sheet, tiles = s.tiles[theme];
+    const groundY = VIEW_H - 2 * TILE;
+    for (let x = 0; x < VIEW_W; x += TILE) {
+      ctx.drawImage(tiles.floors[(x >> 4) % 4], x, groundY);
+      if ((x >> 4) % 5 === 2) ctx.drawImage(s.decor[theme][(x >> 4) % 3], x + 4, groundY + 4);
+    }
+    const baseX = ((this.frame * PARADE_SPEED) % PARADE_SPAN) - 40;
+    const y = groundY - 4;
     const walk = [0, 1, 0, 2][(this.frame >> 3) % 4];
-    ctx.drawImage(s.player.right[walk], Math.round(baseX), y);
-    ['garden', 'cellar', 'caves', 'lab'].forEach((theme, i) => {
+    const player = theme === 'water' ? s.playerSnorkel : s.player;
+    ctx.drawImage(player.right[walk], Math.round(baseX), y);
+    for (let i = 0; i < 4; i++) {
       const zx = Math.round(baseX - 30 - i * 20);
       ctx.drawImage(s.zombies[theme].right[((this.frame >> 4) + i) % 2], zx, y);
+    }
+  }
+}
+
+// --------------------------------------------------------------- story ----
+class StoryScene {
+  /** `toLevels`: carry on to level select afterwards (the first time you press Play). */
+  constructor(game, toLevels) {
+    this.game = game;
+    this.toLevels = toLevels;
+    this.frame = 0;
+    this.shown = 0;
+    this.lines = PixelFont.wrap(STORY, VIEW_W - 64);
+    this.total = this.lines.join('').length;
+  }
+
+  update() {
+    this.frame++;
+    this.shown = Math.min(this.total, this.shown + 1.2);
+    if (!anyKeyOrClick() || this.frame < 10) return;
+    Sound.sfx('select');
+    if (this.shown < this.total) {
+      this.shown = this.total; // first press shows all the text
+      return;
+    }
+    Progress.markStorySeen();
+    this.game.setScene(this.toLevels ? new LevelSelectScene(this.game) : new TitleScene(this.game));
+  }
+
+  draw(ctx) {
+    const s = Sprites.sheet;
+    ctx.fillStyle = UI.black;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    drawBrickFrame(ctx, 'lab');
+    PixelFont.draw(ctx, 'THE STORY', VIEW_W / 2, 26, { color: UI.purple, align: 'center', scale: 2, shadow: UI.dark });
+
+    // Typewriter text.
+    let left = Math.floor(this.shown);
+    this.lines.forEach((line, i) => {
+      const part = line.slice(0, Math.max(0, left));
+      left -= line.length;
+      PixelFont.draw(ctx, part, 32, 50 + i * 11, { color: UI.light });
     });
+
+    // The player, the cure, and the horde in between.
+    const y = 160;
+    const walk = [0, 1, 0, 2][(this.frame >> 3) % 4];
+    ctx.drawImage(s.player.right[walk], 60, y);
+    ['grass', 'sand', 'water', 'fire'].forEach((theme, i) => {
+      ctx.drawImage(s.zombies[theme].left[((this.frame >> 4) + i) % 2], 140 + i * 30, y);
+    });
+    ctx.drawImage(s.cure, 300, y - 2 + Math.round(Math.sin(this.frame / 12) * 2));
+
+    if ((this.frame >> 4) % 2 === 0) {
+      const prompt = this.shown < this.total ? 'PRESS ENTER TO SKIP' : 'PRESS ENTER OR CLICK';
+      PixelFont.draw(ctx, prompt, VIEW_W / 2, 186, { color: UI.yellow, align: 'center' });
+    }
   }
 }
 
@@ -146,7 +276,7 @@ class SettingsScene {
 
   update() {
     this.frame++;
-    if (Input.pressed('pause') || Input.pressed('back')) {
+    if (backPressed()) {
       Sound.sfx('select');
       this.game.setScene(new TitleScene(this.game));
       return;
@@ -160,272 +290,16 @@ class SettingsScene {
   draw(ctx) {
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    drawBrickFrame(ctx, 'cellar');
+    drawBrickFrame(ctx, 'stone');
     PixelFont.draw(ctx, 'SETTINGS', VIEW_W / 2, 28, { color: UI.yellow, align: 'center', scale: 2, shadow: UI.dark });
     drawMenu(ctx, this.items(), this.index, SETTINGS_MENU_Y, this.frame);
     drawSettingsNotes(ctx, 140);
   }
 }
 
-/** Small print under a settings list (used here and in the pause menu). */
+/** Small print under a settings list. */
 function drawSettingsNotes(ctx, y) {
   PixelFont.draw(ctx, 'EASY MODE LIGHTS THE WHOLE MAZE AND STOPS DAMAGE.', VIEW_W / 2, y, { color: UI.grey, align: 'center' });
-  PixelFont.draw(ctx, 'RUNS THAT USE IT ARE NOT SAVED AS HIGH SCORES.', VIEW_W / 2, y + 11, { color: UI.grey, align: 'center' });
+  PixelFont.draw(ctx, 'TIMES SET WITH IT ARE NOT SAVED.', VIEW_W / 2, y + 11, { color: UI.grey, align: 'center' });
   PixelFont.draw(ctx, 'SHORTCUTS: M MAP   N SOUND   C CRT', VIEW_W / 2, y + 28, { color: UI.grey, align: 'center' });
-}
-
-// ------------------------------------------------------------ how to ----
-class HowToScene {
-  constructor(game) {
-    this.game = game;
-    this.frame = 0;
-  }
-
-  update() {
-    this.frame++;
-    if (anyKeyOrClick()) {
-      Sound.sfx('select');
-      this.game.setScene(new TitleScene(this.game));
-    }
-  }
-
-  draw(ctx) {
-    const s = Sprites.sheet;
-    ctx.fillStyle = UI.black;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    Hud.panel(ctx, 6, 6, VIEW_W - 12, VIEW_H - 12);
-    PixelFont.draw(ctx, 'HOW TO PLAY', VIEW_W / 2, 14, { color: UI.yellow, align: 'center', scale: 2 });
-
-    // Every line must fit inside the panel: text starts at x=40 and the
-    // panel's inner edge is at x=VIEW_W-12, leaving room for 55 characters.
-    const steps = [
-      [s.key, 'COLLECT EVERY KEY TO UNLOCK THE EXIT.', UI.yellow],
-      [s.cure, 'IN THE FINAL STAGE, GRAB THE CURE.', UI.purple],
-      [s.humans[0].right[0], 'GO BACK AND TOUCH EVERY ZOMBIE TO HEAL IT.', UI.green],
-      [s.heart, 'HEARTS HEAL YOU. ZOMBIES AND ROCKS HURT.', UI.red],
-      [s.rock, 'A SHADOW ON THE FLOOR MEANS A ROCK IS COMING!', UI.light],
-      [s.player.down[0], 'CORNERED? TURN INVISIBLE FOR 3 SECONDS.', UI.blue],
-    ];
-    steps.forEach(([img, text, color], i) => {
-      const y = 36 + i * 16;
-      ctx.drawImage(img, 18, y - 5);
-      PixelFont.draw(ctx, text, 40, y, { color });
-    });
-
-    const controls = [
-      ['ARROWS/WASD', 'MOVE'], ['SHIFT / X', 'INVISIBLE'],
-      ['ENTER/SPACE', 'OK'], ['M', 'MAP'],
-      ['ESC / P', 'PAUSE'], ['N / C', 'SOUND / CRT'],
-    ];
-    controls.forEach(([key, what], i) => {
-      const x = i % 2 === 0 ? 22 : 200;
-      const y = 138 + Math.floor(i / 2) * 12;
-      PixelFont.draw(ctx, key, x, y, { color: UI.white });
-      PixelFont.draw(ctx, what, x + 72, y, { color: UI.grey });
-    });
-    if ((this.frame >> 4) % 2 === 0) {
-      PixelFont.draw(ctx, 'PRESS ENTER OR CLICK', VIEW_W / 2, 186, { color: UI.yellow, align: 'center' });
-    }
-  }
-}
-
-// ------------------------------------------------------------- scores ----
-class ScoresScene {
-  constructor(game, highlight) {
-    this.game = game;
-    this.highlight = highlight;
-    this.frame = 0;
-  }
-
-  update() {
-    this.frame++;
-    if (anyKeyOrClick()) {
-      Sound.sfx('select');
-      this.game.setScene(new TitleScene(this.game));
-    }
-  }
-
-  draw(ctx) {
-    ctx.fillStyle = UI.black;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    drawBrickFrame(ctx, 'caves');
-    PixelFont.draw(ctx, 'BEST TIMES', VIEW_W / 2, 26, { color: UI.yellow, align: 'center', scale: 2, shadow: UI.dark });
-
-    const list = Scores.load();
-    for (let i = 0; i < Scores.MAX; i++) {
-      const entry = list[i];
-      const y = 54 + i * 14;
-      const hl = i === this.highlight && (this.frame >> 3) % 2 === 0;
-      const color = hl ? UI.yellow : entry ? UI.white : UI.grey;
-      PixelFont.draw(ctx, `${i + 1}.`, 120, y, { color, align: 'right' });
-      PixelFont.draw(ctx, entry ? entry.name : '---', 140, y, { color });
-      PixelFont.draw(ctx, entry ? Hud.formatTime(entry.ms) : '--:--.-', 264, y, { color, align: 'right' });
-    }
-    if ((this.frame >> 4) % 2 === 0) {
-      PixelFont.draw(ctx, 'PRESS ENTER OR CLICK', VIEW_W / 2, VIEW_H - 32, { color: UI.grey, align: 'center' });
-    }
-  }
-}
-
-// ---------------------------------------------------------- game over ----
-const GAME_OVER_ITEMS = ['CONTINUE (+30 SEC)', 'QUIT TO TITLE'];
-const GAME_OVER_MENU_Y = 128;
-
-class GameOverScene {
-  constructor(game, run) {
-    this.game = game;
-    this.run = run;
-    this.index = 0;
-    this.frame = 0;
-  }
-
-  update() {
-    this.frame++;
-    if (this.frame < 40) return; // don't let a held key skip this screen
-    const choice = menuInput(this, GAME_OVER_ITEMS, GAME_OVER_MENU_Y);
-    if (choice === 0) {
-      const run = this.run;
-      run.hearts = CONTINUE_HEARTS;
-      run.penaltyMs += CONTINUE_PENALTY_MS;
-      run.continues++;
-      this.game.setScene(new PlayScene(this.game, run));
-    } else if (choice === 1) {
-      this.game.setScene(new TitleScene(this.game));
-    }
-  }
-
-  draw(ctx) {
-    ctx.fillStyle = UI.black;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    const drop = Math.max(0, 40 - this.frame) * 2;
-    PixelFont.draw(ctx, 'GAME OVER', VIEW_W / 2, 40 - drop, { color: UI.red, align: 'center', scale: 4, shadow: '#5a1010' });
-    const L = LEVELS[this.run.index];
-    PixelFont.draw(ctx, `STAGE ${this.run.index + 1} - ${L.name}`, VIEW_W / 2, 84, { color: UI.light, align: 'center' });
-    PixelFont.draw(ctx, `TIME ${Hud.formatTime(this.run.timeMs)}`, VIEW_W / 2, 96, { color: UI.grey, align: 'center' });
-    if (this.frame >= 40) {
-      drawMenu(ctx, GAME_OVER_ITEMS, this.index, GAME_OVER_MENU_Y, this.frame);
-      PixelFont.draw(ctx, 'CONTINUING KEEPS YOUR KEYS AND PROGRESS', VIEW_W / 2, 170, { color: UI.grey, align: 'center' });
-    }
-  }
-}
-
-// ---------------------------------------------------------------- win ----
-class WinScene {
-  static ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ.-';
-  static LETTER_X = VIEW_W / 2 - 40;
-  static LETTER_Y = 112;
-  static DONE_Y = 162;
-
-  constructor(game, run) {
-    this.game = game;
-    this.run = run;
-    this.frame = 0;
-    this.ms = Math.round(run.timeMs);
-    // Easy-mode runs don't go on the high-score table.
-    this.rank = run.usedEasy ? -1 : Scores.rankFor(this.ms);
-    this.letters = ['A', 'A', 'A'];
-    this.cursor = 0;
-    Sound.setTempo(1);
-    Sound.playSong('heal');
-  }
-
-  update() {
-    this.frame++;
-    if (this.frame < 60) return;
-    if (this.rank < 0) {
-      if (anyKeyOrClick()) {
-        Sound.sfx('select');
-        this.game.setScene(new ScoresScene(this.game, -1));
-      }
-      return;
-    }
-    this.updateNameEntry();
-  }
-
-  updateNameEntry() {
-    const A = WinScene.ALPHABET;
-    const typed = Input.typedLetters();
-    if (typed.length) {
-      // Typing letters directly. (Ignore the movement keys that share these letters.)
-      for (const ch of typed) {
-        this.letters[this.cursor] = ch;
-        this.cursor = Math.min(2, this.cursor + 1);
-      }
-      Sound.sfx('move');
-      return;
-    }
-    const cycle = (dir) => {
-      const i = A.indexOf(this.letters[this.cursor]);
-      this.letters[this.cursor] = A[(i + dir + A.length) % A.length];
-      Sound.sfx('move');
-    };
-    if (Input.pressed('up')) cycle(1);
-    if (Input.pressed('down')) cycle(-1);
-    if (Input.pressed('left') || Input.pressed('back')) this.cursor = Math.max(0, this.cursor - 1);
-    if (Input.pressed('right')) this.cursor = Math.min(2, this.cursor + 1);
-
-    // Mouse: click the top half of a letter to go forward, bottom half to go back.
-    const p = Input.pointer, click = Input.clicked();
-    const letterAt = (x, y) => this.letters.findIndex((_, i) => {
-      const lx = WinScene.LETTER_X + i * 28;
-      return x >= lx - 4 && x < lx + 19 && y >= WinScene.LETTER_Y - 4 && y < WinScene.LETTER_Y + 25;
-    });
-    const onDone = (x, y) => menuRowAt(['DONE'], WinScene.DONE_Y, x, y) === 0;
-    if (letterAt(p.x, p.y) >= 0 || onDone(p.x, p.y)) Input.wantPointerCursor();
-    let done = Input.pressed('confirm');
-    if (click) {
-      const i = letterAt(click.x, click.y);
-      if (i >= 0) {
-        this.cursor = i;
-        cycle(click.y < WinScene.LETTER_Y + 10 ? 1 : -1);
-      } else if (onDone(click.x, click.y)) {
-        done = true;
-      }
-    }
-    if (done) {
-      Sound.sfx('select');
-      Scores.add(this.letters.join(''), this.ms);
-      this.game.setScene(new ScoresScene(this.game, Scores.rankFor(this.ms) - 1));
-    }
-  }
-
-  draw(ctx) {
-    ctx.fillStyle = UI.black;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    drawBrickFrame(ctx, 'lab');
-
-    // Healed humans celebrating.
-    const crowd = Sprites.sheet.humans;
-    crowd.forEach((h, i) => {
-      const x = Math.round(((i + 1) * VIEW_W) / (crowd.length + 1)) - 8;
-      const hop = Math.round(Math.abs(Math.sin(this.frame / 8 + i)) * 5);
-      ctx.drawImage(h[i % 2 ? 'left' : 'right'][0], x, VIEW_H - TILE - 18 - hop);
-    });
-
-    PixelFont.draw(ctx, 'YOU SAVED EVERYONE!', VIEW_W / 2, 26, { color: UI.green, align: 'center', scale: 2, shadow: '#1a4a1a' });
-    PixelFont.draw(ctx, `TIME  ${Hud.formatTime(this.ms)}`, VIEW_W / 2, 52, { color: UI.white, align: 'center' });
-    const note = this.run.continues ? `CONTINUES USED: ${this.run.continues}` : 'NO CONTINUES. NICE!';
-    PixelFont.draw(ctx, note, VIEW_W / 2, 64, { color: UI.grey, align: 'center' });
-    if (this.frame < 60) return;
-
-    if (this.rank < 0) {
-      if (this.run.usedEasy) PixelFont.draw(ctx, 'EASY MODE - TIME NOT RECORDED', VIEW_W / 2, 90, { color: UI.blue, align: 'center' });
-      if ((this.frame >> 4) % 2 === 0) PixelFont.draw(ctx, 'PRESS ENTER OR CLICK', VIEW_W / 2, 120, { color: UI.yellow, align: 'center' });
-      return;
-    }
-    PixelFont.draw(ctx, `NEW HIGH SCORE! RANK ${this.rank + 1}`, VIEW_W / 2, 84, { color: UI.yellow, align: 'center' });
-    PixelFont.draw(ctx, 'ENTER YOUR INITIALS', VIEW_W / 2, 96, { color: UI.light, align: 'center' });
-    const scale = 3;
-    this.letters.forEach((ch, i) => {
-      const x = WinScene.LETTER_X + i * 28;
-      const sel = i === this.cursor;
-      PixelFont.draw(ctx, ch, x, WinScene.LETTER_Y, { color: sel ? UI.yellow : UI.white, scale });
-      if (sel && (this.frame >> 3) % 2 === 0) {
-        ctx.fillStyle = UI.yellow;
-        ctx.fillRect(x, 136, 15, 2);
-      }
-    });
-    PixelFont.draw(ctx, '↑↓ LETTER  ←→ MOVE  ENTER OK', VIEW_W / 2, 146, { color: UI.grey, align: 'center' });
-    drawMenu(ctx, ['DONE'], 0, WinScene.DONE_Y, this.frame);
-  }
 }

@@ -65,6 +65,7 @@ const PixelFont = (() => {
     '←': [0, 0x04, 0x08, 0x1F, 0x08, 0x04, 0],
     '↑': [0x04, 0x0E, 0x15, 0x04, 0x04, 0x04, 0x04],
     '↓': [0x04, 0x04, 0x04, 0x04, 0x15, 0x0E, 0x04],
+    "'": [0x04, 0x04, 0x08, 0, 0, 0, 0],
     '♥': [0, 0x0A, 0x1F, 0x1F, 0x0E, 0x04, 0],
     '©': [0x0E, 0x11, 0x17, 0x19, 0x17, 0x11, 0x0E],
   };
@@ -129,5 +130,21 @@ const PixelFont = (() => {
     return w;
   }
 
-  return { draw, measure, HEIGHT: GLYPH_H, ADVANCE };
+  /** Split text into lines no wider than maxWidth px. '\n' forces a break. */
+  function wrap(text, maxWidth, scale = 1) {
+    const maxChars = Math.max(1, Math.floor((maxWidth / scale + 1) / ADVANCE));
+    const lines = [];
+    for (const para of String(text).toUpperCase().split('\n')) {
+      let line = '';
+      for (const word of para.split(' ')) {
+        const next = line ? `${line} ${word}` : word;
+        if (next.length > maxChars && line) { lines.push(line); line = word; }
+        else line = next;
+      }
+      lines.push(line);
+    }
+    return lines;
+  }
+
+  return { draw, measure, wrap, HEIGHT: GLYPH_H, ADVANCE };
 })();

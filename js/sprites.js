@@ -2,11 +2,12 @@
 // =============================================================================
 //  Pixel-art sprites, defined as text. Each character is a palette key and
 //  '.' is transparent. Sprites are rasterised to canvases at start-up, get an
-//  automatic dark outline, and zombies are palette-swapped per level.
+//  automatic dark outline, and are palette-swapped for each theme. Tiles are
+//  drawn with code, in one of a few styles per theme.
 // =============================================================================
 const Sprites = (() => {
 
-  // ---------------------------------------------------------------- art ----
+  // ------------------------------------------------------------ player ----
   const HEAD_FRONT = [
     '................',
     '.....HHHHHH.....',
@@ -56,7 +57,36 @@ const Sprites = (() => {
     ['.....PPPPP......', '....PP...PP.....', '...BB.....BB....', '................'],
     ['.....PPPPP......', '.....PPPP.......', '....BBBBBB......', '................'],
   ];
+  // Underwater the player wears goggles and a snorkel.
+  const HEAD_FRONT_SNORKEL = [
+    '...........k....',
+    '.....HHHHHHk....',
+    '....HHHHHHHk....',
+    '....HkkkkkkH....',
+    '....kMMkkMMk....',
+    '....SSSSSSSS....',
+    '.....SSSSSS.....',
+  ];
+  const HEAD_BACK_SNORKEL = [
+    '...........k....',
+    '.....HHHHHHk....',
+    '....HHHHHHHk....',
+    '....kkkkkkkk....',
+    '....HHHHHHHH....',
+    '....SHHHHHHS....',
+    '.....SSSSSS.....',
+  ];
+  const SIDE_TOP_SNORKEL = [
+    '.............k..',
+    '.....HHHHHH..k..',
+    '....HHHHHHHH.k..',
+    '....HHkkkkkk.k..',
+    '....HHkSSMMk.k..',
+    '....HHSSSSSSkk..',
+    '.....SSSSSS.....',
+  ].concat(SIDE_TOP.slice(7));
 
+  // ------------------------------------------------------------ zombies ----
   const ZOMBIE_TOP = [
     '................',
     '.....hhhhhh.....',
@@ -71,6 +101,11 @@ const Sprites = (() => {
     '....TtTTTTTT....',
     '....NNNNNNNN....',
   ];
+  const ZOMBIE_SPIKY_TOP = [
+    '.....h..h..h....',
+    '....hhh.hh.hh...',
+    '....hhhhghhh....',
+  ].concat(ZOMBIE_TOP.slice(3));
   const ZOMBIE_LEGS = [
     ['....NNN..NNN....', '....NNN..NNN....', '....GGG..GGG....', '................'],
     ['....NNN..NNN....', '...NNN....NNN...', '...GGG....GGG...', '................'],
@@ -96,6 +131,27 @@ const Sprites = (() => {
     ['.....GG..GG.....', '.....GG..GG.....', '....NNN..NNN....', '................'],
   ];
 
+  // A zombie shark, side on, facing right.
+  const SHARK = [
+    '................',
+    '................',
+    '.........F......',
+    '........FF......',
+    '.......FFF......',
+    'F.....FFFFF.....',
+    'FF..FFFFFFFFFF..',
+    'FFFFFFFFFFFFRFF.',
+    'FFFFFFFFFFFFFFFF',
+    'FF.FBBBBBBBWBWBF',
+    'F...BBBBBBBBWBW.',
+    '.......F...BBB..',
+    '................',
+    '................',
+    '................',
+    '................',
+  ];
+
+  // ------------------------------------------------------------- items ----
   const ITEMS = {
     key: [
       '................',
@@ -169,8 +225,27 @@ const Sprites = (() => {
       '................',
       '................',
     ],
+    fire: [
+      '................',
+      '................',
+      '.......Y........',
+      '......YY........',
+      '......YOY.......',
+      '.....YOOY..Y....',
+      '....YOOROY.YY...',
+      '....YORRROYOY...',
+      '...YORRRRROOY...',
+      '...YORRWRRROY...',
+      '..YORRWWWRRROY..',
+      '..YORRWWWWRRY...',
+      '...YORRWWRROY...',
+      '....YYORROYY....',
+      '......YYYY......',
+      '................',
+    ],
   };
 
+  // 8x8 icons for the status bar and briefings.
   const ICONS = {
     heart: [
       '.RR.RR..',
@@ -214,10 +289,101 @@ const Sprites = (() => {
     ],
   };
 
+  // One 8x8 icon per theme (status bar, level select) and three 8x8 floor
+  // decorations. Keys: a/b/c/d are the colours listed in DECOR_PAL.
+  const THEME_ICONS = {
+    grass:    ['..a.a...', '...b....', '..a.a...', '...c....', '..cc....', '...c....', '...c....', '........'],
+    sand:     ['...a....', '.a.a.a..', '..aaa...', 'aaabaaa.', '..aaa...', '.a.a.a..', '...a....', '........'],
+    mud:      ['...a....', '...a....', '..aaa...', '.aaaaa..', '.aabaa..', '..aaa...', '........', '........'],
+    stone:    ['........', '..aaa...', '.abaaa..', 'aaaaaaa.', 'aaaacaa.', '.aaaaa..', '........', '........'],
+    water:    ['........', '.aaa..a.', 'aaaaaaa.', 'abaaaa..', 'aaaaaaa.', '.aaa..a.', '........', '........'],
+    ice:      ['...a....', '.a.a.a..', '..aaa...', 'aaabaaa.', '..aaa...', '.a.a.a..', '...a....', '........'],
+    fire:     ['...a....', '..aa....', '..aba...', '.abba.a.', '.abcbaa.', '.abcba..', '..aaa...', '........'],
+    wind:     ['........', 'aaaaa...', '.....a..', '.aaa.a..', 'a..a....', '.aa.....', '...aaaa.', '........'],
+    electric: ['....aa..', '...aa...', '..aa....', '.aaaaa..', '...aa...', '..aa....', '.aa.....', '........'],
+    lab:      ['..aaa...', '..aaa...', 'aaabaaa.', 'abbbbba.', 'aaabaaa.', '..aaa...', '..aaa...', '........'],
+  };
+  const DECOR = {
+    grass: [
+      ['........', '..a.a...', '...b....', '..a.a...', '...c....', '..cc....', '...c....', '........'],
+      ['........', '.d.d....', '..b.....', '.d.d....', '..c..d.d', '..c...b.', '..c..d.d', '.......c'],
+      ['........', '........', '........', '.c..c...', '.c.cc.c.', '..ccc.c.', '..cccc..', '........'],
+    ],
+    sand: [
+      ['...a....', '...a.a..', '.a.a.a..', '.aaaaa..', '...a....', '...a....', '..bbb...', '........'],
+      ['........', '........', '.c...c..', '..ccc...', '..ccc...', '.c...c..', '........', '........'],
+      ['........', '........', '........', '..b.....', '.bdb..b.', '..b..bd.', '........', '........'],
+    ],
+    mud: [
+      ['........', '........', '..aaaa..', '.aaaaaa.', 'aaabaaaa', '.aaaaaa.', '..aaaa..', '........'],
+      ['........', '..b.....', '.b.b....', '..b..b..', '.....bb.', '........', '........', '........'],
+      ['..c.....', '..c..c..', '.cc..c..', '.c..cc..', '.c..c...', '.c..c...', 'aaaaaa..', '........'],
+    ],
+    stone: [
+      ['........', '........', '........', '..aa....', '.aaab...', '......aa', '.....aab', '........'],
+      ['........', '...b....', '...b....', '....b...', '...b.b..', '..b...b.', '........', '........'],
+      ['........', '........', '..ccc...', '.cbcbc..', '.ccccc..', '..c.c...', '........', '........'],
+    ],
+    water: [
+      ['...a....', '..a.....', '..a.....', '...a.a..', '...aa...', '..a.a...', '..aa....', '..a.....'],
+      ['........', '........', '...b....', '..bbb...', '.bdbdb..', '.bbbbb..', '........', '........'],
+      ['........', '...c....', '...c....', 'ccccccc.', '..ccc...', '.cc.cc..', '.c...c..', '........'],
+    ],
+    ice: [
+      ['...a....', '..aba...', '..aba...', '.aabaa..', '.abbba..', '..aaa...', '........', '........'],
+      ['........', '........', '........', '...bb...', '..bbbb..', '.bbbbbb.', 'bbbbbbbb', '........'],
+      ['........', '.c......', '..c.....', '...c.c..', '....c...', '...c.c..', '......c.', '........'],
+    ],
+    fire: [
+      ['........', '........', '..aa....', '.abba...', '.aaaa.aa', '......ab', '......aa', '........'],
+      ['........', '........', '..cccc..', '.ccbbcc.', '.cbddbc.', '.ccbbcc.', '..cccc..', '........'],
+      ['........', '........', '........', '.a....a.', '..a..a..', '...aa...', '..a..a..', '.a....a.'],
+    ],
+    wind: [
+      ['........', '........', '......a.', '.a...a..', '..a.a...', '..aa..a.', '..a.aa..', '..aaa...'],
+      ['........', '........', '..bbb...', '.bbbbb..', '..bbbb..', '...bb.c.', '......c.', '........'],
+      ['..ddd...', '.d.d.d..', '..ddd...', '...c....', '...c....', '...c....', '...c....', '........'],
+    ],
+    electric: [
+      ['....a...', '...a....', '..aaa...', '....a...', '...a....', '........', '........', '........'],
+      ['........', '.bbbbbb.', '.b....b.', '.b.bb.b.', '.b.bb.b.', '.b....b.', '.bbbbbb.', '........'],
+      ['........', '........', '.c....c.', '........', '........', '.c....c.', '........', '........'],
+    ],
+    lab: [
+      ['........', '..aaaa..', '...ab...', '...ab...', '..abba..', '.abbbba.', '.aaaaaa.', '........'],
+      ['........', '.cccccc.', '.c....c.', '.c.cc.c.', '.c....c.', '.c.cc.c.', '.cccccc.', '........'],
+      ['........', '........', '..d..d..', '...dd...', '...dd...', '..d..d..', '........', '........'],
+    ],
+  };
+  const DECOR_PAL = {
+    grass:    { a: '#e85050', b: '#ffd23f', c: '#5f9440', d: '#f4f4e8' },
+    sand:     { a: '#4a8a3a', b: '#8a6a3a', c: '#e8e0c8', d: '#a08050' },
+    mud:      { a: '#24180c', b: '#8e6640', c: '#5a7a30' },
+    stone:    { a: '#6a6a74', b: '#1e1e24', c: '#d8d4c8' },
+    water:    { a: '#2a9a5a', b: '#e8a0a0', c: '#e86a3a', d: '#ffffff' },
+    ice:      { a: '#c8f0ff', b: '#ffffff', c: '#7ab8e0' },
+    fire:     { a: '#5a2a1a', b: '#ff7a20', c: '#c43a10', d: '#ffd040' },
+    wind:     { a: '#8aa48a', b: '#d8b050', c: '#6a7a5a', d: '#ffffff' },
+    electric: { a: '#f0ff40', b: '#8a8a40', c: '#a0a0a8' },
+    lab:      { a: '#c8d4dc', b: '#7dff6a', c: '#5a6a78', d: '#e04040' },
+  };
+  const ICON_PAL = {
+    grass:    { a: '#e85050', b: '#ffd23f', c: '#6ad04c' },
+    sand:     { a: '#ffd23f', b: '#ff9a30' },
+    mud:      { a: '#a07448', b: '#d8b080' },
+    stone:    { a: '#a0a0a8', b: '#e0e0e8', c: '#5a5a64' },
+    water:    { a: '#5aa8f0', b: '#0b0b12' },
+    ice:      { a: '#a8e4ff', b: '#ffffff' },
+    fire:     { a: '#ff4a10', b: '#ff9a30', c: '#ffe070' },
+    wind:     { a: '#f0f8ff' },
+    electric: { a: '#f0ff40' },
+    lab:      { a: '#e04040', b: '#ffffff' },
+  };
+
   // ------------------------------------------------------------ palettes ----
   const PLAYER_PAL = {
     H: '#3a2412', S: '#c68a56', E: '#1a1a2e', J: '#3a6ad0', j: '#24448c',
-    P: '#3a3a50', B: '#7a4a20', F: '#ffe060',
+    P: '#3a3a50', B: '#7a4a20', F: '#ffe060', M: '#9ae0ff', k: '#20242e',
   };
   const ITEM_PAL = {
     Y: '#ffd23f', y: '#b8860b', W: '#fffbe0', w: '#ffffff',
@@ -227,7 +393,8 @@ const Sprites = (() => {
     G: '#6ab04c', D: '#401010', T: '#6a5a8a', N: '#3a3a5a',
   };
   const CURE_PAL = Object.assign({}, ITEM_PAL, { W: '#bfe6ff' });
-  const ROCK_PAL = Object.assign({}, ITEM_PAL, { w: '#c8c0b8' });
+  const FIRE_PAL = { Y: '#ffd040', O: '#ff8a20', R: '#ff4a10', W: '#fff4b0' };
+  const SHARK_PAL = { F: '#6a8a7a', B: '#c8d8c8', R: '#ff3030', W: '#ffffff' };
 
   // A varied crowd of survivors: a mix of skin tones, hair colours and
   // body shapes. Zombie i turns into PEOPLE[i % PEOPLE.length] when healed.
@@ -244,9 +411,9 @@ const Sprites = (() => {
     { body: 'long',  skin: SKIN.brown, hair: HAIR.brown,  shirt: '#40c0b0' },
   ];
 
-  function zombiePalette(theme) {
-    return { G: theme.zombie, g: theme.zombieDark, h: theme.zombie, R: '#ff3030', D: '#401010',
-             T: '#6a5a8a', t: '#4a3e66', N: '#3a3a5a' };
+  function zombiePalette(z) {
+    return { G: z.skin, g: z.dark, h: z.hair, R: '#ff3030', D: '#401010',
+             T: z.shirt, t: shadeHex(z.shirt, 0.75), N: z.pants };
   }
   function humanPalette(person) {
     return { G: person.skin, g: shadeHex(person.skin, 0.85), h: person.hair, R: '#202030', D: '#b04848',
@@ -269,9 +436,7 @@ const Sprites = (() => {
   function build(rows, palette, outline = UI.black) {
     const h = rows.length;
     const w = rows[0].length;
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
+    const canvas = makeCanvas(w, h);
     const g = canvas.getContext('2d');
     const img = g.createImageData(w, h);
     const solid = new Uint8Array(w * h);
@@ -302,10 +467,15 @@ const Sprites = (() => {
     return canvas;
   }
 
-  function flipH(src) {
+  function makeCanvas(w, h) {
     const c = document.createElement('canvas');
-    c.width = src.width;
-    c.height = src.height;
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function flipH(src) {
+    const c = makeCanvas(src.width, src.height);
     const g = c.getContext('2d');
     g.translate(src.width, 0);
     g.scale(-1, 1);
@@ -319,63 +489,156 @@ const Sprites = (() => {
     return { right, left: right.map(flipH) };
   }
 
+  function playerSet(headFront, headBack, sideTop) {
+    const side = walker(sideTop, LEGS_SIDE, PLAYER_PAL);
+    return {
+      down:  LEGS_FRONT.map((legs) => build(headFront.concat(BODY_FRONT, legs), PLAYER_PAL)),
+      up:    LEGS_FRONT.map((legs) => build(headBack.concat(BODY_FRONT, legs), PLAYER_PAL)),
+      right: side.right,
+      left:  side.left,
+    };
+  }
+
   // -------------------------------------------------------------- tiles ----
-  function makeCanvas(w, h) {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    return c;
-  }
-
-  function floorTile(theme, seed) {
+  function floorTile(t, seed) {
     const c = makeCanvas(TILE, TILE);
     const g = c.getContext('2d');
-    g.fillStyle = theme.floor;
-    g.fillRect(0, 0, TILE, TILE);
     const rng = new Rng(seed);
-    g.fillStyle = theme.speck;
-    for (let i = 0; i < 7; i++) g.fillRect(rng.int(TILE), rng.int(TILE), 1, 1);
-    if (rng.chance(0.5)) g.fillRect(rng.int(TILE - 2), rng.int(TILE - 1), 2, 1);
+    const px = (x, y, w = 1, h = 1) => g.fillRect(x, y, w, h);
+    g.fillStyle = t.floor;
+    px(0, 0, TILE, TILE);
+    g.fillStyle = t.speck;
+    for (let i = 0; i < 6; i++) px(rng.int(TILE), rng.int(TILE));
+
+    switch (t.floorStyle) {
+      case 'grass': // short blades
+        for (let i = 0; i < 4; i++) px(rng.int(TILE), rng.int(TILE - 2), 1, 2);
+        break;
+      case 'ripple': { // wind-blown sand / gentle waves
+        for (const y0 of [3 + rng.int(3), 10 + rng.int(3)]) {
+          const off = rng.int(6);
+          for (let x = 0; x < TILE; x++) if ((x + off) % 6 < 3) px(x, y0 + ((x + off) % 6 === 1 ? -1 : 0));
+        }
+        break;
+      }
+      case 'puddle':
+        if (rng.chance(0.6)) {
+          g.fillStyle = t.mortar;
+          const x = rng.int(9), y = 3 + rng.int(9);
+          px(x + 1, y, 5, 1); px(x, y + 1, 7, 2); px(x + 1, y + 3, 5, 1);
+          g.fillStyle = t.speck;
+          px(x + 2, y + 1, 2, 1);
+        }
+        break;
+      case 'flag': // flagstones
+        g.fillStyle = t.mortar;
+        px(0, 7, TILE, 1);
+        px(3 + rng.int(10), 0, 1, 7);
+        px(3 + rng.int(10), 8, 1, 8);
+        break;
+      case 'shine': // polished ice streaks
+        g.fillStyle = t.speck;
+        for (let i = 0; i < 2; i++) {
+          const x = rng.int(12), y = 2 + rng.int(12);
+          for (let k = 0; k < 4; k++) px(x + k, y - k);
+        }
+        break;
+      case 'lava': { // glowing cracks
+        let x = rng.int(TILE), y = rng.int(TILE);
+        for (let k = 0; k < 9; k++) {
+          g.fillStyle = k % 3 === 1 ? '#ff7020' : '#a03010';
+          px(x, y);
+          x = (x + (rng.chance(0.5) ? 1 : 0) + TILE) % TILE;
+          y = (y + (rng.chance(0.6) ? 1 : -1) + TILE) % TILE;
+        }
+        break;
+      }
+      case 'plate': // riveted metal
+        g.fillStyle = t.mortar;
+        px(0, 0, TILE, 1); px(0, 0, 1, TILE);
+        g.fillStyle = t.speck;
+        px(2, 2); px(13, 2); px(2, 13); px(13, 13);
+        break;
+      case 'tile': // clean lab tiles
+        g.fillStyle = t.speck;
+        px(0, 0, TILE, 1); px(0, 8, TILE, 1); px(0, 0, 1, TILE); px(8, 0, 1, TILE);
+        break;
+    }
     return c;
   }
 
-  function wallTile(theme, withFace) {
+  function wallTile(t, withFace, seed = 5) {
     const c = makeCanvas(TILE, TILE);
     const g = c.getContext('2d');
-    g.fillStyle = theme.mortar;
-    g.fillRect(0, 0, TILE, TILE);
-    // Running-bond bricks: 4px tall courses, 8px wide bricks.
-    for (let row = 0; row < 4; row++) {
-      const y = row * 4;
-      const offset = row % 2 === 0 ? 0 : 4;
-      for (let bx = -8; bx < TILE; bx += 8) {
-        const x = bx + offset;
-        const x0 = Math.max(0, x), x1 = Math.min(TILE, x + 7);
-        if (x1 <= x0) continue;
-        g.fillStyle = theme.wall;
-        g.fillRect(x0, y, x1 - x0, 3);
-        g.fillStyle = theme.hi;
-        g.fillRect(x0, y, x1 - x0, 1);
-      }
+    const rng = new Rng(seed);
+    const px = (x, y, w = 1, h = 1) => g.fillRect(x, y, w, h);
+
+    switch (t.wallStyle) {
+      case 'hedge': // leafy bush
+        g.fillStyle = t.wall;
+        px(0, 0, TILE, TILE);
+        for (let i = 0; i < 26; i++) {
+          g.fillStyle = rng.chance(0.5) ? t.hi : t.lo;
+          px(rng.int(TILE), rng.int(TILE), rng.chance(0.5) ? 2 : 1, 1);
+        }
+        g.fillStyle = t.hi;
+        for (let x = 0; x < TILE; x += 4) px(x + 1, 0, 2, 1);
+        break;
+      case 'block': // big cut blocks
+        g.fillStyle = t.mortar;
+        px(0, 0, TILE, TILE);
+        for (const [bx, by] of [[0, 0], [8, 0], [4, 8], [-4, 8], [12, 8]]) {
+          g.fillStyle = t.wall;
+          px(bx, by, 7, 7);
+          g.fillStyle = t.hi;
+          px(bx, by, 7, 1); px(bx, by, 1, 7);
+          g.fillStyle = t.lo;
+          px(bx + 1, by + 6, 6, 1); px(bx + 6, by + 1, 1, 6);
+        }
+        break;
+      case 'panel': // metal / lab panels
+        g.fillStyle = t.wall;
+        px(0, 0, TILE, TILE);
+        g.fillStyle = t.lo;
+        px(0, 15, TILE, 1); px(15, 0, 1, TILE); px(0, 7, TILE, 1);
+        g.fillStyle = t.hi;
+        px(0, 0, TILE, 1); px(0, 0, 1, TILE); px(0, 8, TILE, 1);
+        px(3, 3); px(12, 3); px(3, 11); px(12, 11);
+        break;
+      default: // running-bond bricks: 4px courses, 8px bricks
+        g.fillStyle = t.mortar;
+        px(0, 0, TILE, TILE);
+        for (let row = 0; row < 4; row++) {
+          const y = row * 4;
+          const offset = row % 2 === 0 ? 0 : 4;
+          for (let bx = -8; bx < TILE; bx += 8) {
+            const x = bx + offset;
+            const x0 = Math.max(0, x), x1 = Math.min(TILE, x + 7);
+            if (x1 <= x0) continue;
+            g.fillStyle = t.wall;
+            px(x0, y, x1 - x0, 3);
+            g.fillStyle = t.hi;
+            px(x0, y, x1 - x0, 1);
+          }
+        }
     }
     if (withFace) {
       // Darker front face where a wall meets the floor below: fake depth.
-      g.fillStyle = theme.lo;
-      g.fillRect(0, TILE - 5, TILE, 5);
-      g.fillStyle = theme.mortar;
-      g.fillRect(0, TILE - 5, TILE, 1);
-      g.fillRect(5, TILE - 4, 1, 4);
-      g.fillRect(12, TILE - 4, 1, 4);
+      g.fillStyle = t.lo;
+      px(0, TILE - 5, TILE, 5);
+      g.fillStyle = t.mortar;
+      px(0, TILE - 5, TILE, 1);
+      px(5, TILE - 4, 1, 4);
+      px(12, TILE - 4, 1, 4);
     }
     return c;
   }
 
-  function gateTile(theme, floor) {
+  function gateTile(floor) {
     const c = makeCanvas(TILE, TILE);
     const g = c.getContext('2d');
     g.drawImage(floor, 0, 0);
-    // Iron bars
-    for (let x = 1; x < TILE; x += 4) {
+    for (let x = 1; x < TILE; x += 4) { // iron bars
       g.fillStyle = '#9aa0b4';
       g.fillRect(x, 0, 2, TILE);
       g.fillStyle = '#4a4e5e';
@@ -384,8 +647,7 @@ const Sprites = (() => {
     g.fillStyle = '#6a7080';
     g.fillRect(0, 2, TILE, 2);
     g.fillRect(0, 12, TILE, 2);
-    // Padlock
-    g.fillStyle = UI.black;
+    g.fillStyle = UI.black; // padlock
     g.fillRect(5, 5, 6, 7);
     g.fillStyle = UI.yellow;
     g.fillRect(6, 8, 4, 3);
@@ -398,13 +660,63 @@ const Sprites = (() => {
     return c;
   }
 
-  function tilesFor(theme) {
-    const floors = [floorTile(theme, 11), floorTile(theme, 23), floorTile(theme, 37), floorTile(theme, 41)];
+  /** Crackling electric barrier (two frames so it flickers). */
+  function doorTile(floor, frame) {
+    const c = makeCanvas(TILE, TILE);
+    const g = c.getContext('2d');
+    g.drawImage(floor, 0, 0);
+    g.fillStyle = '#3a3a3a';
+    g.fillRect(0, 0, TILE, 2);
+    g.fillRect(0, 14, TILE, 2);
+    g.fillStyle = '#f0ff40';
+    for (let x = 1 + frame * 2; x < TILE; x += 4) {
+      for (let y = 2; y < 14; y++) g.fillRect(x + ((y + frame) % 4 < 2 ? 0 : 1), y, 1, 1);
+    }
+    g.fillStyle = '#ffffff';
+    g.fillRect(7, 4 + frame * 4, 2, 2);
+    return c;
+  }
+
+  /** A switch box mounted on a wall (overlay). */
+  function switchOverlay(on) {
+    const c = makeCanvas(TILE, TILE);
+    const g = c.getContext('2d');
+    g.fillStyle = '#20202a';
+    g.fillRect(3, 2, 10, 11);
+    g.fillStyle = '#8a8a96';
+    g.fillRect(4, 3, 8, 9);
+    g.fillStyle = '#3a3a44';
+    g.fillRect(7, 4, 2, 7);
+    g.fillStyle = '#d0d0d8'; // lever handle
+    g.fillRect(6, on ? 9 : 4, 4, 2);
+    g.fillStyle = on ? '#6ad04c' : '#e04040'; // status light
+    g.fillRect(10, 4, 1, 1);
+    return c;
+  }
+
+  /** A wind vent on the side of a wall facing direction d (overlay). */
+  function jetOverlay(d) {
+    const c = makeCanvas(TILE, TILE);
+    const g = c.getContext('2d');
+    const horiz = d.x !== 0;
+    const x = horiz ? (d.x > 0 ? 11 : 1) : 2, y = horiz ? 2 : (d.y > 0 ? 9 : 1);
+    const w = horiz ? 4 : 12, h = horiz ? 12 : 6;
+    g.fillStyle = '#20282c';
+    g.fillRect(x, y, w, h);
+    g.fillStyle = '#a8c0c8';
+    if (horiz) for (let k = 1; k < h; k += 3) g.fillRect(x, y + k, w, 1);
+    else for (let k = 1; k < w; k += 3) g.fillRect(x + k, y, 1, h);
+    return c;
+  }
+
+  function tilesFor(t) {
+    const floors = [floorTile(t, 11), floorTile(t, 23), floorTile(t, 37), floorTile(t, 41)];
     return {
       floors,
-      wall: wallTile(theme, false),
-      wallFace: wallTile(theme, true),
-      gate: gateTile(theme, floors[0]),
+      wall: wallTile(t, false),
+      wallFace: wallTile(t, true),
+      gate: gateTile(floors[0]),
+      door: [doorTile(floors[0], 0), doorTile(floors[0], 1)],
     };
   }
 
@@ -412,33 +724,42 @@ const Sprites = (() => {
   const sheet = {};
 
   function init() {
-    const side = walker(SIDE_TOP, LEGS_SIDE, PLAYER_PAL);
-    sheet.player = {
-      down:  LEGS_FRONT.map((legs) => build(HEAD_FRONT.concat(BODY_FRONT, legs), PLAYER_PAL)),
-      up:    LEGS_FRONT.map((legs) => build(HEAD_BACK.concat(BODY_FRONT, legs), PLAYER_PAL)),
-      right: side.right,
-      left:  side.left,
-    };
+    sheet.player = playerSet(HEAD_FRONT, HEAD_BACK, SIDE_TOP);
+    sheet.playerSnorkel = playerSet(HEAD_FRONT_SNORKEL, HEAD_BACK_SNORKEL, SIDE_TOP_SNORKEL);
+
     sheet.zombies = {};
     sheet.tiles = {};
-    for (const [name, theme] of Object.entries(THEMES)) {
-      sheet.zombies[name] = walker(ZOMBIE_TOP, ZOMBIE_LEGS, zombiePalette(theme));
-      sheet.tiles[name] = tilesFor(theme);
+    sheet.rocks = {};
+    sheet.decor = {};
+    sheet.themeIcon = {};
+    for (const [name, t] of Object.entries(THEMES)) {
+      sheet.zombies[name] = walker(t.zombie.spiky ? ZOMBIE_SPIKY_TOP : ZOMBIE_TOP, ZOMBIE_LEGS, zombiePalette(t.zombie));
+      sheet.tiles[name] = tilesFor(t);
+      const [K, k, w] = t.rock || ['#8a8078', '#4a4440', '#c8c0b8'];
+      sheet.rocks[name] = build(ITEMS.rock, { K, k, w });
+      sheet.decor[name] = DECOR[name].map((rows) => build(rows, DECOR_PAL[name], null));
+      sheet.themeIcon[name] = build(THEME_ICONS[name], ICON_PAL[name], null);
     }
     sheet.humans = PEOPLE.map((person) => person.body === 'long'
       ? walker(HUMAN_LONG_HAIR_TOP, HUMAN_DRESS_LEGS, humanPalette(person))
       : walker(ZOMBIE_TOP, ZOMBIE_LEGS, humanPalette(person)));
 
+    const shark = build(SHARK, SHARK_PAL);
+    sheet.shark = { right: shark, left: flipH(shark) };
+    const fire = build(ITEMS.fire, FIRE_PAL, null);
+    sheet.fire = [fire, flipH(fire)];
+    sheet.switchOff = switchOverlay(false);
+    sheet.switchOn = switchOverlay(true);
+    sheet.jet = DIRS.map(jetOverlay);
+
     sheet.key   = build(ITEMS.key, ITEM_PAL);
     sheet.heart = build(ITEMS.heart, ITEM_PAL);
     sheet.cure  = build(ITEMS.cure, CURE_PAL);
-    sheet.rock  = build(ITEMS.rock, ROCK_PAL);
 
     sheet.icon = {
       heart:  build(ICONS.heart, ITEM_PAL, null),
       heartEmpty: build(ICONS.heart, { R: '#3a3a4a', r: '#2a2a36', W: '#4a4a5a' }, null),
       key:    build(ICONS.key, ITEM_PAL, null),
-      keyEmpty: build(ICONS.key, { Y: '#3a3a4a' }, null),
       cure:   build(ICONS.cure, CURE_PAL, null),
       zombie: build(ICONS.zombie, ITEM_PAL, null),
     };

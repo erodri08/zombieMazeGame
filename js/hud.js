@@ -29,32 +29,37 @@ const Hud = (() => {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
   }
 
-  /** Top status bar: hearts, objective, stage and time. */
-  function statusBar(ctx, { hearts, objective, objectiveIcon, objectiveColor, stage, timeMs, frame }) {
+  /** Top status bar: hearts, objective, level, theme icon and time. */
+  function statusBar(ctx, { hearts, objective, objectiveIcon, objectiveColor, stage, theme, timeMs, frame }) {
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, HUD_H);
-    ctx.fillStyle = UI.dark;
+    ctx.fillStyle = THEMES[theme].lo;
     ctx.fillRect(0, HUD_H - 1, VIEW_W, 1);
 
-    // Bonus hearts beyond the normal cap get extra slots.
-    const slots = Math.max(MAX_HEARTS, hearts);
+    // Bonus hearts beyond the normal cap get extra slots. Hearts can be
+    // partly empty: ice and sparks take a quarter at a time.
+    const slots = Math.max(MAX_HEARTS, Math.ceil(hearts - 0.001));
+    const full = Sprites.sheet.icon.heart, empty = Sprites.sheet.icon.heartEmpty;
     for (let i = 0; i < slots; i++) {
-      const icon = i < hearts ? Sprites.sheet.icon.heart : Sprites.sheet.icon.heartEmpty;
-      // The last heart pulses when you're on your final life.
-      const bob = hearts === 1 && i === 0 && (frame >> 4) % 2 ? 1 : 0;
-      ctx.drawImage(icon, 4 + i * 9, 4 - bob);
+      const fill = Math.max(0, Math.min(1, hearts - i));
+      // The last heart pulses when you're down to it.
+      const bob = hearts <= 1 && i === 0 && (frame >> 4) % 2 ? 1 : 0;
+      ctx.drawImage(empty, 4 + i * 9, 4 - bob);
+      const w = Math.round(fill * 7);
+      if (w > 0) ctx.drawImage(full, 0, 0, w, 8, 4 + i * 9, 4 - bob, w, 8);
     }
 
     const ox = 11 + slots * 9;
     if (objectiveIcon) ctx.drawImage(objectiveIcon, ox, 4);
     PixelFont.draw(ctx, objective, objectiveIcon ? ox + 11 : ox, 5, { color: objectiveColor || UI.white });
 
-    PixelFont.draw(ctx, stage, VIEW_W - 78, 5, { color: UI.grey, align: 'right' });
+    PixelFont.draw(ctx, stage, VIEW_W - 64, 5, { color: UI.grey, align: 'right' });
+    ctx.drawImage(Sprites.sheet.themeIcon[theme], VIEW_W - 58, 4);
     PixelFont.draw(ctx, formatTime(timeMs), VIEW_W - 4, 5, { color: UI.white, align: 'right' });
   }
 
   /** One pixel per tile. Shows only where you've walked (and the walls beside it). */
-  function minimap(ctx, level, player, items, frame) {
+  function minimap(ctx, level, player, items, frame, zombies = []) {
     const x0 = VIEW_W - level.w - 5;
     const y0 = HUD_H + 4;
     ctx.globalAlpha = 0.85;
@@ -68,7 +73,7 @@ const Hud = (() => {
     for (let y = 0; y < level.h; y++) {
       for (let x = 0; x < level.w; x++) {
         if (!level.explored[y * level.w + x]) continue;
-        ctx.fillStyle = level.isWallTile(x, y) ? level.theme.minimap : '#2a2a3a';
+        ctx.fillStyle = level.isWallTile(x, y) ? level.themeAt(x, y).hi : '#2a2a3a';
         ctx.fillRect(x0 + x, y0 + y, 1, 1);
       }
     }
@@ -77,6 +82,11 @@ const Hud = (() => {
       if (it.blink && (frame >> 3) % 2) continue;
       ctx.fillStyle = it.color;
       ctx.fillRect(x0 + it.x, y0 + it.y, 1, 1);
+    }
+    // Once you have the cure, the zombies you still need to catch show up.
+    if ((frame >> 2) % 2) {
+      ctx.fillStyle = UI.green;
+      for (const z of zombies) ctx.fillRect(x0 + toTile(z.x), y0 + toTile(z.y), 1, 1);
     }
     if ((frame >> 3) % 2 === 0) {
       ctx.fillStyle = UI.white;
@@ -131,41 +141,4 @@ const Hud = (() => {
   }
 
   return { panel, statusBar, minimap, pointer, invisMeter, formatTime };
-})();
-
-// =============================================================================
-//  High-score table, stored in the browser's localStorage.
-// =============================================================================
-const Scores = (() => {
-  const KEY = 'zombieMaze.scores.v1';
-  const MAX = 8;
-
-  function load() {
-    try {
-      const list = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(list) ? list.filter((s) => typeof s.ms === 'number') : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function save(list) {
-    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* storage full or blocked */ }
-  }
-
-  /** Where a time would land (0-based), or -1 if it doesn't make the table. */
-  function rankFor(ms) {
-    const list = load();
-    const rank = list.filter((s) => s.ms <= ms).length;
-    return rank < MAX ? rank : -1;
-  }
-
-  function add(name, ms) {
-    const list = load();
-    list.push({ name, ms });
-    list.sort((a, b) => a.ms - b.ms);
-    save(list.slice(0, MAX));
-  }
-
-  return { load, rankFor, add, MAX };
 })();

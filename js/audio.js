@@ -72,7 +72,8 @@ const Sound = (() => {
     src.stop(t + dur + 0.02);
   }
 
-  const arp = (notes, step, opts) => notes.forEach((n, i) => tone(midi(n), step * 1.6, { ...opts, at: i * step }));
+  const arp = (notes, step, opts = {}) =>
+    notes.forEach((n, i) => n && tone(midi(n), step * 1.6, { ...opts, at: (opts.at || 0) + i * step }));
 
   const EFFECTS = {
     move:    () => tone(880, 0.05, { vol: 0.08 }),
@@ -87,6 +88,14 @@ const Sound = (() => {
     death:   () => arp([67, 63, 60, 55, 51, 48], 0.12, { vol: 0.14 }),
     win:     () => arp([60, 64, 67, 72, 0, 67, 72, 76, 79, 84], 0.1, { vol: 0.12 }),
     pause:   () => arp([84, 79], 0.05, { vol: 0.08 }),
+    quicksand: () => { tone(110, 0.5, { type: 'triangle', slide: -60, vol: 0.3 }); noise(0.4, { vol: 0.2, filter: 300 }); },
+    ice:     () => { tone(1400, 0.12, { type: 'triangle', slide: 600, vol: 0.12 }); noise(0.08, { vol: 0.08, filter: 5000 }); },
+    zap:     () => { tone(1600, 0.1, { slide: -1200, vol: 0.08 }); tone(900, 0.1, { slide: 700, vol: 0.06, at: 0.03 }); },
+    fire:    () => noise(0.5, { vol: 0.15, filter: 900 }),
+    wind:    () => { noise(0.7, { vol: 0.25, filter: 2400 }); tone(300, 0.6, { type: 'triangle', slide: 500, vol: 0.08 }); },
+    strike:  () => { noise(0.5, { vol: 0.45, filter: 4000 }); tone(70, 0.4, { type: 'triangle', slide: -30, vol: 0.35 }); },
+    switch:  () => { arp([60, 72], 0.04, { vol: 0.12 }); arp([67, 79, 84], 0.06, { vol: 0.1, at: 0.15 }); },
+    shark:   () => { tone(55, 0.3, { type: 'triangle', vol: 0.4 }); tone(58, 0.3, { type: 'triangle', vol: 0.4, at: 0.4 }); },
     invis:   () => { tone(900, 0.4, { type: 'triangle', slide: -700, vol: 0.2 }); arp([84, 79, 76, 72], 0.04, { vol: 0.06 }); },
   };
 
@@ -110,7 +119,7 @@ const Sound = (() => {
       lead: [0, 0, 57, 0, 0, 0, 60, 0, 0, 0, 59, 0, 0, 0, 52, 0],
     },
     final: {
-      bpm: 132,
+      bpm: 104,
       bass: [33, 33, 45, 33, 33, 45, 33, 36, 31, 31, 43, 31, 32, 32, 44, 32],
       lead: [69, 0, 68, 0, 69, 0, 72, 0, 71, 0, 69, 0, 68, 0, 64, 0],
     },

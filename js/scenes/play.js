@@ -1,112 +1,98 @@
 'use strict';
 // =============================================================================
-//  A Run is one playthrough: which stage you're on, which way you're heading,
-//  your hearts and your time. The Level objects it owns remember what you've
-//  collected and explored.
+//  A Run is one attempt at one level: your hearts, your time, and whether you
+//  have the cure (final level only).
 // =============================================================================
 class Run {
-  constructor() {
-    this.usedEasy = false;    // set if easy mode was on at any point; keeps it off the score table
-    this.levels = [];
-    this.index = 0;
-    this.returning = false;   // true on the way back out, after the final level
-    this.hasCure = false;
+  constructor(index) {
+    this.index = index;
     this.hearts = START_HEARTS;
     this.frames = 0;
     this.penaltyMs = 0;
     this.continues = 0;
+    this.usedEasy = false;   // set if easy mode was on at any point; keeps it off the leaderboard
+    this.hasCure = false;
   }
-  level(i) { return this.levels[i] || (this.levels[i] = new Level(i)); }
+  get cfg() { return LEVELS[this.index]; }
   get timeMs() { return this.frames * STEP_MS + this.penaltyMs; }
 }
 
 // =============================================================================
 //  The main gameplay scene.
 // =============================================================================
-const PAUSE_PANEL = { w: 200, h: 136 };
+const PAUSE_ITEMS_BEFORE = ['RESUME', 'HOW TO PLAY'];
+const PAUSE_ITEMS_AFTER = ['RESTART LEVEL', 'LEVEL SELECT'];
+const PAUSE_PANEL = { w: 210, h: 164 };
 PAUSE_PANEL.x = (VIEW_W - PAUSE_PANEL.w) / 2;
 PAUSE_PANEL.y = (VIEW_H - PAUSE_PANEL.h) / 2;
 const PAUSE_MENU_Y = PAUSE_PANEL.y + 32;
 
-// Small pause button in the status bar, between the objective and the stage name.
-const PAUSE_BUTTON = { x: 249, y: 2, w: 12, h: 12 };
+// Small pause button in the status bar, just left of the level number.
+const PAUSE_BUTTON = { x: 257, y: 2, w: 12, h: 12 };
 const inRect = (r, p) => p && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 
 class PlayScene {
   constructor(game, run) {
     this.game = game;
     this.run = run;
+    const L = (this.level = new Level(run.index));
     this.lighting = new Lighting();
-    this.enterLevel(run.index, run.returning ? 'right' : 'left');
-  }
-
-  // ------------------------------------------------------------- setup ----
-  enterLevel(index, side) {
-    const run = this.run;
-    run.index = index;
-    const L = (this.level = run.level(index));
-
-    L.entry.open = false;
-    if (L.exit) L.exit.open = !run.returning && L.keysLeft() === 0;
-
-    const sx = side === 'left' ? 1 : L.exit.x - 1;
-    const sy = side === 'left' ? L.entry.y : L.exit.y;
-    this.player = new Player(tileCentre(sx), tileCentre(sy), side === 'left' ? 'right' : 'left');
-    this.player.invuln = 60;
-
-    this.zombies = L.zombieSpawns
-      .map((spawn, i) => (L.healed[i] ? null : new Zombie(spawn, i, L, run)))
-      .filter(Boolean);
-    this.rocks = [];
-    this.rockTimer = L.cfg.rockEvery;
+    this.ambience = new Ambience();
     this.effects = new Effects();
-    this.chaseField = null;
-    this.chaseFrom = -1;
+    this.player = new Player(tileCentre(1), tileCentre(L.entry.y), 'right');
+    this.player.invuln = 60;
+    this.zombies = L.zombieSpawns.map((spawn, i) => new Zombie(spawn, i, L));
+    this.totalZombies = this.zombies.length;
+
+    this.hazards = [];
+    this.hazardTimer = L.cfg.hazardEvery || 0;
+    this.fires = [];
+    this.fireTimer = FIRE_EVERY;
+    this.shots = [];
+    this.shark = null;
+    this.sharkTimer = SHARK_FIRST;
+    this.sharkZone = L.cfg.final ? L.zones.findIndex((z) => THEMES[z.theme].shark) : -1;
+    this.sharkField = null;
+    this.sharkFrom = -1;
 
     this.frame = 0;
     this.toast = null;
+    this.prompt = null;
+    this.doorHint = null;
     this.shake = 0;
-    this.intro = 150;
+    this.fadeIn = 20;
     this.dying = 0;
     this.fade = 0;
-    this.pending = null;
+    this.finishTimer = 0;
     this.paused = false;
+    this.pauseMenu = { index: 0 };
 
-    this.openEntryIfDone(false);
     L.visit(this.player.tx, this.player.ty);
     this.updateCamera();
-    Sound.setTempo(this.musicTempo());
-    Sound.playSong(run.hasCure ? 'heal' : L.cfg.final ? 'final' : 'dungeon');
+    this.startMusic();
+    if (L.cfg.final) this.say('THE LAB IS AT THE FAR END. GOOD LUCK!', UI.purple, 260);
   }
 
-  /** How far through the run this stage is: 0..3 on the way in, 4..6 on the way back. */
-  get progressStep() {
-    return this.run.returning ? 2 * (LEVELS.length - 1) - this.level.index : this.level.index;
+  startMusic() {
+    Sound.setTempo(this.musicTempo());
+    Sound.playSong(this.run.hasCure ? 'heal' : this.level.cfg.final ? 'final' : 'dungeon');
   }
 
   musicTempo() {
     const ramp = Math.min(1, this.frame / TEMPO_RAMP_FRAMES) * TEMPO_RAMP_MAX;
-    return 1 + this.progressStep * TEMPO_PER_STAGE + ramp;
+    return 1 + this.run.index * TEMPO_PER_LEVEL + ramp;
   }
 
-  get healPhase() {
-    return this.run.hasCure && (this.run.returning || this.level.cfg.final);
-  }
+  /** The theme of the zone you're standing in (always the level's theme, except in the final level). */
+  get zoneTheme() { return this.level.themeNameAt(this.player.tx, this.player.ty); }
 
   // ------------------------------------------------------------ update ----
   update() {
     if (this.paused) return this.updatePause();
     if (this.fade > 0) return this.updateFade();
-    if (this.intro > 0) {
-      this.intro--;
-      this.frame++;
-      Input.wantPointerCursor();
-      if ((Input.pressed('confirm') || Input.clicked()) && this.intro < 130) this.intro = 0;
-      return;
-    }
-    const overButton = inRect(PAUSE_BUTTON, Input.pointer);
-    if (overButton) Input.wantPointerCursor();
-    if (Input.pressed('pause') || inRect(PAUSE_BUTTON, Input.clicked())) {
+    if (this.fadeIn > 0) this.fadeIn--;
+    if (inRect(PAUSE_BUTTON, Input.pointer)) Input.wantPointerCursor();
+    if (this.dying === 0 && (Input.pressed('pause') || inRect(PAUSE_BUTTON, Input.clicked()))) {
       this.paused = true;
       this.pauseMenu = { index: 0 };
       Sound.sfx('pause');
@@ -115,63 +101,66 @@ class PlayScene {
     if (Settings.get('easy')) this.run.usedEasy = true;
     if (this.dying > 0) {
       this.effects.update();
-      if (--this.dying === 0) this.game.setScene(new GameOverScene(this.game, this.run));
+      if (--this.dying === 0) this.game.setScene(new GameOverScene(this.game, this));
       return;
     }
 
     this.frame++;
     this.run.frames++;
     Sound.setTempo(this.musicTempo());
-    const L = this.level;
-    this.player.update(L);
-    L.visit(this.player.tx, this.player.ty);
+    const L = this.level, p = this.player;
+    p.snorkel = this.zoneTheme === 'water';
+    p.update(L);
+    L.visit(p.tx, p.ty);
     if (Input.pressed('invis')) this.turnInvisible();
 
-    if (this.zombies.some((z) => z.chaser)) {
-      const key = this.player.ty * L.w + this.player.tx;
-      if (key !== this.chaseFrom) {
-        this.chaseField = L.distanceField(this.player.tx, this.player.ty);
-        this.chaseFrom = key;
-      }
-    }
-    const world = { hasCure: this.run.hasCure, chaseField: this.chaseField };
-    for (const z of this.zombies) z.update(L, this.player, world);
+    this.prompt = null;
+    this.handleSwitches();
+    this.handleJets();
+
+    const world = { hasCure: this.run.hasCure };
+    for (const z of this.zombies) z.update(L, p, world);
     this.zombies = this.zombies.filter((z) => z.state !== 'gone');
+    this.handleShooting();
+    this.updateShark();
 
     this.handleZombieContact();
     this.handlePickups();
-    this.updateRocks();
+    this.updateHazards();
+    this.updateFires();
     this.effects.update();
-    this.handleGates();
+    this.ambience.update(this.zoneTheme);
+    this.handleExit();
 
+    if (this.finishTimer > 0 && --this.finishTimer === 0) this.finish();
     if (this.toast && --this.toast.t <= 0) this.toast = null;
+    if (this.doorHint && --this.doorHint.t <= 0) this.doorHint = null;
     if (this.shake > 0) this.shake--;
     this.updateCamera();
   }
 
-  /** Pause menu: resume, the settings toggles, then quit. */
-  pauseItems() { return ['RESUME', ...Settings.labels(), 'QUIT TO TITLE']; }
+  /** Pause menu: resume, how to play, the settings toggles, restart, quit. */
+  pauseItems() { return [...PAUSE_ITEMS_BEFORE, ...Settings.labels(), ...PAUSE_ITEMS_AFTER]; }
 
   updatePause() {
+    this.frame++;
     if (inRect(PAUSE_BUTTON, Input.pointer)) Input.wantPointerCursor();
     if (Input.pressed('pause') || Input.pressed('back') || inRect(PAUSE_BUTTON, Input.clicked())) {
       this.paused = false;
       return;
     }
     const items = this.pauseItems();
-    const choice = menuInput(this.pauseMenu, items, PAUSE_MENU_Y);
-    if (choice === 0) this.paused = false;
-    else if (choice === items.length - 1) this.game.setScene(new TitleScene(this.game));
-    else if (choice > 0) Settings.toggle(Settings.OPTIONS[choice - 1].key);
+    const choice = items[menuInput(this.pauseMenu, items, PAUSE_MENU_Y)];
+    if (choice === undefined) return;
+    if (choice === 'RESUME') this.paused = false;
+    else if (choice === 'HOW TO PLAY') this.game.setScene(new BriefingScene(this.game, this.run.index, this));
+    else if (choice === 'RESTART LEVEL') this.game.setScene(new PlayScene(this.game, new Run(this.run.index)));
+    else if (choice === 'LEVEL SELECT') this.game.setScene(new LevelSelectScene(this.game, this.run.index));
+    else Settings.toggle(Settings.OPTIONS[this.pauseMenu.index - PAUSE_ITEMS_BEFORE.length].key);
   }
 
   updateFade() {
-    this.fade--;
-    if (this.fade > 0) return;
-    const next = this.pending;
-    this.pending = null;
-    if (next.win) this.game.setScene(new WinScene(this.game, this.run));
-    else this.enterLevel(next.index, next.side);
+    if (--this.fade === 0) this.game.setScene(new ResultsScene(this.game, this.run));
   }
 
   updateCamera() {
@@ -179,28 +168,46 @@ class PlayScene {
     const viewH = VIEW_H - HUD_H;
     const worldW = L.w * TILE, worldH = L.h * TILE;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const py = this.player.y - this.player.lift;
     this.camX = Math.round(worldW <= VIEW_W ? (worldW - VIEW_W) / 2 : clamp(this.player.x - VIEW_W / 2, 0, worldW - VIEW_W));
-    this.camY = Math.round(worldH <= viewH ? (worldH - viewH) / 2 : clamp(this.player.y - viewH / 2, 0, worldH - viewH));
+    this.camY = Math.round(worldH <= viewH ? (worldH - viewH) / 2 : clamp(py - viewH / 2, 0, worldH - viewH));
+  }
+
+  /** Called by the Game Over screen's CONTINUE: carry on where you fell. */
+  revive() {
+    const run = this.run;
+    run.hearts = CONTINUE_HEARTS;
+    run.penaltyMs += CONTINUE_PENALTY_MS;
+    run.continues++;
+    this.dying = 0;
+    this.player.invuln = INVULN_FRAMES;
+    this.fadeIn = 20;
+    this.startMusic();
   }
 
   // ---------------------------------------------------------- gameplay ----
   handleZombieContact() {
     const p = this.player;
+    if (p.flying) return;
     for (const z of this.zombies) {
       if (!z.isZombie) continue;
       if (Math.abs(z.x - p.x) >= CONTACT_RANGE || Math.abs(z.y - p.y) >= CONTACT_RANGE) continue;
       if (this.run.hasCure) {
         z.heal();
-        this.level.healed[z.index] = true;
         this.effects.burst(z.x, z.y - 4, [UI.yellow, UI.white, UI.green], 16);
         this.effects.text(z.x, z.y - 24, 'THANKS!', UI.yellow);
         Sound.sfx('heal');
-        this.openEntryIfDone(true);
+        if (this.zombiesLeft() === 0) {
+          this.say('EVERYONE IS SAVED!', UI.green, 200);
+          this.finishTimer = 90;
+        }
       } else if (p.invuln === 0 && !p.hidden) {
-        this.damage();
+        this.damage(1);
       }
     }
   }
+
+  zombiesLeft() { return this.zombies.filter((z) => z.isZombie).length; }
 
   /** Vanish for a few seconds; zombies heading your way turn round. */
   turnInvisible() {
@@ -211,13 +218,14 @@ class PlayScene {
     this.effects.burst(p.x, p.y - 4, [UI.blue, UI.white], 14, 1.2);
   }
 
-  damage() {
-    if (Settings.get('easy')) return;
+  /** Lose `amount` hearts (1 for most things, 0.25 for ice and sparks). */
+  damage(amount) {
+    if (Settings.get('easy') || this.dying) return;
     const p = this.player;
-    this.run.hearts--;
-    p.hurt();
-    this.shake = 12;
-    this.effects.burst(p.x, p.y - 4, [UI.red, '#ff9090'], 14);
+    this.run.hearts = Math.max(0, Math.round((this.run.hearts - amount) * 4) / 4);
+    p.hurt(amount < 1 ? SMALL_HIT_INVULN : INVULN_FRAMES);
+    this.shake = amount < 1 ? 4 : 12;
+    this.effects.burst(p.x, p.y - 4, [UI.red, '#ff9090'], amount < 1 ? 6 : 14);
     if (this.run.hearts <= 0) {
       this.dying = 100;
       Sound.stopSong();
@@ -227,9 +235,15 @@ class PlayScene {
     }
   }
 
+  canBeHit() {
+    const p = this.player;
+    return p.invuln === 0 && !p.flying && this.dying === 0;
+  }
+
   handlePickups() {
     const p = this.player;
     const L = this.level;
+    if (p.flying) return;
     const near = (it) => !it.taken && Math.hypot(tileCentre(it.x) - p.x, tileCentre(it.y) - p.y) < PICKUP_RANGE;
 
     for (const k of L.keys) {
@@ -239,7 +253,7 @@ class PlayScene {
       this.effects.burst(p.x, p.y - 6, [UI.yellow, UI.white]);
       const left = L.keysLeft();
       this.effects.text(p.x, p.y - 22, left ? `${left} TO GO` : 'ALL KEYS!', UI.yellow);
-      if (left === 0 && L.exit && !this.run.returning) {
+      if (left === 0 && L.exit) {
         L.exit.open = true;
         this.say('THE EXIT IS OPEN! FOLLOW THE ARROW →', UI.green);
         setTimeout(() => Sound.sfx('gate'), 250);
@@ -249,7 +263,7 @@ class PlayScene {
     for (const h of L.hearts) {
       if (!near(h) || this.run.hearts >= HEART_LIMIT) continue; // full health still gets a bonus heart
       h.taken = true;
-      this.run.hearts++;
+      this.run.hearts = Math.min(HEART_LIMIT, this.run.hearts + 1);
       Sound.sfx('heart');
       this.effects.burst(p.x, p.y - 6, [UI.red, UI.white]);
       this.effects.text(p.x, p.y - 22, '+♥', UI.red);
@@ -258,72 +272,197 @@ class PlayScene {
     if (L.cure && near(L.cure)) {
       L.cure.taken = true;
       this.run.hasCure = true;
+      this.shots = [];
+      if (this.shark) this.shark.leave();
       Sound.sfx('cure');
       Sound.playSong('heal');
       this.effects.burst(p.x, p.y - 6, [UI.purple, UI.white, '#7dff6a'], 30, 2.2);
-      this.say('YOU HAVE THE CURE! TOUCH ZOMBIES TO HEAL THEM', UI.purple, 300);
+      this.say('YOU HAVE THE CURE! CATCH THE ZOMBIES TO HEAL THEM', UI.purple, 320);
     }
   }
 
-  updateRocks() {
-    const L = this.level;
-    if (L.cfg.rockEvery > 0 && --this.rockTimer <= 0) {
-      this.rockTimer = Math.round(L.cfg.rockEvery * (0.6 + Math.random() * 0.8));
-      this.spawnRock();
-    }
-    for (const r of this.rocks) {
-      if (!r.update()) continue;
-      Sound.sfx('rock');
-      this.shake = Math.max(this.shake, 6);
-      this.effects.burst(r.x, r.y, ['#8a8078', '#4a4440', '#c8c0b8'], 12, 1.2);
-      const p = this.player;
-      if (Math.hypot(r.x - p.x, r.y - p.y) < 11 && p.invuln === 0 && this.dying === 0) this.damage();
-    }
-    this.rocks = this.rocks.filter((r) => !r.done);
-  }
-
-  /** Drop a rock on a lit floor tile near the player (often right on them). */
-  spawnRock() {
+  handleExit() {
     const L = this.level, p = this.player;
+    if (L.exit && L.exit.open && p.tx === L.exit.x && p.ty === L.exit.y && !this.fade) this.finish();
+  }
+
+  finish() {
+    if (this.fade) return;
+    Progress.complete(this.run.index);
+    this.fade = 30;
+    Sound.stopSong();
+    Sound.sfx('win');
+  }
+
+  // ------------------------------------------------- switches and jets ----
+  handleSwitches() {
+    const L = this.level, p = this.player;
+    const click = Input.clicked();
+    for (const door of L.doors) {
+      if (door.open) continue;
+      const sw = door.switch;
+      const steps = Math.abs(p.tx - sw.fx) + Math.abs(p.ty - sw.fy);
+      const onSwitch = (pt) => pt && pt.y > HUD_H && toTile(pt.x + this.camX) === sw.x && toTile(pt.y + this.camY - HUD_H) === sw.y;
+      if (onSwitch(Input.pointer)) Input.wantPointerCursor();
+      if (steps <= 1) this.prompt = 'PRESS E OR CLICK THE SWITCH';
+      const clicked = onSwitch(click);
+      if ((steps <= 1 && Input.pressed('confirm')) || (clicked && steps <= 3)) {
+        door.open = true;
+        sw.on = true;
+        Sound.sfx('switch');
+        this.effects.burst(tileCentre(sw.x), tileCentre(sw.y), ['#f0ff40', UI.white], 12);
+        this.effects.burst(tileCentre(door.x), tileCentre(door.y), ['#f0ff40', UI.white], 16);
+        this.say('A DOOR HAS OPENED! FOLLOW THE ARROW', '#f0ff40', 240);
+        this.doorHint = { door, t: 420 };
+      } else if (clicked) {
+        this.say('GET CLOSER TO USE THE SWITCH', UI.yellow, 120);
+      }
+    }
+  }
+
+  handleJets() {
+    const p = this.player;
+    if (p.flying || p.jetCooldown > 0) return;
+    const jet = this.level.jetFrom(p.tx, p.ty);
+    if (!jet || Math.abs(p.x - tileCentre(jet.fx)) > 5 || Math.abs(p.y - tileCentre(jet.fy)) > 5) return;
+    p.launch(jet.tx, jet.ty);
+    Sound.sfx('wind');
+    this.effects.burst(p.x, p.y, [UI.white, '#d8e4e4'], 12, 1.4);
+  }
+
+  // ------------------------------------------------- shooters and shark ----
+  handleShooting() {
+    const L = this.level, p = this.player;
+    if (!this.run.hasCure && !p.hidden && !p.flying) {
+      for (const z of this.zombies) {
+        if (!z.wantsToShoot(L, p)) continue;
+        this.shots.push(new Projectile(z.x, z.y, p.x, p.y - 4, z.shoots));
+        z.reload = SHOOT_RELOAD + Math.floor(Math.random() * 30);
+        Sound.sfx(z.shoots);
+      }
+    }
+    for (const s of this.shots) {
+      s.update(L);
+      if (s.dead || p.flying || Math.hypot(s.x - p.x, s.y - (p.y - 4)) >= 7) continue;
+      s.dead = true;
+      if (this.canBeHit() && !p.hidden) this.damage(SHOT_DAMAGE);
+    }
+    for (const s of this.shots) {
+      if (s.dead) this.effects.burst(s.x, s.y, s.kind === 'ice' ? ['#e8f8ff', '#9ad8f8'] : ['#f0ff40', UI.white], 5, 0.8);
+    }
+    this.shots = this.shots.filter((s) => !s.dead);
+  }
+
+  /**
+   * The zombie shark shows up now and then while you're in the water, hunts
+   * you for 15 seconds, then swims off.
+   */
+  updateShark() {
+    const L = this.level, p = this.player;
+    const inWater = !!THEMES[this.zoneTheme].shark;
+    if (this.shark) {
+      const s = this.shark;
+      if (this.run.hasCure || !inWater) s.leave();
+      const key = p.ty * L.w + p.tx;
+      if (key !== this.sharkFrom) {
+        this.sharkField = L.distanceField(p.tx, p.ty, this.sharkZone);
+        this.sharkFrom = key;
+      }
+      s.update(L, p, this.sharkField);
+      if (s.dangerous && this.canBeHit() && !p.hidden && Math.abs(s.x - p.x) < 11 && Math.abs(s.y - p.y) < 10) this.damage(1);
+      if (s.gone) {
+        this.shark = null;
+        this.sharkTimer = SHARK_EVERY;
+      }
+      return;
+    }
+    if (!inWater || this.run.hasCure || --this.sharkTimer > 0) return;
+    const field = L.distanceField(p.tx, p.ty, this.sharkZone);
+    const spots = [], backup = [];
+    for (let i = 0; i < field.length; i++) {
+      const d = field[i];
+      const tx = i % L.w, ty = (i / L.w) | 0;
+      if (d >= 9 && d <= 16 && !this.lighting.isLit(tx, ty)) spots.push({ tx, ty });
+      else if (d >= 6) backup.push({ tx, ty });
+    }
+    const pool = spots.length ? spots : backup;
+    if (!pool.length) { this.sharkTimer = 60; return; }
+    const at = pool[Math.floor(Math.random() * pool.length)];
+    this.shark = new Shark(at.tx, at.ty, this.sharkZone);
+    this.sharkFrom = -1;
+    Sound.sfx('shark');
+    this.say('A ZOMBIE SHARK! SWIM FOR IT!', UI.red, 200);
+  }
+
+  // ------------------------------------------------------------ hazards ----
+  updateHazards() {
+    const L = this.level, p = this.player;
+    const fall = THEMES[this.zoneTheme].fall;
+    if (fall && L.cfg.hazardEvery > 0 && --this.hazardTimer <= 0) {
+      this.hazardTimer = Math.round(L.cfg.hazardEvery * (0.6 + Math.random() * 0.8));
+      if (!p.flying) this.spawnHazard(fall);
+    }
+    for (const h of this.hazards) {
+      if (!h.update()) continue;
+      if (h instanceof Quicksand) {
+        Sound.sfx('quicksand');
+        this.effects.burst(h.x, h.y, ['#c8b080', '#8a7040'], 8, 0.8);
+      } else if (h instanceof Strike) {
+        Sound.sfx('strike');
+        this.shake = Math.max(this.shake, 8);
+        this.effects.burst(h.x, h.y, ['#f0ff40', UI.white], 16, 1.8);
+      } else {
+        Sound.sfx('rock');
+        this.shake = Math.max(this.shake, 6);
+        const [a, b, c] = THEMES[h.theme].rock || ['#8a8078', '#4a4440', '#c8c0b8'];
+        this.effects.burst(h.x, h.y, [a, b, c], 12, 1.2);
+      }
+      if (h.hits(p) && this.canBeHit()) this.damage(1);
+    }
+    this.hazards = this.hazards.filter((h) => !h.done);
+  }
+
+  /** Drop something on a lit floor tile near the player (often right on them). */
+  spawnHazard(kind) {
+    const L = this.level, p = this.player;
+    const ok = (tx, ty) => !L.blocksZombie(tx, ty) && THEMES[L.themeNameAt(tx, ty)].fall === kind &&
+      !this.hazards.some((h) => h.tx === tx && h.ty === ty);
     const spots = [];
     for (let dy = -3; dy <= 3; dy++) {
       for (let dx = -3; dx <= 3; dx++) {
         const tx = p.tx + dx, ty = p.ty + dy;
-        if (!L.blocksZombie(tx, ty) && this.lighting.isLit(tx, ty)) spots.push({ tx, ty });
+        if (ok(tx, ty) && this.lighting.isLit(tx, ty)) spots.push({ tx, ty });
       }
     }
     if (!spots.length) return;
-    const target = Math.random() < 0.5 ? { tx: p.tx, ty: p.ty } : spots[Math.floor(Math.random() * spots.length)];
-    if (L.blocksZombie(target.tx, target.ty)) return;
-    this.rocks.push(new FallingRock(tileCentre(target.tx), tileCentre(target.ty)));
+    const target = Math.random() < 0.5 && ok(p.tx, p.ty) ? { tx: p.tx, ty: p.ty } : spots[Math.floor(Math.random() * spots.length)];
+    this.hazards.push(new HAZARD_TYPES[kind](target.tx, target.ty, L.themeNameAt(target.tx, target.ty)));
   }
 
-  openEntryIfDone(announce) {
-    const L = this.level;
-    if (!this.healPhase || L.entry.open || !L.healed.every(Boolean)) return;
-    L.entry.open = true;
-    if (announce) {
-      this.say(L.index === 0 ? 'EVERYONE IS SAVED! ESCAPE ←' : 'EVERYONE HERE IS SAVED! GO BACK ←', UI.green);
-      setTimeout(() => Sound.sfx('gate'), 250);
+  /** Volcanic: fires flare up near you, burn for 15 seconds, then die down. */
+  updateFires() {
+    const p = this.player;
+    if (THEMES[this.zoneTheme].fires && --this.fireTimer <= 0) {
+      this.fireTimer = Math.round(FIRE_EVERY * (0.7 + Math.random() * 0.6));
+      if (this.fires.length < FIRE_MAX) this.spawnFire();
     }
-  }
-
-  handleGates() {
-    const L = this.level, tx = this.player.tx, ty = this.player.ty;
-    if (L.exit && L.exit.open && tx === L.exit.x && ty === L.exit.y) {
-      this.startTransition({ index: L.index + 1, side: 'left' });
-    } else if (L.entry.open && tx === L.entry.x && ty === L.entry.y) {
-      this.run.returning = true;
-      this.startTransition(L.index === 0 ? { win: true } : { index: L.index - 1, side: 'right' });
+    for (const f of this.fires) {
+      if (f.update() && Math.hypot(f.x - p.x, f.y - p.y) < 7 * TILE) Sound.sfx('fire');
+      if (f.hits(p) && this.canBeHit()) this.damage(1);
     }
+    this.fires = this.fires.filter((f) => !f.done);
   }
 
-  startTransition(next) {
-    this.pending = next;
-    this.fade = 30;
-    if (next.win) {
-      Sound.stopSong();
-      Sound.sfx('win');
+  spawnFire() {
+    const L = this.level, p = this.player;
+    for (let tries = 0; tries < 30; tries++) {
+      const tx = p.tx + Math.floor(Math.random() * 15) - 7, ty = p.ty + Math.floor(Math.random() * 11) - 5;
+      if (Math.abs(tx - p.tx) + Math.abs(ty - p.ty) < 2) continue;
+      if (L.blocksZombie(tx, ty) || !THEMES[L.themeNameAt(tx, ty)].fires) continue;
+      if (this.fires.some((f) => f.tx === tx && f.ty === ty)) continue;
+      if ([...L.keys, ...L.hearts].some((it) => !it.taken && it.x === tx && it.y === ty)) continue;
+      this.fires.push(new Fire(tx, ty, 'fire'));
+      return;
     }
   }
 
@@ -333,20 +472,19 @@ class PlayScene {
 
   objective() {
     const L = this.level, icons = Sprites.sheet.icon;
-    if (!this.run.hasCure) {
-      if (L.cfg.final) return { text: 'FIND THE CURE', icon: icons.cure, color: UI.purple };
-      const left = L.keysLeft();
-      if (left > 0) return { text: `FIND KEYS ${L.keys.length - left}/${L.keys.length}`, icon: icons.key, color: UI.yellow };
-      return { text: 'EXIT OPEN! GO →', color: UI.green };
+    if (L.cfg.final) {
+      if (!this.run.hasCure) return { text: 'FIND THE CURE', icon: icons.cure, color: UI.purple };
+      const saved = this.totalZombies - this.zombiesLeft();
+      return { text: `HEAL ZOMBIES ${saved}/${this.totalZombies}`, icon: icons.zombie, color: UI.green };
     }
-    const saved = L.healed.filter(Boolean).length;
-    if (saved < L.healed.length) return { text: `HEAL ZOMBIES ${saved}/${L.healed.length}`, icon: icons.zombie, color: UI.green };
-    return { text: L.index === 0 ? 'ESCAPE! GO ←' : 'GO BACK ←', color: UI.green };
+    const left = L.keysLeft();
+    if (left > 0) return { text: `FIND KEYS ${L.keys.length - left}/${L.keys.length}`, icon: icons.key, color: UI.yellow };
+    return { text: 'EXIT OPEN! GO →', color: UI.green };
   }
 
   // -------------------------------------------------------------- draw ----
   draw(ctx) {
-    const L = this.level;
+    const L = this.level, p = this.player;
     const shakeX = this.shake ? Math.round((Math.random() - 0.5) * 4) : 0;
     const shakeY = this.shake ? Math.round((Math.random() - 0.5) * 4) : 0;
     const ox = this.camX + shakeX;
@@ -355,64 +493,113 @@ class PlayScene {
     // Light radius flickers a tiny bit now and then, like a cheap torch.
     const flicker = Math.random() < 0.03 ? -0.6 : 0;
     const radius = L.cfg.light + (this.run.hasCure ? 1 : 0) + flicker;
-    this.lighting.compute(L, this.player, this.camX, this.camY, radius, Settings.get('easy'));
+    const lights = [...this.fires, ...this.hazards].map((h) => ({ x: h.x, y: h.y, r: h.light }));
+    this.lighting.compute(L, p, this.camX, this.camY, radius, Settings.get('easy'), lights);
 
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     this.drawTiles(ctx, ox, oy);
     this.drawItems(ctx, ox, oy);
+    this.drawJetWind(ctx, ox, oy);
+    for (const h of this.hazards) if (h instanceof Quicksand) h.draw(ctx, ox, oy);
+    for (const f of this.fires) f.draw(ctx, ox, oy);
 
-    // Y-sort characters so they overlap correctly.
-    // Zombies show in lit areas and, faintly (under the dither), in areas
-    // you've explored. They stay hidden in places you've never been.
-    const actors = this.zombies.filter((z) => this.lighting.shadeAt(toTile(z.x), toTile(z.y)) <= 3);
-    if (this.dying === 0 || (this.dying >> 2) % 2) actors.push(this.player);
+    // Y-sort characters. Zombies show in lit areas and, faintly (under the
+    // dither), in places you've walked. They stay hidden everywhere else.
+    const visible = (e) => this.lighting.shadeAt(toTile(e.x), toTile(e.y)) <= 3;
+    const actors = this.zombies.filter(visible);
+    if (this.shark && visible(this.shark)) actors.push(this.shark);
+    if (this.dying === 0 || (this.dying >> 2) % 2) actors.push(p);
     actors.sort((a, b) => a.y - b.y);
-    for (const a of actors) a === this.player ? a.draw(ctx, ox, oy) : a.draw(ctx, ox, oy, L.tileset);
-    for (const r of this.rocks) r.draw(ctx, ox, oy);
+    for (const a of actors) a.draw(ctx, ox, oy);
+    for (const s of this.shots) s.draw(ctx, ox, oy);
+    for (const h of this.hazards) if (h instanceof FallingRock) h.draw(ctx, ox, oy);
 
     this.lighting.draw(ctx, ox, oy);
+    for (const h of this.hazards) if (h instanceof Strike) h.draw(ctx, ox, oy);
     this.effects.draw(ctx, ox, oy);
+    this.ambience.draw(ctx);
     this.drawPointers(ctx, ox, oy);
+    this.drawHud(ctx);
 
+    if (this.paused) this.drawPause(ctx);
+    if (this.fade > 0) drawFade(ctx, 1 - this.fade / 30);
+    else if (this.fadeIn > 0) drawFade(ctx, this.fadeIn / 20);
+  }
+
+  drawHud(ctx) {
+    const L = this.level, p = this.player;
     const obj = this.objective();
     Hud.statusBar(ctx, {
       hearts: this.run.hearts,
       objective: obj.text, objectiveIcon: obj.icon, objectiveColor: obj.color,
-      stage: `STAGE ${L.index + 1}`,
+      stage: `LEVEL ${L.index + 1}`,
+      theme: this.zoneTheme,
       timeMs: this.run.timeMs,
       frame: this.frame,
     });
     this.drawPauseButton(ctx);
-    if (Settings.get('map')) Hud.minimap(ctx, L, this.player, this.minimapItems(), this.frame);
-    if (!this.run.hasCure) Hud.invisMeter(ctx, this.player, this.frame);
-    if (Settings.get('easy')) PixelFont.draw(ctx, 'EASY MODE', 4, HUD_H + 22, { color: UI.blue, outline: UI.black });
-    if (this.toast) this.drawToast(ctx);
-
-    if (this.intro > 0) this.drawIntro(ctx);
-    if (this.paused) this.drawPause(ctx);
-    if (this.fade > 0) this.drawFade(ctx, 1 - this.fade / 30);
-    else if (this.intro > 130) this.drawFade(ctx, (this.intro - 130) / 20);
+    if (Settings.get('map')) {
+      const toCatch = this.run.hasCure ? this.zombies.filter((z) => z.isZombie) : [];
+      Hud.minimap(ctx, L, p, this.minimapItems(), this.frame, toCatch);
+    }
+    let y = HUD_H + 4;
+    if (!this.run.hasCure) {
+      Hud.invisMeter(ctx, p, this.frame);
+      y = HUD_H + 22;
+    }
+    if (this.shark && !this.shark.leaving && (this.frame >> 3) % 2) {
+      PixelFont.draw(ctx, `SHARK! ${Math.ceil(this.shark.timer / 60)}`, 4, y, { color: UI.red, outline: UI.black });
+    }
+    if (Settings.get('easy')) PixelFont.draw(ctx, 'EASY MODE', 4, y + 12, { color: UI.blue, outline: UI.black });
+    if (this.toast) this.drawToast(ctx, this.toast.text, this.toast.color, this.toast.t);
+    else if (this.prompt) this.drawToast(ctx, this.prompt, UI.white, 99);
   }
 
   drawTiles(ctx, ox, oy) {
-    const L = this.level;
-    const tiles = Sprites.sheet.tiles[L.tileset];
+    const L = this.level, s = Sprites.sheet;
     const x0 = Math.floor(ox / TILE), y0 = Math.floor((oy + HUD_H) / TILE);
     const x1 = x0 + Math.ceil(VIEW_W / TILE) + 1, y1 = y0 + Math.ceil(VIEW_H / TILE) + 1;
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         if (!L.inBounds(tx, ty)) continue;
         const sx = tx * TILE - ox, sy = ty * TILE - oy;
-        const gate = L.gateAt(tx, ty);
-        let img;
-        if (L.isWallTile(tx, ty)) img = L.isWallTile(tx, ty + 1) ? tiles.wall : tiles.wallFace;
-        else if (gate && !gate.open) img = tiles.gate;
-        else img = tiles.floors[L.floorVariant[ty * L.w + tx]];
-        ctx.drawImage(img, sx, sy);
-        if (gate && gate.open && (this.frame >> 4) % 2 === 0) {
-          PixelFont.draw(ctx, gate === L.exit ? '→' : '←', sx + 8, sy + 4, { color: UI.green, align: 'center' });
+        const name = L.themeNameAt(tx, ty);
+        const tiles = s.tiles[name];
+        if (L.isWallTile(tx, ty)) {
+          ctx.drawImage(L.isWallTile(tx, ty + 1) ? tiles.wall : tiles.wallFace, sx, sy);
+          const sw = L.switchAt(tx, ty);
+          if (sw) ctx.drawImage(sw.switch.on ? s.switchOn : s.switchOff, sx, sy);
+          const jet = L.jetAt(tx, ty);
+          if (jet) ctx.drawImage(s.jet[DIRS.indexOf(jet.dir)], sx, sy);
+          continue;
         }
+        const i = ty * L.w + tx;
+        const gate = L.gateAt(tx, ty), door = L.doorAt(tx, ty);
+        if (gate && !gate.open) ctx.drawImage(tiles.gate, sx, sy);
+        else if (door && !door.open) ctx.drawImage(tiles.door[(this.frame >> 2) % 2], sx, sy);
+        else {
+          ctx.drawImage(tiles.floors[L.floorVariant[i]], sx, sy);
+          if (L.decor[i]) ctx.drawImage(s.decor[name][L.decor[i] - 1], sx + 4, sy + 4);
+        }
+        if (gate && gate.open && (this.frame >> 4) % 2 === 0) {
+          PixelFont.draw(ctx, '→', sx + 8, sy + 4, { color: UI.green, align: 'center' });
+        }
+      }
+    }
+  }
+
+  /** Streaks of air rushing out of each wind jet. */
+  drawJetWind(ctx, ox, oy) {
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    for (const j of this.level.jets) {
+      const cx = tileCentre(j.fx) - ox, cy = tileCentre(j.fy) - oy;
+      if (cx < -16 || cy < -16 || cx > VIEW_W + 16 || cy > VIEW_H + 16) continue;
+      for (let k = 0; k < 3; k++) {
+        const along = ((this.frame * 2 + k * 6) % 18) - 9;
+        const side = (k - 1) * 4;
+        if (j.dir.x) ctx.fillRect(cx + along * j.dir.x - 2, cy + side, 4, 1);
+        else ctx.fillRect(cx + side, cy + along * j.dir.y - 2, 1, 4);
       }
     }
   }
@@ -431,10 +618,12 @@ class PlayScene {
 
   drawPointers(ctx, ox, oy) {
     const L = this.level;
-    const gateTarget = (g) => Hud.pointer(ctx, tileCentre(g.x), tileCentre(g.y), ox, oy, UI.green, this.frame);
-    if (L.exit && L.exit.open && !this.run.returning) gateTarget(L.exit);
-    if (L.entry.open) gateTarget(L.entry);
-    if (this.healPhase) {
+    if (L.exit && L.exit.open) Hud.pointer(ctx, tileCentre(L.exit.x), tileCentre(L.exit.y), ox, oy, UI.green, this.frame);
+    if (this.doorHint) {
+      const d = this.doorHint.door;
+      Hud.pointer(ctx, tileCentre(d.x), tileCentre(d.y), ox, oy, '#f0ff40', this.frame);
+    }
+    if (this.run.hasCure) {
       // Point at the closest zombie still waiting to be healed.
       let best = null, bestD = Infinity;
       for (const z of this.zombies) {
@@ -452,39 +641,17 @@ class PlayScene {
     for (const k of L.keys) if (!k.taken) items.push({ x: k.x, y: k.y, color: UI.yellow, blink: true });
     for (const h of L.hearts) if (!h.taken) items.push({ x: h.x, y: h.y, color: UI.red });
     if (L.cure && !L.cure.taken) items.push({ x: L.cure.x, y: L.cure.y, color: UI.purple, blink: true });
-    if (L.exit) items.push({ x: L.exit.x, y: L.exit.y, color: L.exit.open && !this.run.returning ? UI.green : UI.red });
-    items.push({ x: L.entry.x, y: L.entry.y, color: L.entry.open ? UI.green : UI.red });
+    if (L.exit) items.push({ x: L.exit.x, y: L.exit.y, color: L.exit.open ? UI.green : UI.red });
+    for (const d of L.doors) items.push({ x: d.x, y: d.y, color: d.open ? UI.green : '#f0ff40' });
     return items;
   }
 
-  drawToast(ctx) {
-    const { text, color, t } = this.toast;
+  drawToast(ctx, text, color, t) {
     if (t < 20 && t % 4 < 2) return;
     const w = PixelFont.measure(text) + 16;
     const x = Math.round((VIEW_W - w) / 2), y = VIEW_H - 24;
     Hud.panel(ctx, x, y, w, 19, color);
     PixelFont.draw(ctx, text, VIEW_W / 2, y + 6, { color, align: 'center' });
-  }
-
-  drawIntro(ctx) {
-    const L = this.level, run = this.run;
-    const title = run.returning ? `STAGE ${L.index + 1} - RETURN` : L.cfg.final ? 'FINAL STAGE' : `STAGE ${L.index + 1}`;
-    let goal;
-    if (run.hasCure) goal = `HEAL ALL ${L.healed.filter((h) => !h).length} ZOMBIES`;
-    else if (L.cfg.final) goal = 'FIND THE CURE. ONE OF THEM HUNTS YOU!';
-    else goal = `FIND ${L.keys.length} KEYS TO OPEN THE EXIT`;
-
-    // The box grows to fit its widest line, with a margin inside the border.
-    const textW = Math.max(PixelFont.measure(title, 2), PixelFont.measure(goal), PixelFont.measure(L.cfg.name));
-    const w = Math.max(220, textW + 28), h = 78;
-    const x = Math.round((VIEW_W - w) / 2), y = HUD_H + (VIEW_H - HUD_H - h) / 2;
-    Hud.panel(ctx, x, y, w, h, L.theme.hi);
-    PixelFont.draw(ctx, title, VIEW_W / 2, y + 10, { color: UI.white, align: 'center', scale: 2 });
-    PixelFont.draw(ctx, L.cfg.name, VIEW_W / 2, y + 30, { color: L.theme.hi, align: 'center' });
-    PixelFont.draw(ctx, goal, VIEW_W / 2, y + 46, { color: UI.yellow, align: 'center' });
-    if ((this.frame >> 4) % 2 === 0) {
-      PixelFont.draw(ctx, 'PRESS ENTER', VIEW_W / 2, y + 62, { color: UI.grey, align: 'center' });
-    }
   }
 
   drawPause(ctx) {
@@ -493,10 +660,10 @@ class PlayScene {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.globalAlpha = 1;
     const { x, y, w, h } = PAUSE_PANEL;
-    Hud.panel(ctx, x, y, w, h);
+    Hud.panel(ctx, x, y, w, h, THEMES[this.zoneTheme].accent);
     PixelFont.draw(ctx, 'PAUSED', VIEW_W / 2, y + 9, { color: UI.white, align: 'center', scale: 2 });
     drawMenu(ctx, this.pauseItems(), this.pauseMenu.index, PAUSE_MENU_Y, this.frame);
-    PixelFont.draw(ctx, 'ESC OR CLICK II TO RESUME', VIEW_W / 2, y + h - 16, { color: UI.grey, align: 'center' });
+    PixelFont.draw(ctx, 'ESC OR CLICK II TO RESUME', VIEW_W / 2, y + h - 15, { color: UI.grey, align: 'center' });
     this.drawPauseButton(ctx); // stays visible (and clickable) above the dimmed screen
   }
 
@@ -510,14 +677,14 @@ class PlayScene {
     ctx.fillRect(b.x + 3, b.y + 3, 2, 6);
     ctx.fillRect(b.x + 7, b.y + 3, 2, 6);
   }
+}
 
-  /** Stepped fade to black (0 = clear, 1 = black), in 4 hard steps. */
-  drawFade(ctx, amount) {
-    const step = Math.min(4, Math.max(0, Math.floor(amount * 5)));
-    if (step === 0) return;
-    ctx.globalAlpha = step / 4;
-    ctx.fillStyle = UI.black;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.globalAlpha = 1;
-  }
+/** Stepped fade to black (0 = clear, 1 = black), in 4 hard steps. */
+function drawFade(ctx, amount) {
+  const step = Math.min(4, Math.max(0, Math.floor(amount * 5)));
+  if (step === 0) return;
+  ctx.globalAlpha = step / 4;
+  ctx.fillStyle = UI.black;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.globalAlpha = 1;
 }

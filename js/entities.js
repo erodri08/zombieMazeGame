@@ -1,7 +1,8 @@
 'use strict';
 // =============================================================================
-//  Things that move: the player, zombies, falling rocks and visual effects.
-//  All positions are in world pixels and refer to the centre of the entity.
+//  Things that move: the player, zombies, the zombie shark, thrown ice and
+//  sparks, and visual effects. Positions are world pixels at the entity's
+//  centre.
 // =============================================================================
 
 const tileCentre = (t) => t * TILE + TILE / 2;
@@ -18,12 +19,24 @@ class Player {
     this.invuln = 0;
     this.invis = 0;          // frames of invisibility left
     this.invisCooldown = 0;  // frames until invisibility can be used again
+    this.flight = null;      // set while a wind jet carries you over a hedge
+    this.jetCooldown = 0;
+    this.snorkel = false;    // drawn with goggles and snorkel underwater
   }
 
   get tx() { return toTile(this.x); }
   get ty() { return toTile(this.y); }
+  get flying() { return this.flight !== null; }
+  get hidden() { return this.invis > 0; }
+  get canHide() { return this.invis === 0 && this.invisCooldown === 0; }
 
   update(level) {
+    if (this.invuln > 0) this.invuln--;
+    if (this.invis > 0) this.invis--;
+    else if (this.invisCooldown > 0) this.invisCooldown--;
+    if (this.jetCooldown > 0) this.jetCooldown--;
+    if (this.flight) return this.updateFlight();
+
     const ix = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
     const iy = (Input.held('down') ? 1 : 0) - (Input.held('up') ? 1 : 0);
     this.moving = ix !== 0 || iy !== 0;
@@ -36,15 +49,8 @@ class Player {
     // input still slides along walls the way you'd expect.
     if (ix) this.moveAxis(level, ix * speed, 0, iy === 0);
     if (iy) this.moveAxis(level, 0, iy * speed, ix === 0);
-
     if (this.moving) this.walkTime++;
-    if (this.invuln > 0) this.invuln--;
-    if (this.invis > 0) this.invis--;
-    else if (this.invisCooldown > 0) this.invisCooldown--;
   }
-
-  get hidden() { return this.invis > 0; }
-  get canHide() { return this.invis === 0 && this.invisCooldown === 0; }
 
   /** Turn invisible. Returns false if it's still recharging. */
   hide() {
@@ -52,6 +58,29 @@ class Player {
     this.invis = INVIS_FRAMES;
     this.invisCooldown = INVIS_COOLDOWN;
     return true;
+  }
+
+  /** Blown by a wind jet: fly in an arc to the centre of tile (tx, ty). */
+  launch(tx, ty) {
+    this.flight = { x0: this.x, y0: this.y, x1: tileCentre(tx), y1: tileCentre(ty), t: 0 };
+  }
+
+  updateFlight() {
+    const f = this.flight;
+    f.t++;
+    const p = Math.min(1, f.t / JET_FLIGHT);
+    this.x = f.x0 + (f.x1 - f.x0) * p;
+    this.y = f.y0 + (f.y1 - f.y0) * p;
+    this.walkTime++;
+    if (p >= 1) {
+      this.flight = null;
+      this.jetCooldown = 30;
+    }
+  }
+
+  /** Height above the ground while flying (for drawing). */
+  get lift() {
+    return this.flight ? Math.sin(Math.min(1, this.flight.t / JET_FLIGHT) * Math.PI) * 18 : 0;
   }
 
   collides(level, x, y) {
@@ -90,21 +119,27 @@ class Player {
     }
   }
 
-  hurt() {
-    this.invuln = INVULN_FRAMES;
+  hurt(frames) {
+    this.invuln = frames;
   }
 
   draw(ctx, camX, camY) {
     if (this.invuln > 0 && (this.invuln >> 2) % 2 === 0) return; // blink
+    const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
+    const lift = Math.round(this.lift);
+    if (lift) { // shadow on the ground under you
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(sx - 4, sy + 3, 8, 2);
+    }
     const cycle = [0, 1, 0, 2];
-    const frame = this.moving ? cycle[(this.walkTime >> 3) % 4] : 0;
-    const img = Sprites.sheet.player[this.facing][frame];
+    const frame = this.moving || this.flight ? cycle[(this.walkTime >> 3) % 4] : 0;
+    const set = this.snorkel ? Sprites.sheet.playerSnorkel : Sprites.sheet.player;
     if (this.hidden) {
       // Ghostly shimmer; flickers faster in the last second as a warning.
       const rate = this.invis < 60 ? 2 : 4;
       ctx.globalAlpha = (this.invis >> rate) % 2 ? 0.25 : 0.4;
     }
-    ctx.drawImage(img, Math.round(this.x - camX) - 8, Math.round(this.y - camY) - 11);
+    ctx.drawImage(set[this.facing][frame], sx - 8, sy - 11 - lift);
     ctx.globalAlpha = 1;
   }
 }
@@ -114,15 +149,19 @@ class Zombie {
   /**
    * Zombies move tile-to-tile like arcade ghosts: walk to the centre of the
    * next tile, then pick a new direction (never reversing unless stuck).
+   * Until the cure is found each one stays inside its own zone.
    */
-  constructor(spawn, index, level, run) {
+  constructor(spawn, index, level) {
     this.x = tileCentre(spawn.x);
     this.y = tileCentre(spawn.y);
     this.tx = spawn.x;
     this.ty = spawn.y;
     this.index = index;
-    this.chaser = spawn.chaser && !run.returning;
-    this.speed = this.chaser ? level.cfg.chaserSpeed : level.cfg.zombieSpeed;
+    this.zone = spawn.zone;
+    this.theme = level.zones[spawn.zone].theme;
+    this.shoots = THEMES[this.theme].shoot || null; // 'ice' or 'zap'
+    this.reload = 60 + Math.floor(Math.random() * SHOOT_RELOAD);
+    this.speed = level.cfg.zombieSpeed;
     this.aggroRange = level.cfg.aggro;
     this.dir = null;
     this.alerted = false;
@@ -130,7 +169,7 @@ class Zombie {
     this.walkTime = Math.floor(Math.random() * 32);
     this.state = 'zombie'; // 'zombie' -> 'human' -> 'gone'
     this.timer = 0;
-    this.shirt = index % Sprites.sheet.humans.length;
+    this.person = index % Sprites.sheet.humans.length;
   }
 
   get isZombie() { return this.state === 'zombie'; }
@@ -158,7 +197,8 @@ class Zombie {
       if (--this.timer <= 0) this.state = 'gone';
       return;
     }
-    const speed = this.speed * (this.alerted ? 1.3 : 1);
+    if (this.reload > 0) this.reload--;
+    const speed = this.speed * (world.hasCure ? 0.85 : this.alerted ? 1.3 : 1);
     const goalX = tileCentre(this.tx), goalY = tileCentre(this.ty);
     const dx = goalX - this.x, dy = goalY - this.y;
     if (Math.abs(dx) + Math.abs(dy) <= speed) {
@@ -174,50 +214,50 @@ class Zombie {
   }
 
   chooseNext(level, player, world) {
-    let options = DIRS.filter((d) => !level.blocksZombie(this.tx + d.x, this.ty + d.y));
+    const lock = world.hasCure ? -1 : this.zone;
+    let options = DIRS.filter((d) => !level.blocksZombie(this.tx + d.x, this.ty + d.y, lock));
     if (options.length === 0) return;
     const ptx = player.tx, pty = player.ty;
     const dist = Math.abs(ptx - this.tx) + Math.abs(pty - this.ty);
-    const fleeing = player.hidden && dist <= INVIS_SCARE_TILES;
+    // With the cure in your hands, zombies run from you instead.
+    const fleeing = (player.hidden || world.hasCure) && dist <= INVIS_SCARE_TILES;
     // Normally zombies never turn back; a frightened one may.
     if (this.dir && options.length > 1 && !fleeing) {
       options = options.filter((d) => !(d.x === -this.dir.x && d.y === -this.dir.y));
     }
 
-    const near = dist <= this.aggroRange;
-    this.alerted = !world.hasCure && !player.hidden && this.aggroRange > 0 && near &&
+    this.alerted = !world.hasCure && !player.hidden && this.aggroRange > 0 && dist <= this.aggroRange &&
       level.lineOfSight(this.tx, this.ty, ptx, pty);
 
     let choice;
-    if (fleeing) {
-      choice = minBy(options, (d) => -Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
-    } else if (this.chaser && world.chaseField && !player.hidden) {
-      // Follow the walking-distance field downhill towards the player.
-      choice = minBy(options, (d) => {
-        const v = world.chaseField[(this.ty + d.y) * level.w + this.tx + d.x];
-        return v < 0 ? 1e9 : v;
-      });
-    } else if (this.alerted) {
-      choice = minBy(options, (d) => Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
-    } else {
-      choice = options[Math.floor(Math.random() * options.length)];
-    }
+    if (fleeing) choice = minBy(options, (d) => -Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
+    else if (this.alerted) choice = minBy(options, (d) => Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
+    else choice = options[Math.floor(Math.random() * options.length)];
     this.dir = choice;
     this.tx += choice.x;
     this.ty += choice.y;
   }
 
-  draw(ctx, camX, camY, tileset) {
+  /** Ice and electric zombies fire at you when you're close and in sight. */
+  wantsToShoot(level, player) {
+    if (!this.shoots || !this.isZombie || this.reload > 0) return false;
+    if (Math.hypot(player.x - this.x, player.y - this.y) > SHOOT_RANGE * TILE) return false;
+    return level.lineOfSight(toTile(this.x), toTile(this.y), player.tx, player.ty);
+  }
+
+  draw(ctx, camX, camY) {
     const frame = (this.walkTime >> 4) % 2;
     const side = this.faceLeft ? 'left' : 'right';
     let img;
     let hop = 0;
     if (this.state === 'human') {
-      img = Sprites.sheet.humans[this.shirt][side][0];
+      img = Sprites.sheet.humans[this.person][side][0];
       hop = Math.abs(Math.sin(this.timer * 0.25)) * 4;
       ctx.globalAlpha = Math.min(1, this.timer / 30);
     } else {
-      img = Sprites.sheet.zombies[tileset][side][frame];
+      img = Sprites.sheet.zombies[this.theme][side][frame];
+      // Shooters glow just before they fire.
+      if (this.shoots && this.reload < 20 && (this.reload >> 1) % 2) ctx.globalAlpha = 0.6;
     }
     ctx.drawImage(img, Math.round(this.x - camX) - 8, Math.round(this.y - camY - hop) - 11);
     ctx.globalAlpha = 1;
@@ -233,47 +273,99 @@ function minBy(list, score) {
   return best;
 }
 
-// ------------------------------------------------------------ falling rock ----
-class FallingRock {
-  static FALL = 75;      // frames from warning shadow to impact
-  static LINGER = 60;    // frames the rubble stays after landing
-
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
+// ------------------------------------------------------------------- shark ----
+class Shark {
+  /** Swims tile to tile through the maze, downhill on a distance field. */
+  constructor(tx, ty, zone) {
+    this.tx = tx;
+    this.ty = ty;
+    this.x = tileCentre(tx);
+    this.y = tileCentre(ty);
+    this.zone = zone;
+    this.dir = null;
+    this.timer = SHARK_CHASE;
+    this.leaving = false;
+    this.alpha = 0;
+    this.faceLeft = false;
     this.t = 0;
   }
 
-  get landed() { return this.t >= FallingRock.FALL; }
-  get done() { return this.t >= FallingRock.FALL + FallingRock.LINGER; }
+  get gone() { return this.leaving && this.alpha <= 0; }
+  get dangerous() { return !this.leaving && this.alpha >= 1; }
+  leave() { this.leaving = true; }
 
-  /** Returns true on the exact frame the rock hits the ground. */
-  update() {
+  update(level, player, field) {
     this.t++;
-    return this.t === FallingRock.FALL;
+    if (this.leaving) this.alpha -= 1 / 50;
+    else {
+      this.alpha = Math.min(1, this.alpha + 1 / 30);
+      if (--this.timer <= 0) this.leave();
+    }
+    const speed = this.leaving ? SHARK_SPEED * 1.2 : SHARK_SPEED;
+    const gx = tileCentre(this.tx), gy = tileCentre(this.ty);
+    const dx = gx - this.x, dy = gy - this.y;
+    if (Math.abs(dx) + Math.abs(dy) <= speed) {
+      this.x = gx;
+      this.y = gy;
+      let options = DIRS.filter((d) => !level.blocksZombie(this.tx + d.x, this.ty + d.y, this.zone));
+      if (!options.length) return;
+      if (this.dir && options.length > 1) options = options.filter((d) => !(d.x === -this.dir.x && d.y === -this.dir.y));
+      const at = (d) => field[(this.ty + d.y) * level.w + this.tx + d.x];
+      let choice;
+      if (this.leaving) choice = minBy(options, (d) => -at(d));
+      else if (player.hidden) choice = options[Math.floor(Math.random() * options.length)];
+      else choice = minBy(options, (d) => (at(d) < 0 ? 1e9 : at(d)));
+      this.dir = choice;
+      this.tx += choice.x;
+      this.ty += choice.y;
+    } else {
+      this.x += Math.sign(dx) * Math.min(Math.abs(dx), speed);
+      this.y += Math.sign(dy) * Math.min(Math.abs(dy), speed);
+      if (dx !== 0) this.faceLeft = dx < 0;
+    }
+  }
+
+  draw(ctx, camX, camY) {
+    const bob = Math.round(Math.sin(this.t / 8) * 1.5);
+    ctx.globalAlpha = Math.max(0, this.alpha);
+    ctx.drawImage(Sprites.sheet.shark[this.faceLeft ? 'left' : 'right'], Math.round(this.x - camX) - 8, Math.round(this.y - camY) - 10 + bob);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ------------------------------------------------------- ice and sparks ----
+class Projectile {
+  constructor(x, y, targetX, targetY, kind) {
+    const a = Math.atan2(targetY - y, targetX - x);
+    const speed = kind === 'zap' ? 2.6 : 2;
+    this.x = x;
+    this.y = y - 4;
+    this.vx = Math.cos(a) * speed;
+    this.vy = Math.sin(a) * speed;
+    this.kind = kind;
+    this.life = 80;
+    this.dead = false;
+  }
+
+  update(level) {
+    this.x += this.vx;
+    this.y += this.vy;
+    if (--this.life <= 0 || level.isWallTile(toTile(this.x), toTile(this.y + 4))) this.dead = true;
   }
 
   draw(ctx, camX, camY) {
     const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
-    if (!this.landed) {
-      const p = this.t / FallingRock.FALL;
-      // Warning shadow grows as the rock gets closer.
-      const w = Math.round(4 + 10 * p);
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(sx - (w >> 1), sy + 1, w, 3);
-      ctx.fillRect(sx - (w >> 1) + 2, sy, Math.max(1, w - 4), 5);
-      if (p > 0.35 && (this.t >> 2) % 2 === 0) {
-        ctx.fillStyle = UI.red;
-        ctx.fillRect(sx - 1, sy - 8, 2, 4);
-        ctx.fillRect(sx - 1, sy - 3, 2, 1);
-      }
-      const drop = Math.round((1 - p) * (1 - p) * 150);
-      ctx.drawImage(Sprites.sheet.rock, sx - 8, sy - 10 - drop);
+    if (this.kind === 'ice') {
+      ctx.fillStyle = '#5a9ac0';
+      ctx.fillRect(sx - Math.round(this.vx * 2), sy - Math.round(this.vy * 2), 2, 2);
+      ctx.fillStyle = '#e8f8ff';
+      ctx.fillRect(sx - 1, sy - 2, 2, 4);
+      ctx.fillRect(sx - 2, sy - 1, 4, 2);
     } else {
-      const left = FallingRock.FALL + FallingRock.LINGER - this.t;
-      ctx.globalAlpha = Math.min(1, left / 20);
-      ctx.drawImage(Sprites.sheet.rock, sx - 8, sy - 10);
-      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#f0ff40';
+      for (let i = 0; i < 4; i++) ctx.fillRect(sx + Math.round((Math.random() - 0.5) * 6), sy + Math.round((Math.random() - 0.5) * 6), 1, 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx - 1, sy - 1, 3, 3);
     }
   }
 }

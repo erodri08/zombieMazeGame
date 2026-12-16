@@ -9,7 +9,7 @@ const Input = (() => {
     ArrowDown: 'down', KeyS: 'down',
     ArrowLeft: 'left', KeyA: 'left',
     ArrowRight: 'right', KeyD: 'right',
-    Enter: 'confirm', Space: 'confirm', KeyZ: 'confirm',
+    Enter: 'confirm', Space: 'confirm', KeyZ: 'confirm', KeyE: 'confirm',
     Escape: 'pause', KeyP: 'pause',
     Backspace: 'back',
     ShiftLeft: 'invis', ShiftRight: 'invis', KeyX: 'invis',
