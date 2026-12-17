@@ -59,7 +59,8 @@ class PlayScene {
     this.sharkField = null;
     this.sharkFrom = -1;
     // ZAPPED's floor surge: 'idle' -> 'warn' (3 s) -> 'shock' (1 s) -> 'idle'.
-    this.surge = { phase: 'idle', t: L.safe ? SURGE_EVERY : Infinity, hit: false };
+    // In the final level it only counts down while you're in the electric section, and starts sooner.
+    this.surge = { phase: 'idle', t: L.safe ? (L.cfg.final ? 1200 : SURGE_EVERY) : Infinity, hit: false };
 
     this.frame = 0;
     this.toast = null;
@@ -76,7 +77,7 @@ class PlayScene {
     L.visit(this.player.tx, this.player.ty);
     this.updateCamera();
     this.startMusic();
-    if (L.cfg.final) this.say(`FIND ${L.keys.length} KEYS TO OPEN THE LAB AT THE FAR END!`, UI.purple, 260);
+    if (L.cfg.final) this.say('FIND A KEY IN EVERY SECTION TO OPEN THE LAB!', UI.purple, 260);
   }
 
   startMusic() {
@@ -128,6 +129,7 @@ class PlayScene {
     if (Input.pressed('invis')) this.turnInvisible();
 
     this.prompt = null;
+    this.handleDoorShock();
     this.handleSwitches();
     this.handleJets();
 
@@ -394,6 +396,26 @@ class PlayScene {
     }
   }
 
+  /** Walking into a locked electric door costs a heart (the lab's key door is just locked). */
+  handleDoorShock() {
+    const p = this.player;
+    if (!p.moving || p.flying) return;
+    const ix = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
+    const iy = (Input.held('down') ? 1 : 0) - (Input.held('up') ? 1 : 0);
+    const reach = TILE / 2 + PLAYER_HALF + 1; // touching distance, centre to centre
+    for (const door of this.level.doors) {
+      if (door.open || !door.switch) continue;
+      const dx = tileCentre(door.x) - p.x, dy = tileCentre(door.y) - p.y;
+      const pushing = (Math.abs(dx) <= reach && Math.abs(dy) < TILE / 2 && Math.sign(dx) === ix) ||
+                      (Math.abs(dy) <= reach && Math.abs(dx) < TILE / 2 && Math.sign(dy) === iy);
+      if (!pushing || !this.canBeHit()) continue;
+      this.damage(1);
+      Sound.sfx('zap');
+      this.effects.burst(p.x + Math.sign(dx) * 6, p.y + Math.sign(dy) * 6, ['#f0ff40', UI.white], 14, 1.6);
+      this.say('THE DOOR IS ELECTRIFIED! FIND ITS SWITCH.', '#f0ff40', 180);
+    }
+  }
+
   /** Each wind jet blows for JET_ON frames, then rests for JET_OFF, on its own timing. */
   jetTime(jet) { return (this.frame + jet.phase) % (JET_ON + JET_OFF); }
   jetOn(jet) { return this.jetTime(jet) < JET_ON; }
@@ -529,6 +551,11 @@ class PlayScene {
   updateSurge() {
     const S = this.surge, L = this.level, p = this.player;
     if (!L.safe || this.run.hasCure) return;
+    if (!L.surgeAt(p.tx, p.ty)) {
+      // Left the electric section: the floor powers down until you come back.
+      if (S.phase !== 'idle') Object.assign(S, { phase: 'idle', t: 600 });
+      return;
+    }
     if (--S.t > 0) {
       if (S.phase === 'shock' && !S.hit && !p.flying && !L.safeAt(p.tx, p.ty) && this.canBeHit()) {
         S.hit = true;
@@ -707,7 +734,7 @@ class PlayScene {
         else {
           ctx.drawImage(tiles.floors[L.floorVariant[i]], sx, sy);
           if (L.decor[i]) ctx.drawImage(s.decor[name][L.decor[i] - 1], sx + 4, sy + 4);
-          if (L.safe && L.safe[i]) this.drawMat(ctx, sx, sy);
+          if (L.safe && L.safe[i]) this.drawMat(ctx, sx, sy, THEMES[name].floor);
         }
         if (gate && gate.open && (this.frame >> 4) % 2 === 0) {
           PixelFont.draw(ctx, '→', sx + 8, sy + 4, { color: UI.green, align: 'center' });
@@ -716,15 +743,15 @@ class PlayScene {
     }
   }
 
-  /** A safe mat (ZAPPED): green rubber with a bright rim that pulses as the floor charges. */
-  drawMat(ctx, sx, sy) {
+  /** A safe mat: floor-coloured, with a green rim and ridges that pulse as the floor charges. */
+  drawMat(ctx, sx, sy, floor) {
     const S = this.surge;
     const glow = S.phase === 'shock' || (S.phase === 'warn' && (this.frame >> 3) % 2);
     ctx.fillStyle = glow ? '#9affc8' : '#3a9a6a';
     ctx.fillRect(sx + 2, sy + 2, 12, 12);
-    ctx.fillStyle = '#1e4a34';
+    ctx.fillStyle = floor;
     ctx.fillRect(sx + 3, sy + 3, 10, 10);
-    ctx.fillStyle = '#2e6a4a'; // ridges
+    ctx.fillStyle = glow ? '#9affc8' : '#2e6a4a'; // ridges
     for (let k = 0; k < 3; k++) ctx.fillRect(sx + 5, sy + 5 + k * 3, 6, 1);
   }
 
@@ -740,7 +767,7 @@ class PlayScene {
     const x0 = Math.floor(ox / TILE), y0 = Math.floor((oy + HUD_H) / TILE);
     for (let ty = y0; ty <= y0 + Math.ceil(VIEW_H / TILE) + 1; ty++) {
       for (let tx = x0; tx <= x0 + Math.ceil(VIEW_W / TILE) + 1; tx++) {
-        if (L.blocksPlayer(tx, ty) || L.safeAt(tx, ty)) continue;
+        if (L.blocksPlayer(tx, ty) || L.safeAt(tx, ty) || !L.surgeAt(tx, ty)) continue;
         ctx.fillRect(tx * TILE - ox, ty * TILE - oy, TILE, TILE);
       }
     }
@@ -749,7 +776,7 @@ class PlayScene {
     ctx.fillStyle = UI.white; // crackles across the live floor
     for (let k = 0; k < 40; k++) {
       const tx = x0 + Math.floor(Math.random() * (VIEW_W / TILE + 1)), ty = y0 + Math.floor(Math.random() * (VIEW_H / TILE + 1));
-      if (L.blocksPlayer(tx, ty) || L.safeAt(tx, ty)) continue;
+      if (L.blocksPlayer(tx, ty) || L.safeAt(tx, ty) || !L.surgeAt(tx, ty)) continue;
       ctx.fillRect(tx * TILE - ox + Math.floor(Math.random() * 14), ty * TILE - oy + Math.floor(Math.random() * 15), 3, 1);
     }
   }

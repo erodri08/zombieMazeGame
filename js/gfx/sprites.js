@@ -345,11 +345,6 @@ const Sprites = (() => {
       ['........', '........', '..bbb...', '.bbbbb..', '..bbbb..', '...bb.c.', '......c.', '........'],
       ['..ddd...', '.d.d.d..', '..ddd...', '...c....', '...c....', '...c....', '...c....', '........'],
     ],
-    electric: [
-      ['....a...', '...a....', '..aaa...', '....a...', '...a....', '........', '........', '........'],
-      ['........', '.bbbbbb.', '.b....b.', '.b.bb.b.', '.b.bb.b.', '.b....b.', '.bbbbbb.', '........'],
-      ['........', '........', '.c....c.', '........', '........', '.c....c.', '........', '........'],
-    ],
     lab: [
       ['........', '..aaaa..', '...ab...', '...ab...', '..abba..', '.abbbba.', '.aaaaaa.', '........'],
       ['........', '.cccccc.', '.c....c.', '.c.cc.c.', '.c....c.', '.c.cc.c.', '.cccccc.', '........'],
@@ -365,7 +360,6 @@ const Sprites = (() => {
     ice:      { a: '#c8f0ff', b: '#ffffff', c: '#7ab8e0' },
     fire:     { a: '#5a2a1a', b: '#ff7a20', c: '#c43a10', d: '#ffd040' },
     wind:     { a: '#8aa48a', b: '#d8b050', c: '#6a7a5a', d: '#ffffff' },
-    electric: { a: '#6a6a34', b: '#8a8a40', c: '#a0a0a8' }, // dull, so they don't look like a lightning warning
     lab:      { a: '#c8d4dc', b: '#6aa8e0', c: '#5a6a78', d: '#e04040' }, // blue, so it never looks like the cure
   };
   const ICON_PAL = {
@@ -512,6 +506,7 @@ const Sprites = (() => {
     const px = (x, y, w = 1, h = 1) => g.fillRect(x, y, w, h);
     g.fillStyle = t.floor;
     px(0, 0, TILE, TILE);
+    if (t.floorStyle === 'plain') return c; // electric: bare floor, so only the safe mats stand out
     g.fillStyle = t.speck;
     for (let i = 0; i < 6; i++) px(rng.int(TILE), rng.int(TILE));
 
@@ -555,12 +550,6 @@ const Sprites = (() => {
         }
         break;
       }
-      case 'plate': // riveted metal
-        g.fillStyle = t.mortar;
-        px(0, 0, TILE, 1); px(0, 0, 1, TILE);
-        g.fillStyle = t.speck;
-        px(2, 2); px(13, 2); px(2, 13); px(13, 13);
-        break;
       case 'tile': // clean lab tiles
         g.fillStyle = t.speck;
         px(0, 0, TILE, 1); px(0, 8, TILE, 1); px(0, 0, 1, TILE); px(8, 0, 1, TILE);
@@ -739,7 +728,7 @@ const Sprites = (() => {
       sheet.tiles[name] = tilesFor(t);
       const [K, k, w] = t.rock || ['#8a8078', '#4a4440', '#c8c0b8'];
       sheet.rocks[name] = build(ITEMS.rock, { K, k, w });
-      sheet.decor[name] = DECOR[name].map((rows) => build(rows, DECOR_PAL[name], null));
+      sheet.decor[name] = (DECOR[name] || []).map((rows) => build(rows, DECOR_PAL[name], null)); // none on electric floors
       sheet.themeIcon[name] = build(THEME_ICONS[name], ICON_PAL[name], null);
     }
     sheet.humans = PEOPLE.map((person) => person.body === 'long'

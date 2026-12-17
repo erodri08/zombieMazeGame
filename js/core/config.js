@@ -135,7 +135,7 @@ const THEMES = {
   },
   electric: {
     label: 'ELECTRIC', floor: '#1a1a12', speck: '#2a2a1a', wall: '#4a4a24', hi: '#e8f040', lo: '#2a2a10',
-    mortar: '#0e0e06', accent: '#f0ff40', wallStyle: 'panel', floorStyle: 'plate', fall: 'strike', shoot: 'zap',
+    mortar: '#0e0e06', accent: '#f0ff40', wallStyle: 'panel', floorStyle: 'plain', fall: 'strike', shoot: 'zap',
     zombie: { skin: '#e8f060', dark: '#a0a830', shirt: '#2a2a4a', pants: '#1a1a2a', hair: '#fff8a0', spiky: true },
   },
   lab: {
@@ -155,7 +155,8 @@ const THEMES = {
 //    hazardEvery  frames between falling hazards (0 = none)
 //    jets         wind jets to place      doors   locked sections (switches)
 //    secret       a walled-off area with a key and a heart, reached only by wind jets
-//    surge        the floor is electrified once a minute; stand on a safe mat
+//    surge        the electric floor shocks once a minute; stand on a safe mat
+//                 (the final level: in its electric section only)
 // -----------------------------------------------------------------------------
 const LEVELS = [
   { name: 'THE GARDEN', theme: 'grass', seed: 1101, cols: 11, rows: 6, braid: 0.55,
@@ -177,11 +178,11 @@ const LEVELS = [
   { name: 'ZAPPED', theme: 'electric', seed: 9907, cols: 30, rows: 13, braid: 0.5,
     keys: 6, hearts: 6, zombies: 10, zombieSpeed: 0.5, aggro: 5, light: 4.5, hazardEvery: 320, doors: 2, surge: true },
   { name: 'THE CURE', theme: 'lab', seed: 10501, final: true, braid: 0.5,
-    keys: 5, hearts: 12, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4 },
+    keys: 9, hearts: 12, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4, surge: true },
 ];
 
 // The final level is a chain of themed zones joined by tunnels, ending in the
-// lab, which is locked until you have every key. Inside the wind zone only the
+// lab, which is locked until you have every key (one in each other zone). Inside the wind zone only the
 // wind jets cross from one half to the other, and the electric zone's second
 // half is behind a door with a switch. Zones sit on a grid of blocks (bx, by); each block is BLOCK_COLS x
 // BLOCK_ROWS maze cells with a BLOCK_GAP-cell gap the tunnels run through.
