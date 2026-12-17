@@ -72,7 +72,7 @@ In levels 1–9, collect every **key** to open the exit. Each level is bigger th
 | 5 | Just Keep Swimming | underwater | a zombie shark hunts you for 15 s every 2 minutes (you wear a snorkel) |
 | 6 | The Glacier | ice | falling ice; zombies throw ice within 3 tiles (1/4 heart, ~2 s reload) |
 | 7 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs within 3 tiles |
-| 8 | Windswept | wind | wind jets blow you over a wall into another part of the maze (15 s on, 3 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones within 5 tiles, but less often (~4 s) |
+| 8 | Windswept | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones within 5 tiles, but less often (~4 s) |
 | 9 | Zapped | electric | lightning strikes (they light the area), zombies zap you within 3 tiles, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
 | 10 | The Cure | all of them | see below |
 
