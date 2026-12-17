@@ -25,10 +25,10 @@ const INVULN_FRAMES      = 120;   // after losing a whole heart
 const SMALL_HIT_INVULN   = 45;    // after a quarter-heart hit (ice, zaps)
 const CORNER_ASSIST_PX   = 8;     // how far the game nudges you around corners
 
-// Invisibility: zombies lose track of you and nearby ones walk away.
+// Invisibility: zombies lose track of you and stand still, confused.
 const INVIS_FRAMES       = 180;   // 3 seconds
 const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again
-const INVIS_SCARE_TILES  = 7;     // zombies this close turn and walk away
+const FLEE_TILES         = 7;     // with the cure, zombies this close run from you
 
 // Music gets faster on later levels, and builds the longer you spend in one.
 const TEMPO_PER_LEVEL   = 0.04;  // +4% per level
@@ -43,13 +43,25 @@ const SHARK_FIRST    = 2400;  // the shark first shows up after 40 seconds...
 const SHARK_EVERY    = 7200;  // ...then comes back 2 minutes after it leaves
 const SHARK_CHASE    = 900;   // and chases you for 15 seconds
 const SHARK_SPEED    = 0.95;
-const SHOOT_RANGE    = 3;     // tiles: ice and electric zombies fire this close
-const SHOOT_RELOAD   = 120;   // ~2 seconds between shots
 const SHOT_DAMAGE    = 0.25;  // a quarter heart
+// What zombies throw, by the theme's `shoot`: how close you must be (tiles),
+// frames between throws, and how fast it flies (px per frame).
+const SHOTS = {
+  ice:      { range: 3, reload: 120, speed: 2 },
+  zap:      { range: 3, reload: 120, speed: 2.6 },
+  fireball: { range: 3, reload: 120, speed: 2.2 },
+  stone:    { range: 5, reload: 240, speed: 2.4 }, // wind zombies: farther, but less often
+};
 const FIRE_EVERY     = 300;   // frames between new fires (Volcanic)
 const FIRE_MAX       = 6;
 const FIRE_FRAMES    = 480;   // a fire burns for 8 seconds
 const JET_FLIGHT     = 40;    // frames spent flying over a hedge
+const JET_ON         = 900;   // wind jets blow for 15 seconds...
+const JET_OFF        = 180;   // ...then stop for 3 (each jet keeps its own timing)
+const SURGE_EVERY    = 3600;  // ZAPPED: the floor is electrified once a minute...
+const SURGE_WARN     = 180;   // ...after 3 seconds of warning...
+const SURGE_FRAMES   = 60;    // ...for 1 second. Only the safe mats are safe.
+const SAFE_SPACING   = 3;     // every floor tile is at most this many steps from a mat
 
 // Palette shared by UI elements.
 const UI = {
@@ -69,7 +81,7 @@ const UI = {
 //  Themes. Each one sets the colours of the floor, walls and zombies, how the
 //  tiles are drawn, and which hazards belong to it:
 //    fall   what drops near the player: 'rock', 'quicksand' or 'strike'
-//    shoot  zombies fire at you when close: 'ice' or 'zap'
+//    shoot  zombies throw things at you when close (see SHOTS)
 //    shark  a zombie shark hunts you now and then
 //    fires  fires flare up around the maze
 //    jets   wind jets in the walls blow you over the hedges
@@ -112,12 +124,12 @@ const THEMES = {
   fire: {
     label: 'FIRE', floor: '#2a1410', speck: '#3a1a12', wall: '#7a2a14', hi: '#c44a1a', lo: '#3a1208',
     mortar: '#140604', accent: '#ff8a30', wallStyle: 'brick', floorStyle: 'lava', fall: 'rock', fires: true,
-    rock: ['#5a3a2a', '#2a1a10', '#ff9a40'], burning: true,
+    rock: ['#5a3a2a', '#2a1a10', '#ff9a40'], burning: true, shoot: 'fireball',
     zombie: { skin: '#d07a3a', dark: '#8a4a20', shirt: '#3a2a2a', pants: '#2a1a1a', hair: '#ffb030' },
   },
   wind: {
     label: 'WIND', floor: '#44545a', speck: '#526468', wall: '#d8e4e4', hi: '#ffffff', lo: '#8aa0a4',
-    mortar: '#5a6a6e', accent: '#f0f8ff', wallStyle: 'hedge', floorStyle: 'grass', fall: 'rock', jets: true,
+    mortar: '#5a6a6e', accent: '#f0f8ff', wallStyle: 'hedge', floorStyle: 'grass', fall: 'rock', jets: true, shoot: 'stone',
     rock: ['#b0b8bc', '#6a7478', '#e0e8ea'],
     zombie: { skin: '#b0c8b8', dark: '#7a9484', shirt: '#7a8aa0', pants: '#4a5a6a', hair: '#e8f0f0' },
   },
@@ -142,6 +154,8 @@ const THEMES = {
 //    aggro        how many tiles away a zombie notices you (0 = never)
 //    hazardEvery  frames between falling hazards (0 = none)
 //    jets         wind jets to place      doors   locked sections (switches)
+//    secret       a walled-off area with a key and a heart, reached only by wind jets
+//    surge        the floor is electrified once a minute; stand on a safe mat
 // -----------------------------------------------------------------------------
 const LEVELS = [
   { name: 'THE GARDEN', theme: 'grass', seed: 1101, cols: 11, rows: 6, braid: 0.55,
@@ -153,21 +167,23 @@ const LEVELS = [
   { name: 'ROCKY TERRAIN', theme: 'stone', seed: 4423, cols: 21, rows: 11, braid: 0.5,
     keys: 5, hearts: 3, zombies: 7, zombieSpeed: 0.46, aggro: 3, light: 5, hazardEvery: 340 },
   { name: 'JUST KEEP SWIMMING', theme: 'water', seed: 5519, cols: 23, rows: 11, braid: 0.55,
-    keys: 5, hearts: 3, zombies: 7, zombieSpeed: 0.46, aggro: 4, light: 4.5, hazardEvery: 420 },
+    keys: 5, hearts: 5, zombies: 7, zombieSpeed: 0.46, aggro: 4, light: 4.5, hazardEvery: 420 },
   { name: 'THE GLACIER', theme: 'ice', seed: 6607, cols: 25, rows: 12, braid: 0.55,
-    keys: 5, hearts: 4, zombies: 8, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
+    keys: 5, hearts: 6, zombies: 8, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
   { name: 'VOLCANIC', theme: 'fire', seed: 7703, cols: 27, rows: 12, braid: 0.55,
-    keys: 6, hearts: 4, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 400 },
+    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 400 },
   { name: 'WINDSWEPT', theme: 'wind', seed: 8821, cols: 28, rows: 13, braid: 0.45,
-    keys: 6, hearts: 4, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, jets: 10 },
+    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, jets: 16, secret: true },
   { name: 'ZAPPED', theme: 'electric', seed: 9907, cols: 30, rows: 13, braid: 0.5,
-    keys: 6, hearts: 4, zombies: 10, zombieSpeed: 0.5, aggro: 5, light: 4.5, hazardEvery: 320, doors: 2 },
+    keys: 6, hearts: 6, zombies: 10, zombieSpeed: 0.5, aggro: 5, light: 4.5, hazardEvery: 320, doors: 2, surge: true },
   { name: 'THE CURE', theme: 'lab', seed: 10501, final: true, braid: 0.5,
-    hearts: 10, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4 },
+    keys: 5, hearts: 12, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4 },
 ];
 
 // The final level is a chain of themed zones joined by tunnels, ending in the
-// lab. Zones sit on a grid of blocks (bx, by); each block is BLOCK_COLS x
+// lab, which is locked until you have every key. Inside the wind zone only the
+// wind jets cross from one half to the other, and the electric zone's second
+// half is behind a door with a switch. Zones sit on a grid of blocks (bx, by); each block is BLOCK_COLS x
 // BLOCK_ROWS maze cells with a BLOCK_GAP-cell gap the tunnels run through.
 const FINAL_LAYOUT = {
   blockCols: 8, blockRows: 5, gap: 2,

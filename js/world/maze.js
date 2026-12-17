@@ -104,8 +104,9 @@ function generateMaze(cols, rows, rng, braid, mask = null) {
  * Make sure every cell for which `inGroup(cx, cy)` is true can reach every
  * other one without leaving the group, knocking through walls where needed.
  * Used after walling off a section so the section is still one piece.
+ * `keepShut`: wall tiles (as indexes) that must not be knocked through.
  */
-function connectCells(tiles, w, cols, rows, inGroup, rng) {
+function connectCells(tiles, w, cols, rows, inGroup, rng, keepShut = []) {
   const cellOpen = (cx, cy, d) => tiles[(cy * 2 + 1 + d.y) * w + cx * 2 + 1 + d.x] === FLOOR;
   const members = [];
   for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) if (inGroup(cx, cy)) members.push({ x: cx, y: cy });
@@ -134,6 +135,7 @@ function connectCells(tiles, w, cols, rows, inGroup, rng) {
       for (const d of DIRS) {
         const nx = c.x + d.x, ny = c.y + d.y;
         if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !inGroup(nx, ny) || reached[ny * cols + nx]) continue;
+        if (keepShut.includes((c.y * 2 + 1 + d.y) * w + c.x * 2 + 1 + d.x)) continue;
         joins.push({ c, d, n: { x: nx, y: ny } });
       }
     }

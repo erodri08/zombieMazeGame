@@ -1,7 +1,7 @@
 'use strict';
 // =============================================================================
-//  Things that move: the player, zombies, the zombie shark, thrown ice and
-//  sparks, and visual effects. Positions are world pixels at the entity's
+//  Things that move: the player, zombies, the zombie shark, things zombies
+//  throw, and visual effects. Positions are world pixels at the entity's
 //  centre.
 // =============================================================================
 
@@ -186,8 +186,9 @@ class Zombie {
     this.index = index;
     this.zone = spawn.zone;
     this.theme = level.zones[spawn.zone].theme;
-    this.shoots = THEMES[this.theme].shoot || null; // 'ice' or 'zap'
-    this.reload = 60 + Math.floor(Math.random() * SHOOT_RELOAD);
+    this.shoots = THEMES[this.theme].shoot || null; // what it throws: a key of SHOTS
+    this.reload = this.shoots ? 60 + Math.floor(Math.random() * SHOTS[this.shoots].reload) : 0;
+    this.confused = false; // standing still, puzzled, while you're invisible
     this.speed = level.cfg.zombieSpeed;
     this.aggroRange = level.cfg.aggro;
     this.dir = null;
@@ -201,19 +202,6 @@ class Zombie {
 
   get isZombie() { return this.state === 'zombie'; }
 
-  /** Spooked by the player vanishing: if walking towards them, turn round. */
-  scare(player) {
-    if (!this.isZombie || !this.dir) return;
-    const dist = Math.abs(player.tx - this.tx) + Math.abs(player.ty - this.ty);
-    if (dist > INVIS_SCARE_TILES) return;
-    const towards = this.dir.x * (player.x - this.x) + this.dir.y * (player.y - this.y) > 0;
-    if (!towards) return;
-    // We're between two tile centres, so heading back to the last one is always open.
-    this.tx -= this.dir.x;
-    this.ty -= this.dir.y;
-    this.dir = { x: -this.dir.x, y: -this.dir.y };
-  }
-
   heal() {
     this.state = 'human';
     this.timer = 90;
@@ -224,6 +212,9 @@ class Zombie {
       if (--this.timer <= 0) this.state = 'gone';
       return;
     }
+    // You've vanished: stop dead and look puzzled until you reappear.
+    this.confused = player.hidden && !world.hasCure;
+    if (this.confused) return;
     if (this.reload > 0) this.reload--;
     const speed = this.speed * (world.hasCure ? 0.85 : this.alerted ? 1.3 : 1);
     const goalX = tileCentre(this.tx), goalY = tileCentre(this.ty);
@@ -247,8 +238,8 @@ class Zombie {
     const ptx = player.tx, pty = player.ty;
     const dist = Math.abs(ptx - this.tx) + Math.abs(pty - this.ty);
     // With the cure in your hands, zombies run from you instead.
-    const fleeing = (player.hidden || world.hasCure) && dist <= INVIS_SCARE_TILES;
-    // Normally zombies never turn back; a frightened one may.
+    const fleeing = world.hasCure && dist <= FLEE_TILES;
+    // Normally zombies never turn back; a fleeing one may.
     if (this.dir && options.length > 1 && !fleeing) {
       options = options.filter((d) => !(d.x === -this.dir.x && d.y === -this.dir.y));
     }
@@ -265,10 +256,10 @@ class Zombie {
     this.ty += choice.y;
   }
 
-  /** Ice and electric zombies fire at you when you're close and in sight. */
+  /** Ice, fire, wind and electric zombies throw at you when you're close and in sight. */
   wantsToShoot(level, player) {
-    if (!this.shoots || !this.isZombie || this.reload > 0) return false;
-    if (Math.hypot(player.x - this.x, player.y - this.y) > SHOOT_RANGE * TILE) return false;
+    if (!this.shoots || !this.isZombie || this.reload > 0 || this.confused) return false;
+    if (Math.hypot(player.x - this.x, player.y - this.y) > SHOTS[this.shoots].range * TILE) return false;
     return level.lineOfSight(toTile(this.x), toTile(this.y), player.tx, player.ty);
   }
 
@@ -286,8 +277,13 @@ class Zombie {
       // Shooters glow just before they fire.
       if (this.shoots && this.reload < 20 && (this.reload >> 1) % 2) ctx.globalAlpha = 0.6;
     }
-    ctx.drawImage(img, Math.round(this.x - camX) - 8, Math.round(this.y - camY - hop) - 11);
+    const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY - hop);
+    ctx.drawImage(img, sx - 8, sy - 11);
     ctx.globalAlpha = 1;
+    if (this.confused) { // a bobbing "?" over its head
+      PixelFont.draw(ctx, '?', sx, sy - 21 + ((this.walkTime + this.index * 7) % 40 < 20 ? 0 : -1),
+        { color: UI.white, align: 'center', outline: UI.black });
+    }
   }
 }
 
@@ -361,37 +357,68 @@ class Shark {
   }
 }
 
-// ------------------------------------------------------- ice and sparks ----
+// --------------------------------------------- thrown ice, fire, stones, zaps ----
 class Projectile {
   constructor(x, y, targetX, targetY, kind) {
     const a = Math.atan2(targetY - y, targetX - x);
-    const speed = kind === 'zap' ? 2.6 : 2;
+    const spec = SHOTS[kind];
     this.x = x;
     this.y = y - 4;
-    this.vx = Math.cos(a) * speed;
-    this.vy = Math.sin(a) * speed;
+    this.vx = Math.cos(a) * spec.speed;
+    this.vy = Math.sin(a) * spec.speed;
     this.kind = kind;
-    this.life = 80;
+    this.life = Math.ceil((spec.range + 2) * TILE / spec.speed);
     this.dead = false;
+    this.t = 0;
   }
 
   update(level) {
     this.x += this.vx;
     this.y += this.vy;
+    this.t++;
     if (--this.life <= 0 || level.isWallTile(toTile(this.x), toTile(this.y + 4))) this.dead = true;
+  }
+
+  /** Colours for the little burst when it hits something. */
+  get debris() {
+    return { ice: ['#e8f8ff', '#9ad8f8'], zap: ['#f0ff40', UI.white], fireball: ['#ffd040', '#ff6a20'], stone: ['#b0b8bc', '#6a7478'] }[this.kind];
   }
 
   draw(ctx, camX, camY) {
     const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
+    const back = (n) => [sx - Math.round(this.vx * n), sy - Math.round(this.vy * n)];
     if (this.kind === 'ice') {
       ctx.fillStyle = '#5a9ac0';
-      ctx.fillRect(sx - Math.round(this.vx * 2), sy - Math.round(this.vy * 2), 2, 2);
+      ctx.fillRect(...back(2), 2, 2);
       ctx.fillStyle = '#e8f8ff';
       ctx.fillRect(sx - 1, sy - 2, 2, 4);
       ctx.fillRect(sx - 2, sy - 1, 4, 2);
+    } else if (this.kind === 'fireball') {
+      ctx.fillStyle = '#c03010'; // flickering trail
+      ctx.fillRect(...back(3), 2, 2);
+      ctx.fillStyle = '#ff6a20';
+      ctx.fillRect(...back(1.5), 3, 3);
+      ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      ctx.fillStyle = this.t % 4 < 2 ? '#ffd040' : '#fff0a0';
+      ctx.fillRect(sx - 1, sy - 1, 2, 2);
+    } else if (this.kind === 'stone') {
+      ctx.fillStyle = '#4a5458';
+      ctx.fillRect(sx - 2, sy - 1, 4, 3);
+      ctx.fillRect(sx - 1, sy - 2, 2, 4);
+      ctx.fillStyle = '#c8d0d4';
+      ctx.fillRect(sx - 1, sy - 1, 2, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.6)'; // the wind it rides on
+      ctx.fillRect(...back(3), 2, 1);
     } else {
+      // A crackling bolt: a jagged line back along its path, with a white-hot head.
       ctx.fillStyle = '#f0ff40';
-      for (let i = 0; i < 4; i++) ctx.fillRect(sx + Math.round((Math.random() - 0.5) * 6), sy + Math.round((Math.random() - 0.5) * 6), 1, 1);
+      let [px, py] = [sx, sy];
+      for (let i = 1; i <= 3; i++) {
+        const [bx, by] = back(i * 1.2);
+        const jx = bx + Math.round((Math.random() - 0.5) * 4), jy = by + Math.round((Math.random() - 0.5) * 4);
+        ctx.fillRect(Math.min(px, jx), Math.min(py, jy), Math.abs(jx - px) + 1, Math.abs(jy - py) + 1);
+        [px, py] = [jx, jy];
+      }
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(sx - 1, sy - 1, 3, 3);
     }

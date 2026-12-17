@@ -58,6 +58,8 @@ class PlayScene {
     this.sharkZone = L.cfg.final ? L.zones.findIndex((z) => THEMES[z.theme].shark) : -1;
     this.sharkField = null;
     this.sharkFrom = -1;
+    // ZAPPED's floor surge: 'idle' -> 'warn' (3 s) -> 'shock' (1 s) -> 'idle'.
+    this.surge = { phase: 'idle', t: L.safe ? SURGE_EVERY : Infinity, hit: false };
 
     this.frame = 0;
     this.toast = null;
@@ -74,7 +76,7 @@ class PlayScene {
     L.visit(this.player.tx, this.player.ty);
     this.updateCamera();
     this.startMusic();
-    if (L.cfg.final) this.say('THE LAB IS AT THE FAR END. GOOD LUCK!', UI.purple, 260);
+    if (L.cfg.final) this.say(`FIND ${L.keys.length} KEYS TO OPEN THE LAB AT THE FAR END!`, UI.purple, 260);
   }
 
   startMusic() {
@@ -137,6 +139,7 @@ class PlayScene {
 
     this.handleZombieContact();
     this.handlePickups();
+    this.updateSurge();
     this.updateHazards();
     this.updateFires();
     this.effects.update();
@@ -229,11 +232,10 @@ class PlayScene {
 
   zombiesLeft() { return this.zombies.filter((z) => z.isZombie).length; }
 
-  /** Vanish for a few seconds; zombies heading your way turn round. */
+  /** Vanish for a few seconds; zombies stop where they are, puzzled. */
   turnInvisible() {
     const p = this.player;
     if (this.run.hasCure || !p.hide()) return; // no need once zombies are harmless
-    for (const z of this.zombies) z.scare(p);
     Sound.sfx('invis');
     this.effects.burst(p.x, p.y - 4, [UI.blue, UI.white], 14, 1.2);
   }
@@ -276,6 +278,11 @@ class PlayScene {
       if (left === 0 && L.exit) {
         L.exit.open = true;
         this.say('THE EXIT IS OPEN! FOLLOW THE ARROW →', UI.green);
+        setTimeout(() => Sound.sfx('gate'), 250);
+      } else if (left === 0 && L.labDoor) {
+        L.labDoor.open = true;
+        this.say('THE LAB IS OPEN! FOLLOW THE ARROW', UI.purple, 260);
+        this.doorHint = { door: L.labDoor, t: 600 };
         setTimeout(() => Sound.sfx('gate'), 250);
       }
     }
@@ -366,7 +373,7 @@ class PlayScene {
     const L = this.level, p = this.player;
     const click = Input.clicked();
     for (const door of L.doors) {
-      if (door.open) continue;
+      if (door.open || !door.switch) continue;
       const sw = door.switch;
       const steps = Math.abs(p.tx - sw.fx) + Math.abs(p.ty - sw.fy);
       const onSwitch = (pt) => pt && pt.y > HUD_H && toTile(pt.x + this.camX) === sw.x && toTile(pt.y + this.camY - HUD_H) === sw.y;
@@ -387,11 +394,15 @@ class PlayScene {
     }
   }
 
+  /** Each wind jet blows for JET_ON frames, then rests for JET_OFF, on its own timing. */
+  jetTime(jet) { return (this.frame + jet.phase) % (JET_ON + JET_OFF); }
+  jetOn(jet) { return this.jetTime(jet) < JET_ON; }
+
   handleJets() {
     const p = this.player;
     if (p.flying || p.jetCooldown > 0) return;
     const jet = this.level.jetFrom(p.tx, p.ty);
-    if (!jet || Math.abs(p.x - tileCentre(jet.fx)) > 5 || Math.abs(p.y - tileCentre(jet.fy)) > 5) return;
+    if (!jet || !this.jetOn(jet) || Math.abs(p.x - tileCentre(jet.fx)) > 5 || Math.abs(p.y - tileCentre(jet.fy)) > 5) return;
     p.launch(jet.tx, jet.ty);
     Sound.sfx('wind');
     this.effects.burst(p.x, p.y, [UI.white, '#d8e4e4'], 12, 1.4);
@@ -404,7 +415,7 @@ class PlayScene {
       for (const z of this.zombies) {
         if (!z.wantsToShoot(L, p)) continue;
         this.shots.push(new Projectile(z.x, z.y, p.x, p.y - 4, z.shoots));
-        z.reload = SHOOT_RELOAD + Math.floor(Math.random() * 30);
+        z.reload = SHOTS[z.shoots].reload + Math.floor(Math.random() * 30);
         Sound.sfx(z.shoots);
       }
     }
@@ -415,7 +426,7 @@ class PlayScene {
       if (this.canBeHit() && !p.hidden) this.damage(SHOT_DAMAGE);
     }
     for (const s of this.shots) {
-      if (s.dead) this.effects.burst(s.x, s.y, s.kind === 'ice' ? ['#e8f8ff', '#9ad8f8'] : ['#f0ff40', UI.white], 5, 0.8);
+      if (s.dead) this.effects.burst(s.x, s.y, s.debris, 5, 0.8);
     }
     this.shots = this.shots.filter((s) => !s.dead);
   }
@@ -470,7 +481,9 @@ class PlayScene {
     const fall = THEMES[this.zoneTheme].fall;
     if (fall && L.cfg.hazardEvery > 0 && --this.hazardTimer <= 0) {
       this.hazardTimer = Math.round(L.cfg.hazardEvery * (0.6 + Math.random() * 0.8));
-      if (!p.flying) this.spawnHazard(fall);
+      // No lightning while the floor charges up or is live (or about to be).
+      const surging = this.surge.phase !== 'idle' || this.surge.t < 90;
+      if (!p.flying && !(fall === 'strike' && surging)) this.spawnHazard(fall);
     }
     for (const h of this.hazards) {
       if (!h.update()) continue;
@@ -509,6 +522,34 @@ class PlayScene {
     this.hazards.push(new HAZARD_TYPES[kind](target.tx, target.ty, L.themeNameAt(target.tx, target.ty)));
   }
 
+  /**
+   * ZAPPED: once a minute the floor charges up for 3 seconds, then shocks for
+   * 1 second. Anyone not standing on a safe mat loses a heart.
+   */
+  updateSurge() {
+    const S = this.surge, L = this.level, p = this.player;
+    if (!L.safe || this.run.hasCure) return;
+    if (--S.t > 0) {
+      if (S.phase === 'shock' && !S.hit && !p.flying && !L.safeAt(p.tx, p.ty) && this.canBeHit()) {
+        S.hit = true;
+        this.damage(1);
+        this.effects.burst(p.x, p.y, ['#f0ff40', UI.white], 14, 1.6);
+      }
+      return;
+    }
+    if (S.phase === 'idle') {
+      Object.assign(S, { phase: 'warn', t: SURGE_WARN });
+      Sound.sfx('charge');
+      this.say('THE FLOOR IS CHARGING! STAND ON A SAFE MAT!', '#f0ff40', SURGE_WARN);
+    } else if (S.phase === 'warn') {
+      Object.assign(S, { phase: 'shock', t: SURGE_FRAMES, hit: false });
+      Sound.sfx('shock');
+      this.shake = Math.max(this.shake, 10);
+    } else {
+      Object.assign(S, { phase: 'idle', t: SURGE_EVERY - SURGE_WARN - SURGE_FRAMES });
+    }
+  }
+
   /** Volcanic: fires flare up near you, burn for 8 seconds, then die down. */
   updateFires() {
     const p = this.player;
@@ -542,12 +583,13 @@ class PlayScene {
 
   objective() {
     const L = this.level, icons = Sprites.sheet.icon;
+    const left = L.keysLeft();
     if (L.cfg.final) {
+      if (left > 0) return { text: `FIND KEYS ${L.keys.length - left}/${L.keys.length}`, icon: icons.key, color: UI.yellow };
       if (!this.run.hasCure) return { text: 'FIND THE CURE', icon: icons.cure, color: UI.purple };
       const saved = this.totalZombies - this.zombiesLeft();
       return { text: `HEAL ZOMBIES ${saved}/${this.totalZombies}`, icon: icons.zombie, color: UI.green };
     }
-    const left = L.keysLeft();
     if (left > 0) return { text: `FIND KEYS ${L.keys.length - left}/${L.keys.length}`, icon: icons.key, color: UI.yellow };
     return { text: 'EXIT OPEN! GO →', color: UI.green };
   }
@@ -562,13 +604,16 @@ class PlayScene {
 
     // Light radius flickers a tiny bit now and then, like a cheap torch.
     const flicker = Math.random() < 0.03 ? -0.6 : 0;
-    const radius = L.cfg.light + (this.run.hasCure ? 1 : 0) + flicker;
+    let radius = L.cfg.light + (this.run.hasCure ? 1 : 0) + flicker;
+    if (this.surge.phase === 'warn') radius += 1.5 * (1 - this.surge.t / SURGE_WARN); // the floor's glow
+    if (this.surge.phase === 'shock') radius += 3;
     const lights = [...this.fires, ...this.hazards].map((h) => ({ x: h.x, y: h.y, r: h.light }));
     this.lighting.compute(L, p, this.camX, this.camY, radius, this.debugOn('fullLight'), lights);
 
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     this.drawTiles(ctx, ox, oy);
+    this.drawSurge(ctx, ox, oy);
     this.drawItems(ctx, ox, oy);
     this.drawJetWind(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof Quicksand) h.draw(ctx, ox, oy);
@@ -648,16 +693,21 @@ class PlayScene {
           const sw = L.switchAt(tx, ty);
           if (sw) ctx.drawImage(sw.switch.on ? s.switchOn : s.switchOff, sx, sy);
           const jet = L.jetAt(tx, ty);
-          if (jet) ctx.drawImage(s.jet[DIRS.indexOf(jet.dir)], sx, sy);
+          if (jet) {
+            if (!this.jetOn(jet)) ctx.globalAlpha = 0.45; // resting
+            ctx.drawImage(s.jet[DIRS.indexOf(jet.dir)], sx, sy);
+            ctx.globalAlpha = 1;
+          }
           continue;
         }
         const i = ty * L.w + tx;
         const gate = L.gateAt(tx, ty), door = L.doorAt(tx, ty);
         if (gate && !gate.open) ctx.drawImage(tiles.gate, sx, sy);
-        else if (door && !door.open) ctx.drawImage(tiles.door[(this.frame >> 2) % 2], sx, sy);
+        else if (door && !door.open) ctx.drawImage(door.keyLock ? tiles.gate : tiles.door[(this.frame >> 2) % 2], sx, sy);
         else {
           ctx.drawImage(tiles.floors[L.floorVariant[i]], sx, sy);
           if (L.decor[i]) ctx.drawImage(s.decor[name][L.decor[i] - 1], sx + 4, sy + 4);
+          if (L.safe && L.safe[i]) this.drawMat(ctx, sx, sy);
         }
         if (gate && gate.open && (this.frame >> 4) % 2 === 0) {
           PixelFont.draw(ctx, '→', sx + 8, sy + 4, { color: UI.green, align: 'center' });
@@ -666,12 +716,52 @@ class PlayScene {
     }
   }
 
-  /** Streaks of air rushing out of each wind jet. */
+  /** A safe mat (ZAPPED): green rubber with a bright rim that pulses as the floor charges. */
+  drawMat(ctx, sx, sy) {
+    const S = this.surge;
+    const glow = S.phase === 'shock' || (S.phase === 'warn' && (this.frame >> 3) % 2);
+    ctx.fillStyle = glow ? '#9affc8' : '#3a9a6a';
+    ctx.fillRect(sx + 2, sy + 2, 12, 12);
+    ctx.fillStyle = '#1e4a34';
+    ctx.fillRect(sx + 3, sy + 3, 10, 10);
+    ctx.fillStyle = '#2e6a4a'; // ridges
+    for (let k = 0; k < 3; k++) ctx.fillRect(sx + 5, sy + 5 + k * 3, 6, 1);
+  }
+
+  /** ZAPPED: the floor flickers brighter as it charges, then blazes while it's live. */
+  drawSurge(ctx, ox, oy) {
+    const S = this.surge, L = this.level;
+    if (S.phase === 'idle') return;
+    const charging = S.phase === 'warn';
+    const p = charging ? 1 - S.t / SURGE_WARN : 1;
+    const pulse = (this.frame >> (charging && p < 0.6 ? 3 : 1)) % 2;
+    ctx.globalAlpha = charging ? (0.1 + 0.3 * p) * (pulse ? 1 : 0.55) : pulse ? 0.55 : 0.4;
+    ctx.fillStyle = charging || pulse ? '#f0ff40' : '#ffffff';
+    const x0 = Math.floor(ox / TILE), y0 = Math.floor((oy + HUD_H) / TILE);
+    for (let ty = y0; ty <= y0 + Math.ceil(VIEW_H / TILE) + 1; ty++) {
+      for (let tx = x0; tx <= x0 + Math.ceil(VIEW_W / TILE) + 1; tx++) {
+        if (L.blocksPlayer(tx, ty) || L.safeAt(tx, ty)) continue;
+        ctx.fillRect(tx * TILE - ox, ty * TILE - oy, TILE, TILE);
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (charging) return;
+    ctx.fillStyle = UI.white; // crackles across the live floor
+    for (let k = 0; k < 40; k++) {
+      const tx = x0 + Math.floor(Math.random() * (VIEW_W / TILE + 1)), ty = y0 + Math.floor(Math.random() * (VIEW_H / TILE + 1));
+      if (L.blocksPlayer(tx, ty) || L.safeAt(tx, ty)) continue;
+      ctx.fillRect(tx * TILE - ox + Math.floor(Math.random() * 14), ty * TILE - oy + Math.floor(Math.random() * 15), 3, 1);
+    }
+  }
+
+  /** Streaks of air rushing out of each wind jet that's blowing; they sputter before it stops. */
   drawJetWind(ctx, ox, oy) {
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     for (const j of this.level.jets) {
       const cx = tileCentre(j.fx) - ox, cy = tileCentre(j.fy) - oy;
       if (cx < -16 || cy < -16 || cx > VIEW_W + 16 || cy > VIEW_H + 16) continue;
+      const t = this.jetTime(j);
+      if (t >= JET_ON || (t > JET_ON - 60 && (this.frame >> 2) % 2)) continue;
       for (let k = 0; k < 3; k++) {
         const along = ((this.frame * 2 + k * 6) % 18) - 9;
         const side = (k - 1) * 4;
@@ -719,7 +809,7 @@ class PlayScene {
     for (const h of L.hearts) if (!h.taken) items.push({ x: h.x, y: h.y, color: UI.red });
     if (L.cure && !L.cure.taken) items.push({ x: L.cure.x, y: L.cure.y, color: UI.purple, blink: true });
     if (L.exit) items.push({ x: L.exit.x, y: L.exit.y, color: L.exit.open ? UI.green : UI.red });
-    for (const d of L.doors) items.push({ x: d.x, y: d.y, color: d.open ? UI.green : '#f0ff40' });
+    for (const d of L.doors) items.push({ x: d.x, y: d.y, color: d.open ? UI.green : d.keyLock ? UI.yellow : '#f0ff40' });
     return items;
   }
 

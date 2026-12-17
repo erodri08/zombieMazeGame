@@ -71,13 +71,15 @@ In levels 1–9, collect every **key** to open the exit. Each level is bigger th
 | 4 | Rocky Terrain | stone | falling grey rocks |
 | 5 | Just Keep Swimming | underwater | a zombie shark hunts you for 15 s every 2 minutes (you wear a snorkel) |
 | 6 | The Glacier | ice | falling ice; zombies throw ice within 3 tiles (1/4 heart, ~2 s reload) |
-| 7 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area |
-| 8 | Windswept | wind | wind jets in the hedges blow you over a wall into another part of the maze |
-| 9 | Zapped | electric | lightning strikes (they light the area), zapping zombies, switches that open doors |
+| 7 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs within 3 tiles |
+| 8 | Windswept | wind | wind jets blow you over a wall into another part of the maze (15 s on, 3 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones within 5 tiles, but less often (~4 s) |
+| 9 | Zapped | electric | lightning strikes (they light the area), zombies zap you within 3 tiles, switches that open doors; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a green safe mat |
 | 10 | The Cure | all of them | see below |
 
 **The Cure** is a winding chain of tunnels through a section of every theme, each with its own
-hazards and zombies, which stay in their section. The cure sits in a white medical lab at the far end.
+hazards and zombies, which stay in their section. The cure sits in a white medical lab at the far end,
+locked until you've found all 5 keys. In the wind section only a wind jet takes you on to the second
+half, and in the electric section a door opens only once you've flipped its switch.
 Once you have it, zombies can't hurt you, they run away and can cross sections, and touching one heals
 it. Heal everyone to win.
 
@@ -85,9 +87,11 @@ it. Heal everyone to win.
 
 - Zombies cost a heart on contact. In later levels they chase you if they see you up close.
 - A **shadow with a "!"** means something is about to land there. Move!
-- **Hearts** are scattered through every level. Grab one at full health for a bonus heart beyond the usual five.
-- **Cornered?** Turn invisible. Zombies lose track of you, and any heading your way turn round and
-  walk off. It lasts 3 seconds, then needs a full minute to recharge (see the meter in the top-left).
+- **Hearts** are scattered through every level (two extra from level 5 on). Grab one at full health for a
+  bonus heart beyond the usual five.
+- **Cornered?** Turn invisible. Zombies lose track of you: they stand still with a "?" over their heads
+  and stop throwing things. It lasts 3 seconds, then needs a full minute to recharge (see the meter in
+  the top-left).
 - Zombies you can't see directly still show faintly in parts of the maze you've walked through.
 - The **minimap** fills in only where you've actually walked. **Arrows** at the edge of the screen
   point to the open exit, an open door, or the nearest zombie still to heal.
@@ -176,10 +180,10 @@ zombieMazeGame/
 │   │   ├── maze.js             Seeded random numbers and the maze generator (so every player gets
 │   │   │                       the same mazes), including shaped mazes for the final level.
 │   │   ├── level.js            Builds one level from its config: tile grid, themed zones, keys,
-│   │   │                       hearts, exit, cure, doors and switches, wind jets and decorations,
+│   │   │                       hearts, exit, cure, doors and switches, wind jets, safe mats, decor,
 │   │   │                       plus path-finding and line-of-sight checks.
 │   │   ├── entities.js         Things that move: the player (including debug click-to-walk),
-│   │   │                       zombies, the shark, ice and electric shots, and particle effects.
+│   │   │                       zombies, the shark, thrown ice/fire/stones/zaps, and particles.
 │   │   └── hazards.js          Level dangers (falling rocks, quicksand, lightning, fires) and the
 │   │                           drifting background particles that give each theme its mood.
 │   │

@@ -2,7 +2,7 @@
 // =============================================================================
 //  Level: the tile grid for one attempt at a level, plus everything placed in
 //  it (gates, keys, hearts, cure, zombie spawns, doors and switches, wind jets,
-//  floor decorations) and which tiles the player has walked on.
+//  safe mats, floor decorations) and which tiles the player has walked on.
 //
 //  Every tile belongs to a zone. Normal levels have one zone; the final level
 //  has one per theme, and each zone's tiles, zombies and hazards follow its
@@ -14,12 +14,14 @@ class Level {
     this.index = index;
     this.cfg = cfg;
     const rng = new Rng(cfg.seed);
+    this.jets = []; // the layouts may add some (walled-off areas need them)
     if (cfg.final) this.buildFinal(rng);
     else this.buildStandard(rng);
 
     this.explored = new Uint8Array(this.w * this.h);
     this.placeThings(rng);
     this.placeJets(rng);
+    this.placeSafeTiles(rng);
     this.placeDecor(rng);
   }
 
@@ -43,7 +45,9 @@ class Level {
     this.zones = [{ theme: cfg.theme }];
     this.zone = new Uint8Array(this.w * this.h);
     this.doors = [];
+    this.secret = null;
     if (cfg.doors) this.addDoors(rng);
+    if (cfg.secret) this.addSecret(rng);
   }
 
   /**
@@ -60,10 +64,86 @@ class Level {
       for (let cy = 0; cy < rows; cy++) this.grid[(cy * 2 + 1) * w + c * 2] = WALL;
       const row = 1 + rng.int(rows - 2);
       this.grid[(row * 2 + 1) * w + c * 2] = FLOOR;
-      this.doors.push({ x: c * 2, y: row * 2 + 1, open: false, section: s, switch: null });
+      // `before`: the cells the door's switch may go in (the section before it).
+      this.doors.push({ x: c * 2, y: row * 2 + 1, open: false, switch: null, before: (cx) => sectionOf(cx) === s - 1 });
     }
     for (let s = 0; s <= n; s++) connectCells(this.grid, w, cols, rows, (cx) => sectionOf(cx) === s, rng);
-    this.sectionOf = sectionOf;
+  }
+
+  /**
+   * WINDSWEPT: a block of maze walled off on every side, holding a key and a
+   * heart. A wind jet outside blows you in, and another blows you back out.
+   */
+  addSecret(rng) {
+    const { cols, rows } = this;
+    const bw = 4, bh = 3;
+    const cx0 = Math.floor(cols * 0.35) + rng.int(Math.max(1, Math.floor(cols * 0.3) - bw));
+    const cy0 = 1 + rng.int(rows - bh - 1);
+    const inside = (cx, cy) => cx >= cx0 && cx < cx0 + bw && cy >= cy0 && cy < cy0 + bh;
+    this.divide(inside, (cx, cy) => !inside(cx, cy), rng);
+    this.secret = inside;
+    const into = this.crossingJet(rng, (cx, cy) => !inside(cx, cy), inside);
+    this.jets.push(into);
+    // Leave from the other side of the area, as far as possible from the way in.
+    this.jets.push(this.crossingJet(rng, inside, (cx, cy) => !inside(cx, cy), into));
+  }
+
+  /**
+   * Wall off every cell in `a` from every neighbouring cell in `b`, then make
+   * sure each side is still one connected piece of maze.
+   */
+  divide(a, b, rng) {
+    const { cols, rows, w } = this;
+    for (let cy = 0; cy < rows; cy++) {
+      for (let cx = 0; cx < cols; cx++) {
+        if (!a(cx, cy)) continue;
+        for (const d of DIRS) {
+          const nx = cx + d.x, ny = cy + d.y;
+          if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && b(nx, ny)) this.grid[(cy * 2 + 1 + d.y) * w + cx * 2 + 1 + d.x] = WALL;
+        }
+      }
+    }
+    connectCells(this.grid, w, cols, rows, a, rng);
+    connectCells(this.grid, w, cols, rows, b, rng);
+  }
+
+  /**
+   * A wind jet that blows you from a cell in `from` over the wall into a
+   * neighbouring cell in `to`. The vent sits in the wall behind you, so the
+   * cell needs a wall there. With `awayFrom` (another jet), pick the spot
+   * farthest from it; otherwise pick at random.
+   */
+  crossingJet(rng, from, to, awayFrom = null) {
+    const options = [];
+    for (let cy = 0; cy < this.rows; cy++) {
+      for (let cx = 0; cx < this.cols; cx++) {
+        if (!from(cx, cy)) continue;
+        for (const d of DIRS) {
+          const nx = cx + d.x, ny = cy + d.y;
+          if (nx < 0 || ny < 0 || nx >= this.cols || ny >= this.rows || !to(nx, ny)) continue;
+          const fx = cx * 2 + 1, fy = cy * 2 + 1;
+          const vent = { x: fx - d.x, y: fy - d.y };
+          if (!this.inBounds(vent.x, vent.y)) continue;
+          options.push({ x: vent.x, y: vent.y, dir: d, fx, fy, tx: nx * 2 + 1, ty: ny * 2 + 1, phase: 0 });
+        }
+      }
+    }
+    const walled = options.filter((o) => this.isWallTile(o.x, o.y));
+    if (!walled.length) {
+      // Nowhere has a wall behind it: build one, and keep the maze joined up around it.
+      const o = rng.pick(options);
+      this.grid[o.y * this.w + o.x] = WALL;
+      connectCells(this.grid, this.w, this.cols, this.rows, from, rng, [o.y * this.w + o.x]);
+      walled.push(o);
+    }
+    options.length = 0;
+    options.push(...walled);
+    const jet = awayFrom
+      ? options.reduce((best, o) => (Math.abs(o.fx - awayFrom.tx) + Math.abs(o.fy - awayFrom.ty) >
+          Math.abs(best.fx - awayFrom.tx) + Math.abs(best.fy - awayFrom.ty) ? o : best))
+      : rng.pick(options);
+    jet.phase = rng.int(JET_ON + JET_OFF);
+    return jet;
   }
 
   /** The final level: themed zones of maze joined in a chain by tunnels. */
@@ -96,6 +176,7 @@ class Level {
       }
     }
     // Tunnels: one per pair of neighbouring zones, half owned by each.
+    const tunnels = [];
     for (let i = 0; i + 1 < zones.length; i++) {
       const a = zones[i], b = zones[i + 1];
       if (a.by === b.by) {
@@ -103,6 +184,7 @@ class Level {
         const lo = Math.max(left.y0, right.y0) + 1;
         const hi = Math.min(left.y0 + left.rows, right.y0 + right.rows) - 2;
         const r = lo + rng.int(hi - lo + 1);
+        tunnels.push({ a, b, row: r });
         for (let cx = left.x0 + left.cols - 1; cx <= right.x0; cx++) {
           setCell(cx, r, cx < left.x0 + left.cols + L.gap / 2 ? left.index : right.index);
         }
@@ -132,6 +214,36 @@ class Level {
     this.floorVariant = new Uint8Array(this.w * this.h).map(() => rng.int(4));
     this.doors = [];
     this.zones = zones;
+    this.secret = null;
+
+    // Wind zone: a wall down the middle that only the wind jets cross, one
+    // each way. Electric zone: a wall down the middle with one locked door,
+    // opened by a switch in the first half.
+    const half = (theme, right) => {
+      const z = zones.find((q) => q.theme === theme);
+      const mid = z.x0 + Math.floor(z.cols / 2);
+      return (cx, cy) => zoneCell[cy * cols + cx] === z.index && (cx >= mid) === right;
+    };
+    const [windA, windB] = [half('wind', false), half('wind', true)];
+    this.divide(windA, windB, rng);
+    this.jets.push(this.crossingJet(rng, windA, windB), this.crossingJet(rng, windB, windA));
+
+    const [elecA, elecB] = [half('electric', false), half('electric', true)];
+    this.divide(elecA, elecB, rng);
+    const doorRows = [];
+    for (let cy = 0; cy < rows; cy++) {
+      for (let cx = 0; cx + 1 < cols; cx++) if (elecA(cx, cy) && elecB(cx + 1, cy)) doorRows.push({ cx, cy });
+    }
+    const spot = doorRows[Math.floor(doorRows.length / 2)]; // the middle of the dividing wall
+    const door = { x: spot.cx * 2 + 2, y: spot.cy * 2 + 1, open: false, switch: null, before: elecA };
+    this.grid[door.y * this.w + door.x] = FLOOR;
+    this.doors.push(door);
+
+    // The lab's entrance is locked until you have every key.
+    const lab = zones[zones.length - 1];
+    const labTunnel = tunnels.find((t) => t.b === lab || t.a === lab);
+    this.labDoor = { x: lab.x0 * 2, y: labTunnel.row * 2 + 1, open: false, switch: null, keyLock: true };
+    this.doors.push(this.labDoor);
 
     // Each cell's tile and the walls around it take the cell's zone; any
     // solid rock left over takes the zone of the nearest tile that has one.
@@ -172,50 +284,56 @@ class Level {
   placeThings(rng) {
     const cfg = this.cfg;
     this.placing = true; // doors count as open while we lay things out
-    const dist = this.distanceField(1, this.entry.y);
+    const dist = this.distanceField(1, this.entry.y, -1, true); // wind jets count as paths
     const cells = [];
     for (let y = 1; y < this.h; y += 2) {
       for (let x = 1; x < this.w; x += 2) {
         const d = dist[y * this.w + x];
         if (d < 0) continue;
         const exits = DIRS.filter((dir) => this.grid[(y + dir.y) * this.w + x + dir.x] === FLOOR).length;
-        cells.push({ x, y, d, deadEnd: exits === 1, zone: this.zone[y * this.w + x] });
+        const secret = !!this.secret && this.secret((x - 1) / 2, (y - 1) / 2);
+        cells.push({ x, y, d, deadEnd: exits === 1, zone: this.zone[y * this.w + x], secret });
       }
     }
+    const secretCells = cells.filter((c) => c.secret);
+    const open = cells.filter((c) => !c.secret); // everywhere you can walk to
 
     const reserved = [{ x: 1, y: this.entry.y }];
     if (this.exit) reserved.push({ x: this.exit.x - 1, y: this.exit.y });
     this.placeSwitches(cells, reserved);
     this.placing = false;
 
-    const deadEnds = cells.filter((c) => c.deadEnd && c.d >= 6);
-    const anyFar = cells.filter((c) => c.d >= 6);
+    const lab = cfg.final ? this.zones.length - 1 : -1;
+    const deadEnds = open.filter((c) => c.deadEnd && c.d >= 6 && c.zone !== lab);
+    const anyFar = open.filter((c) => c.d >= 6 && c.zone !== lab);
+    // The walled-off area (WINDSWEPT) gets one of the keys and one of the hearts.
+    const hidden = secretCells.length ? 1 : 0;
+    const hiddenPick = () => spreadPick(secretCells, hidden, reserved, rng);
 
     this.cure = null;
-    this.keys = [];
     if (cfg.final) {
       // The cure waits at the far end of the lab: the last place you reach.
-      const lab = this.zones.length - 1;
       const farthest = cells.filter((c) => c.zone === lab).reduce((a, b) => (b.d > a.d ? b : a));
       this.cure = { x: farthest.x, y: farthest.y, taken: false };
       reserved.push(farthest);
-    } else {
-      this.keys = spreadPick(deadEnds.length >= cfg.keys ? deadEnds : anyFar, cfg.keys, reserved, rng)
-        .map((c) => ({ x: c.x, y: c.y, taken: false }));
     }
-    this.hearts = spreadPick(deadEnds.concat(anyFar), cfg.hearts, reserved, rng)
-      .map((c) => ({ x: c.x, y: c.y, taken: false }));
+    const asItem = (c) => ({ x: c.x, y: c.y, taken: false });
+    const keyCount = (cfg.keys || 0) - hidden;
+    this.keys = spreadPick(deadEnds.length >= keyCount ? deadEnds : anyFar, keyCount, reserved, rng)
+      .concat(hiddenPick()).map(asItem);
+    this.hearts = spreadPick(deadEnds.concat(anyFar), cfg.hearts - hidden, reserved, rng)
+      .concat(hiddenPick()).map(asItem);
 
     // Zombies start well away from the entrance, each in its own zone.
     const start = [{ x: 1, y: this.entry.y }];
     if (cfg.final) {
       this.zombieSpawns = [];
       this.zones.forEach((z, zi) => {
-        const pool = cells.filter((c) => c.zone === zi && c.d >= 8);
+        const pool = open.filter((c) => c.zone === zi && c.d >= 8);
         for (const c of spreadPick(pool, z.zombies, start, rng)) this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi });
       });
     } else {
-      this.zombieSpawns = spreadPick(cells.filter((c) => c.d >= 8), cfg.zombies, start, rng)
+      this.zombieSpawns = spreadPick(open.filter((c) => c.d >= 8), cfg.zombies, start, rng)
         .map((c) => ({ x: c.x, y: c.y, zone: 0 }));
     }
   }
@@ -223,8 +341,9 @@ class Level {
   /** Each door's switch goes in the section before it, far from the door. */
   placeSwitches(cells, reserved) {
     for (const door of this.doors) {
+      if (!door.before) continue; // the lab door opens with keys instead
       const fromDoor = this.distanceField(door.x - 1, door.y);
-      const pool = cells.filter((c) => this.sectionOf((c.x - 1) / 2) === door.section - 1 && fromDoor[c.y * this.w + c.x] >= 0);
+      const pool = cells.filter((c) => door.before((c.x - 1) / 2, (c.y - 1) / 2) && fromDoor[c.y * this.w + c.x] >= 0);
       const score = (c) => fromDoor[c.y * this.w + c.x] + (c.deadEnd ? 20 : 0);
       const cell = pool.reduce((a, b) => (score(b) > score(a) ? b : a));
       const dir = [DIRS[0], DIRS[3], DIRS[1], DIRS[2]].find((d) => this.isWallTile(cell.x + d.x, cell.y + d.y));
@@ -238,8 +357,7 @@ class Level {
    * over the wall opposite, into a part of the maze that is a long walk away.
    */
   placeJets(rng) {
-    this.jets = [];
-    const count = this.cfg.jets || 0;
+    const count = this.jets.length + (this.cfg.jets || 0);
     if (!count) return;
     const isJetZone = (tx, ty) => THEMES[this.themeNameAt(tx, ty)].jets;
     const candidates = [];
@@ -262,9 +380,47 @@ class Level {
         Math.abs(j.fx - c.fx) + Math.abs(j.fy - c.fy) < 6 || (j.tx === c.fx && j.ty === c.fy) || (j.fx === c.tx && j.fy === c.ty));
       if (clash) continue;
       if (this.distanceField(c.fx, c.fy)[c.ty * this.w + c.tx] < 14) continue;
+      c.phase = rng.int(JET_ON + JET_OFF);
       this.jets.push(c);
     }
     this.placing = false;
+  }
+
+  /**
+   * ZAPPED: insulated mats scattered so that every floor tile is at most
+   * SAFE_SPACING steps from one. Standing on one protects you from the surge.
+   */
+  placeSafeTiles(rng) {
+    this.safe = null;
+    if (!this.cfg.surge) return;
+    const { w, h } = this;
+    const safe = new Uint8Array(w * h);
+    const near = new Int16Array(w * h).fill(999); // steps to the closest mat so far
+    const floor = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!this.isWallTile(x, y) && !this.gateAt(x, y) && !this.doorAt(x, y)) floor.push(y * w + x);
+      }
+    }
+    for (const start of rng.shuffle(floor)) {
+      if (near[start] <= SAFE_SPACING) continue;
+      safe[start] = 1;
+      near[start] = 0;
+      let frontier = [start];
+      for (let step = 1; step <= SAFE_SPACING && frontier.length; step++) {
+        const next = [];
+        for (const i of frontier) {
+          for (const d of DIRS) {
+            const nx = (i % w) + d.x, ny = ((i / w) | 0) + d.y;
+            if (this.isWallTile(nx, ny) || near[ny * w + nx] <= step) continue;
+            near[ny * w + nx] = step;
+            next.push(ny * w + nx);
+          }
+        }
+        frontier = next;
+      }
+    }
+    this.safe = safe;
   }
 
   /** Flowers, cacti, seaweed... purely for looks. */
@@ -272,7 +428,7 @@ class Level {
     this.decor = new Uint8Array(this.w * this.h);
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
-        if (this.isWallTile(x, y) || this.gateAt(x, y) || this.doorAt(x, y) || this.jetFrom(x, y)) continue;
+        if (this.isWallTile(x, y) || this.gateAt(x, y) || this.doorAt(x, y) || this.jetFrom(x, y) || this.safeAt(x, y)) continue;
         if (rng.chance(0.11)) this.decor[y * this.w + x] = 1 + rng.int(3);
       }
     }
@@ -298,6 +454,7 @@ class Level {
   switchAt(tx, ty) { return this.doors.find((d) => d.switch && d.switch.x === tx && d.switch.y === ty) || null; }
   jetAt(tx, ty) { return this.jets ? this.jets.find((j) => j.x === tx && j.y === ty) || null : null; }
   jetFrom(tx, ty) { return this.jets ? this.jets.find((j) => j.fx === tx && j.fy === ty) || null : null; }
+  safeAt(tx, ty) { return !!this.safe && this.inBounds(tx, ty) && this.safe[ty * this.w + tx] === 1; }
 
   /** The entry gate is always shut behind you; the exit opens with the keys. */
   blocksPlayer(tx, ty) {
@@ -336,8 +493,11 @@ class Level {
 
   keysLeft() { return this.keys.filter((k) => !k.taken).length; }
 
-  /** Breadth-first walking distance (in tiles) from (sx,sy) to every tile. */
-  distanceField(sx, sy, zone = -1) {
+  /**
+   * Breadth-first walking distance (in tiles) from (sx,sy) to every tile.
+   * With `viaJets`, riding a wind jet counts as a path too.
+   */
+  distanceField(sx, sy, zone = -1, viaJets = false) {
     const dist = new Int16Array(this.w * this.h).fill(-1);
     if (this.blocksZombie(sx, sy, zone)) return dist;
     const queue = new Int32Array(this.w * this.h);
@@ -354,6 +514,11 @@ class Level {
         if (dist[ni] !== -1) continue;
         dist[ni] = dist[i] + 1;
         queue[tail++] = ni;
+      }
+      const jet = viaJets && this.jetFrom(x, y);
+      if (jet && dist[jet.ty * this.w + jet.tx] === -1) {
+        dist[jet.ty * this.w + jet.tx] = dist[i] + 2;
+        queue[tail++] = jet.ty * this.w + jet.tx;
       }
     }
     return dist;

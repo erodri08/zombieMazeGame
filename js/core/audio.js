@@ -93,6 +93,11 @@ const Sound = (() => {
     ice:     () => { tone(1400, 0.12, { type: 'triangle', slide: 600, vol: 0.12 }); noise(0.08, { vol: 0.08, filter: 5000 }); },
     zap:     () => { tone(1600, 0.1, { slide: -1200, vol: 0.08 }); tone(900, 0.1, { slide: 700, vol: 0.06, at: 0.03 }); },
     fire:    () => noise(0.5, { vol: 0.15, filter: 900 }),
+    fireball: () => { noise(0.25, { vol: 0.2, filter: 1400 }); tone(180, 0.2, { type: 'triangle', slide: -90, vol: 0.12 }); },
+    stone:   () => { tone(420, 0.08, { type: 'triangle', slide: -200, vol: 0.14 }); noise(0.12, { vol: 0.1, filter: 2600, at: 0.02 }); },
+    charge:  () => [0, 0.6, 1.1, 1.5, 1.85, 2.15, 2.4, 2.6, 2.75, 2.88].forEach((at, i) =>
+      tone(260 + i * 90, 0.1, { vol: 0.06 + i * 0.008, at })),
+    shock:   () => { noise(1, { vol: 0.35, filter: 6000 }); tone(60, 1, { vol: 0.12 }); tone(1200, 0.5, { slide: -900, vol: 0.06 }); },
     wind:    () => { noise(0.7, { vol: 0.25, filter: 2400 }); tone(300, 0.6, { type: 'triangle', slide: 500, vol: 0.08 }); },
     strike:  () => { noise(0.5, { vol: 0.45, filter: 4000 }); tone(70, 0.4, { type: 'triangle', slide: -30, vol: 0.35 }); },
     switch:  () => { arp([60, 72], 0.04, { vol: 0.12 }); arp([67, 79, 84], 0.06, { vol: 0.1, at: 0.15 }); },

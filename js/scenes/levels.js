@@ -16,6 +16,9 @@ function levelDangers(cfg) {
   if (t.shark) list.push('ZOMBIE SHARK');
   if (t.shoot === 'ice') list.push('ICE THROWERS');
   if (t.shoot === 'zap') list.push('ZAPPERS');
+  if (t.shoot === 'fireball') list.push('FIRE THROWERS');
+  if (t.shoot === 'stone') list.push('STONE THROWERS');
+  if (cfg.surge) list.push('LIVE FLOOR');
   if (t.fires) list.push('FIRES');
   if (t.jets) list.push('WIND JETS');
   if (cfg.doors) list.push('LOCKED DOORS');
@@ -160,7 +163,9 @@ function briefingLines(index) {
   const lines = [];
   if (cfg.final) {
     lines.push([s.cure, 'THE CURE IS IN THE LAB AT THE FAR END OF THE TUNNELS.', UI.purple]);
+    lines.push([s.key, `THE LAB IS LOCKED. FIND ALL ${cfg.keys} KEYS TO OPEN IT.`, UI.yellow]);
     lines.push([s.zombies.ice.right[0], 'EACH ZONE HAS ITS OWN ZOMBIES AND ITS OWN DANGERS.', UI.light]);
+    lines.push([s.switchOff, 'RIDE THE WIND JETS, AND FIND THE SWITCH FOR THE DOOR.', '#f0ff40']);
     lines.push([s.shark.icon, 'QUICKSAND, ROCKS, SHARK, ICE, FIRE, WIND, LIGHTNING.', UI.light]);
     lines.push([s.humans[3].right[0], 'WITH THE CURE, ZOMBIES RUN. CATCH THEM ALL TO WIN!', UI.green]);
   } else {
@@ -177,9 +182,13 @@ function briefingLines(index) {
     if (t.shark) lines.push([s.shark.icon, 'A ZOMBIE SHARK HUNTS YOU EVERY 2 MINUTES. SWIM!', UI.red]);
     if (t.shoot === 'ice') lines.push([s.zombies.ice.right[0], 'ICE ZOMBIES THROW ICE UP CLOSE (1/4 HEART).', t.accent]);
     if (t.fires) lines.push([s.fire[0], "FIRES FLARE UP AROUND YOU. DON'T WALK INTO THEM.", t.accent]);
-    if (t.jets) lines.push([s.themeIcon.wind, 'WIND JETS IN THE WALLS BLOW YOU OVER THE HEDGES.', t.accent]);
+    if (t.shoot === 'fireball') lines.push([s.zombies.fire.right[0], 'FIRE ZOMBIES THROW FIREBALLS UP CLOSE (1/4 HEART).', t.accent]);
+    if (t.jets) lines.push([s.themeIcon.wind, 'WIND JETS BLOW YOU OVER HEDGES, BUT REST AT TIMES.', t.accent]);
+    if (cfg.secret) lines.push([s.key, 'A KEY AND A HEART HIDE WHERE ONLY WIND CAN TAKE YOU.', UI.yellow]);
+    if (t.shoot === 'stone') lines.push([s.zombies.wind.right[0], 'WIND ZOMBIES THROW STONES FROM FARTHER (1/4 HEART).', t.accent]);
     if (t.shoot === 'zap') lines.push([s.zombies.electric.right[0], 'ELECTRIC ZOMBIES ZAP YOU UP CLOSE (1/4 HEART).', t.accent]);
     if (t.fall === 'strike') lines.push([s.themeIcon.electric, 'SPARKS ON THE GROUND MEAN LIGHTNING. MOVE!', t.accent]);
+    if (cfg.surge) lines.push([s.themeIcon.electric, 'THE FLOOR SHOCKS ONCE A MINUTE. STAND ON A GREEN MAT!', '#9affc8']);
     if (cfg.doors) lines.push([s.switchOff, Input.say('LOCKED DOOR? FIND ITS SWITCH. PRESS E OR CLICK IT.', 'LOCKED DOOR? FIND ITS SWITCH AND TAP USE BESIDE IT.'), '#f0ff40']);
   }
   const me = theme === 'water' ? s.playerSnorkel : s.player;
