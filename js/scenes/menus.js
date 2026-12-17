@@ -74,7 +74,8 @@ function drawThemeBackdrop(ctx, theme) {
     for (let tx = 0; tx * TILE < VIEW_W; tx++) {
       const h = (tx * 7 + ty * 13) % 11;
       ctx.drawImage(t.floors[h % 4], tx * TILE, ty * TILE);
-      if (h === 3 || h === 8) ctx.drawImage(s.decor[theme][h % 3], tx * TILE + 4, ty * TILE + 4);
+      const decor = s.decor[theme][h % 3]; // electric floors have none
+      if ((h === 3 || h === 8) && decor) ctx.drawImage(decor, tx * TILE + 4, ty * TILE + 4);
     }
   }
   for (let x = 0; x < VIEW_W; x += TILE) {
@@ -201,7 +202,8 @@ class TitleScene {
     const groundY = VIEW_H - 2 * TILE;
     for (let x = 0; x < VIEW_W; x += TILE) {
       ctx.drawImage(tiles.floors[(x >> 4) % 4], x, groundY);
-      if ((x >> 4) % 5 === 2) ctx.drawImage(s.decor[theme][(x >> 4) % 3], x + 4, groundY + 4);
+      const decor = s.decor[theme][(x >> 4) % 3]; // electric floors have none
+      if ((x >> 4) % 5 === 2 && decor) ctx.drawImage(decor, x + 4, groundY + 4);
     }
     const baseX = ((this.frame * PARADE_SPEED) % PARADE_SPAN) - 40;
     const y = groundY - 4;
