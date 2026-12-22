@@ -642,6 +642,26 @@ class Level {
     }
   }
 
+  /** What finding every key does: opens the exit, or the lab in the final level. */
+  openEnd() {
+    if (this.exit) this.exit.open = true;
+    if (this.labDoor) {
+      this.labDoor.open = true;
+      this.labDoor.keyLock = false; // from now on its switch works it
+      this.labDoor.switch.on = true;
+    }
+  }
+
+  /** Debug: collect every key and open every door. */
+  openEverything() {
+    for (const k of this.keys) k.taken = true;
+    for (const door of this.doors) {
+      door.open = true;
+      if (door.switch) door.switch.on = true;
+    }
+    this.openEnd();
+  }
+
   keysLeft() { return this.keys.filter((k) => !k.taken).length; }
 
   /**

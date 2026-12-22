@@ -50,6 +50,7 @@ class PlayScene {
 
     this.hazards = [];
     this.hazardTimer = L.cfg.hazardEvery || 0;
+    this.doorsOpened = false; // the debug switch DOORS OPEN has been applied
     this.fires = [];
     this.nearFire = false; // in a section with fires
     this.fireTimer = FIRE_EVERY;
@@ -137,6 +138,7 @@ class PlayScene {
     p.speedScale = (this.run.debug ? Debug.get('speed') : 1) * (this.raining ? RAIN_SLOW : 1);
     if (this.debugOn('clickWalk')) this.handleClickToMove();
     else p.path = null; // switched off mid-walk
+    this.updateDebugDoors();
     p.update(L);
     L.visit(p.tx, p.ty);
     if (Input.pressed('invis')) this.turnInvisible();
@@ -297,14 +299,11 @@ class PlayScene {
       this.effects.burst(p.x, p.y - 6, [UI.yellow, UI.white]);
       const left = L.keysLeft();
       this.effects.text(p.x, p.y - 22, left ? `${left} TO GO` : 'ALL KEYS!', UI.yellow);
+      if (left === 0) L.openEnd();
       if (left === 0 && L.exit) {
-        L.exit.open = true;
         this.say('THE EXIT IS OPEN! FOLLOW THE ARROW →', UI.green);
         setTimeout(() => Sound.sfx('gate'), 250);
       } else if (left === 0 && L.labDoor) {
-        L.labDoor.open = true;
-        L.labDoor.keyLock = false;
-        L.labDoor.switch.on = true;
         this.say('THE LAB IS OPEN! FOLLOW THE ARROW', UI.purple, 260);
         this.doorHint = { door: L.labDoor, t: 600 };
         setTimeout(() => Sound.sfx('gate'), 250);
@@ -357,6 +356,20 @@ class PlayScene {
   // ----------------------------------------------------- debug mode ----
   /** Is this Debug switch on for this run? (Always false outside debug mode.) */
   debugOn(key) { return this.run.debug && Debug.get(key); }
+
+  /**
+   * DOORS OPEN: opens everything once, when it's switched on, so the lab door can
+   * still be shut to make the cure. Switching it off leaves this attempt's doors open.
+   */
+  updateDebugDoors() {
+    const on = this.debugOn('doors');
+    if (on && !this.doorsOpened) {
+      this.level.openEverything();
+      this.huntFrom = -1; // zombies hunting you may have a new way through
+      this.say('ALL DOORS ARE OPEN', UI.green, 120);
+    }
+    this.doorsOpened = on;
+  }
 
   /** Debug mode: click (or tap) a spot in the maze and the player walks there. */
   handleClickToMove() {
@@ -944,9 +957,13 @@ class PlayScene {
       const notes = [];
       if (Debug.get('fullLight')) notes.push('FULL LIGHT');
       if (!Debug.get('damage')) notes.push('NO DAMAGE');
+      if (Debug.get('doors')) notes.push('DOORS OPEN');
       if (Debug.get('speed') !== 1) notes.push(`SPEED ${Debug.get('speed')}X`);
       if (Debug.get('clickWalk')) notes.push(Input.say('CLICK TO WALK', 'TAP TO WALK'));
-      PixelFont.draw(ctx, ['DEBUG', ...notes].join('  '), 4, y + 12, { color: UI.blue, outline: UI.black });
+      const words = ['DEBUG', ...notes];
+      for (let i = 0; i < words.length; i += 4) { // four to a line, to stay clear of the minimap
+        PixelFont.draw(ctx, words.slice(i, i + 4).join('  '), 4, y + 12 + i * 2.5, { color: UI.blue, outline: UI.black });
+      }
     }
     if (this.toast) this.drawToast(ctx, this.toast.text, this.toast.color, this.toast.t);
     else if (this.prompt) this.drawToast(ctx, this.prompt, UI.white, 99);

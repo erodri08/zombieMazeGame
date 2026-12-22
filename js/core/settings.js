@@ -64,9 +64,10 @@ const Debug = (() => {
     { key: 'fullLight', label: 'FULL LIGHT' },    // light the whole maze instead of just the flashlight
     { key: 'damage',    label: 'DAMAGE' },        // OFF: nothing can hurt you
     { key: 'clickWalk', label: 'CLICK TO WALK' }, // click a spot in the maze to walk there
+    { key: 'doors',     label: 'DOORS OPEN' },    // every door and the exit open, every key collected
     { key: 'speed',     label: 'PLAYER SPEED', steps: [1, 1.5, 2, 3] }, // times normal
   ];
-  const values = { fullLight: true, damage: false, clickWalk: true, speed: 1 };
+  const values = { fullLight: true, damage: false, clickWalk: true, doors: false, speed: 1 };
   return {
     active: false,
     get: (key) => values[key],
