@@ -16,23 +16,9 @@ function saveJson(key, value) {
 }
 
 const Progress = (() => {
-  const KEY = 'zombieMaze.progress.v4';
-  const FRESH = { unlocked: 1, seenStory: false, last: 0, finished: false };
-  const data = Object.assign({}, FRESH, loadJson(KEY, null) || fromOld());
-  // `finished` came later: a saved time on the final level means it has been beaten.
-  if (!('finished' in loadJson(KEY, {}))) data.finished = !!(loadJson('zombieMaze.levelScores.v2', {}).lab || []).length;
-
-  /** Progress saved before the beach and castle were added (v3), or before the jungle, city and space (v2). */
-  function fromOld() {
-    const order = ['grass', 'sand', 'mud', 'stone', 'water', 'ice', 'fire', 'jungle', 'city', 'wind', 'electric', 'space', 'lab'];
-    const at = (i) => Math.max(0, Math.min(order.length - 1, i | 0));
-    const now = (i) => LEVELS.findIndex((l) => l.theme === order[at(i)]);
-    // Far enough to keep every level they had, though the order has changed.
-    const reached = (count) => Math.max(...order.slice(0, at(count - 1) + 1).map((_, i) => now(i))) + 1;
-    const v3 = loadJson('zombieMaze.progress.v3', null);
-    if (v3) return { unlocked: reached(v3.unlocked | 0), last: now(v3.last), seenStory: !!v3.seenStory };
-    return { unlocked: reached(Math.min(8, loadJson('zombieMaze.progress.v2', {}).unlocked | 0)) };
-  }
+  const KEY = 'zombieMaze.progress.v5';
+  const FRESH = { unlocked: 1, seenStory: false, last: 0, finished: false }; // finished: beat the final level
+  const data = Object.assign({}, FRESH, loadJson(KEY, {}));
   // Open the game with ?unlock to try any level (handy for testing).
   const unlockAll = new URLSearchParams(location.search).has('unlock');
 
@@ -60,14 +46,7 @@ const LevelScores = (() => {
   // Kept by theme, so times stay with their level if the order changes.
   const KEY = 'zombieMaze.levelScores.v2';
   const MAX = 5;
-  const data = loadJson(KEY, null) || fromV1();
-
-  /** Times saved when levels were numbered (the final level has changed too much to keep its times). */
-  function fromV1() {
-    const old = loadJson('zombieMaze.levelScores.v1', {}), out = {};
-    ['grass', 'sand', 'mud', 'stone', 'water', 'ice', 'fire', 'wind', 'electric'].forEach((theme, i) => { if (old[i]) out[theme] = old[i]; });
-    return out;
-  }
+  const data = loadJson(KEY, {});
 
   function list(index) {
     const l = data[LEVELS[index].theme];
