@@ -45,6 +45,7 @@ class PlayScene {
     this.effects = new Effects();
     this.player = new Player(tileCentre(1), tileCentre(L.entry.y), 'right');
     this.player.invuln = 60;
+    this.player.invisRecharge = INVIS_COOLDOWN - run.index * INVIS_COOLDOWN_STEP;
     this.zombies = L.zombieSpawns.map((spawn, i) => new Zombie(spawn, i, L));
     this.totalZombies = this.zombies.length;
 
@@ -269,7 +270,9 @@ class PlayScene {
     if ((this.run.debug && !Debug.get('damage')) || this.dying) return;
     const p = this.player;
     this.run.hearts = Math.max(0, Math.round((this.run.hearts - amount) * 4) / 4);
-    p.hurt(amount < 1 ? SMALL_HIT_INVULN : INVULN_FRAMES);
+    // A small hit mustn't protect you from the zombie that threw it.
+    if (amount < 1) p.grazed = SMALL_HIT_INVULN;
+    else p.invuln = INVULN_FRAMES;
     this.shake = amount < 1 ? 4 : 12;
     this.effects.burst(p.x, p.y - 4, [UI.red, '#ff9090'], amount < 1 ? 6 : 14);
     if (this.run.hearts <= 0) {
@@ -509,7 +512,7 @@ class PlayScene {
       s.update(L);
       if (s.dead || p.flying || p.riding || Math.hypot(s.x - p.x, s.y - (p.y - 4)) >= 7) continue;
       s.dead = true;
-      if (this.canBeHit() && !p.hidden) this.damage(SHOT_DAMAGE);
+      if (this.canBeHit() && p.grazed === 0 && !p.hidden) this.damage(SHOT_DAMAGE);
     }
     for (const s of this.shots) {
       if (s.dead) this.effects.burst(s.x, s.y, s.debris, 5, 0.8);
@@ -647,7 +650,7 @@ class PlayScene {
     const train = this.train, p = this.player;
     if (!train) return;
     const inCity = this.zoneTheme === 'city';
-    const event = train.update(p.riding);
+    const event = train.update();
     if (event && inCity) Sound.sfx(event === 'soon' ? 'bell' : 'train');
     if (event === 'soon' && inCity) this.say('A TRAIN IS COMING! KEEP OFF THE TRACK', UI.red, 120);
 
@@ -659,7 +662,7 @@ class PlayScene {
       this.rideHeld = { up, down };
       const exit = this.trainExit(dy);
       if (exit) this.prompt = Input.say('UP, DOWN OR E: HOP OFF', 'UP, DOWN OR USE: HOP OFF');
-      if (exit && (dy || Input.pressed('confirm'))) {
+      if (exit && (dy || train.lastStop || Input.pressed('confirm'))) {
         p.riding = false;
         p.x = tileCentre(exit.x);
         p.y = tileCentre(exit.y);

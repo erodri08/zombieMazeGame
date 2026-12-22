@@ -35,7 +35,7 @@ then open <http://localhost:8765>.
 | Arrows / WASD | Move |
 | Enter / Space / Z | Confirm |
 | E | Use what's next to you: switches, hopping off the train, the note and machine in the lab |
-| Shift / X | Turn invisible for 3 seconds (recharges in 1 minute) |
+| Shift / X | Turn invisible for 3 seconds (recharges in 1 minute, faster in later levels) |
 | Esc / P | Pause (or click the II button in the status bar) |
 | M | Toggle minimap |
 | N | Toggle sound |
@@ -84,8 +84,8 @@ stay large after that. You wear a different outfit in each one.
 
 **The train** (level 11) crosses the map in alternate directions. Its front costs a heart, but walk into
 its side and you're aboard. It goes through tunnels to a hidden station with a key and a heart that
-you can only reach and leave by train. Stay on and it goes back and forth for as long as you like. Press
-up, down or E (USE on phones) to hop off anywhere outside a tunnel.
+you can only reach and leave by train. Press up, down or E (USE on
+phones) to hop off anywhere outside a tunnel. At the end of the line you're put off.
 
 **The final level** is a winding chain of tunnels through a section of every theme, each with its own
 hazards and zombies, which stay in their section. The lab at the far end is locked until you've found
@@ -112,8 +112,8 @@ including the ending.
 - **Hearts** are scattered through every level (more from level 5 on). Grab one at full health for a
   bonus heart beyond the usual five.
 - **Cornered?** Turn invisible. Zombies lose track of you: they stand still with a "?" over their heads
-  and stop throwing things. It lasts 3 seconds, then needs a full minute to recharge (see the meter in
-  the top-left).
+  and stop throwing things. It lasts 3 seconds, then takes a minute to recharge on level 1, down to
+  39 seconds on the final level (see the meter in the top-left).
 - Zombies you can't see directly still show faintly in parts of the maze you've walked through
   (except in space).
 - The **minimap** fills in only where you've actually walked. **Arrows** at the edge of the screen
