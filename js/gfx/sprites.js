@@ -853,8 +853,8 @@ const Sprites = (() => {
         }
         if (v === 2) { // a lit arched window
           g.fillStyle = t.mortar; px(5, 1, 6, 9); px(4, 3, 8, 7);
-          g.fillStyle = '#a0101c'; px(6, 2, 4, 7); px(5, 4, 6, 5);
-          g.fillStyle = '#f03040'; px(6, 5, 4, 3);
+          g.fillStyle = '#e8701c'; px(6, 2, 4, 7); px(5, 4, 6, 5);
+          g.fillStyle = '#ffc840'; px(6, 5, 4, 3);
           g.fillStyle = t.mortar; px(7, 2, 1, 7); px(5, 6, 6, 1);
         } else if (v === 3) { // dead ivy
           for (let i = 0; i < 11; i++) {
