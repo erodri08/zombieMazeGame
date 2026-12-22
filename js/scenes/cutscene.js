@@ -5,6 +5,7 @@
 //                 note, and the piece of the cure you found (words in story.js)
 //    NoteScene    the instructions on the table in the final lab
 //    EndingScene  after the final level
+//    StoryMenuScene  STORY on the title screen: replay the ones you've unlocked
 //  Enter, a click or a tap goes on; Esc skips to the end.
 // =============================================================================
 
@@ -12,6 +13,11 @@
 function levelEndScene(game, run) {
   if (run.cfg.final) return new EndingScene(game, run);
   return NOTES[run.cfg.theme] ? new PieceScene(game, run) : new ResultsScene(game, run);
+}
+
+/** Where a cutscene leads: the results, or back to the story menu if it was a replay. */
+function afterCutscene(scene) {
+  return scene.replay ? new StoryMenuScene(scene.game, scene.run.index + 1) : new ResultsScene(scene.game, scene.run);
 }
 
 /** A framed still picture: this theme's wall and floor, for `paint` to draw on. */
@@ -88,8 +94,10 @@ function drawNote(ctx, heading, typed, from) {
 }
 
 class PieceScene {
-  constructor(game, run) {
+  /** `replay`: go back to the story menu afterwards, not on to the results. */
+  constructor(game, run, replay = false) {
     this.game = game;
+    this.replay = replay;
     this.run = run;
     this.theme = run.cfg.theme;
     this.note = NOTES[this.theme];
@@ -109,7 +117,7 @@ class PieceScene {
 
   /** Which piece this is, from 1. */
   get number() { return this.run.index + 1; }
-  finish() { this.game.setScene(new ResultsScene(this.game, this.run)); }
+  finish() { this.game.setScene(afterCutscene(this)); }
 
   update() {
     this.frame++;
@@ -231,8 +239,9 @@ class NoteScene {
 }
 
 class EndingScene {
-  constructor(game, run) {
+  constructor(game, run, replay = false) {
     this.game = game;
+    this.replay = replay;
     this.run = run;
     this.frame = 0;
     this.page = 0;
@@ -241,7 +250,7 @@ class EndingScene {
     Sound.playSong('heal');
   }
 
-  finish() { this.game.setScene(new ResultsScene(this.game, this.run)); }
+  finish() { this.game.setScene(afterCutscene(this)); }
 
   update() {
     this.frame++;
@@ -280,5 +289,107 @@ class EndingScene {
     });
     typed.draw(ctx, 30, 136, 12, { color: UI.light });
     drawContinue(ctx, this.frame, typed.done);
+  }
+}
+
+// A box for the opening story, then one per level (the last is the ending).
+const STORY_GRID = { cols: 8, x: 50, y: 60, step: 36, size: 32 };
+
+class StoryMenuScene {
+  /** `index`: the box to start on (0 = the opening, then level numbers). */
+  constructor(game, index = 0) {
+    this.game = game;
+    this.index = index;
+    this.count = LEVELS.length + 1;
+    this.frame = 0;
+    Sound.setTempo(1);
+    Sound.playSong('title');
+  }
+
+  box(i) {
+    const g = STORY_GRID;
+    return { x: g.x + (i % g.cols) * g.step, y: g.y + Math.floor(i / g.cols) * g.step, w: g.size, h: g.size };
+  }
+
+  unlocked(i) { return i === 0 || Progress.beaten(i - 1); }
+
+  move(by) {
+    this.index = (this.index + by + this.count) % this.count;
+    Sound.sfx('move');
+  }
+
+  update() {
+    this.frame++;
+    const p = Input.pointer, click = Input.clicked();
+    if (inRect(SELECT_BACK, p)) Input.wantPointerCursor();
+    if (backPressed() || inRect(SELECT_BACK, click)) {
+      Sound.sfx('select');
+      this.game.setScene(new TitleScene(this.game));
+      return;
+    }
+    if (Input.pressed('left')) this.move(-1);
+    if (Input.pressed('right')) this.move(1);
+    if (Input.pressed('up')) this.move(-STORY_GRID.cols);
+    if (Input.pressed('down')) this.move(STORY_GRID.cols);
+
+    let chosen = Input.pressed('confirm');
+    for (let i = 0; i < this.count; i++) {
+      if (inRect(this.box(i), p)) {
+        Input.wantPointerCursor();
+        if (p.moved && i !== this.index) { this.index = i; Sound.sfx('move'); }
+      }
+      if (inRect(this.box(i), click)) { this.index = i; chosen = true; }
+    }
+    if (chosen) this.play();
+  }
+
+  play() {
+    if (!this.unlocked(this.index)) { Sound.sfx('hurt'); return; }
+    Sound.sfx('select');
+    if (this.index === 0) { this.game.setScene(new StoryScene(this.game, false)); return; }
+    const run = new Run(this.index - 1);
+    this.game.setScene(run.cfg.final ? new EndingScene(this.game, run, true) : new PieceScene(this.game, run, true));
+  }
+
+  /** Two lines about the highlighted box. */
+  caption() {
+    const i = this.index;
+    if (i === 0) return ['THE STORY', 'HOW IT ALL BEGAN'];
+    const cfg = LEVELS[i - 1], note = NOTES[cfg.theme];
+    if (!this.unlocked(i)) return ['LOCKED', `BEAT LEVEL ${i} TO UNLOCK THIS CUTSCENE`];
+    return note ? [`LEVEL ${i}: ${cfg.name}`, `${note.doctor} - ${note.piece}`] : ['THE ENDING', cfg.name];
+  }
+
+  draw(ctx) {
+    const s = Sprites.sheet;
+    ctx.fillStyle = UI.black;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    drawBrickFrame(ctx, 'lab');
+    PixelFont.draw(ctx, 'STORY', VIEW_W / 2, 24, { color: UI.purple, align: 'center', scale: 2, shadow: UI.dark });
+    PixelFont.draw(ctx, 'REPLAY THE CUTSCENES YOU HAVE UNLOCKED', VIEW_W / 2, 45, { color: UI.grey, align: 'center' });
+
+    for (let i = 0; i < this.count; i++) {
+      const b = this.box(i), on = this.unlocked(i), sel = i === this.index;
+      ctx.fillStyle = sel ? UI.yellow : on ? UI.grey : UI.dark;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = UI.black;
+      ctx.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+      if (!on) {
+        PixelFont.draw(ctx, '?', b.x + 16, b.y + 13, { color: UI.grey, align: 'center' });
+        continue;
+      }
+      const theme = i ? LEVELS[i - 1].theme : 'grass';
+      ctx.globalAlpha = sel ? 0.8 : 0.45; // the level's own floor behind its picture
+      for (let k = 0; k < 4; k++) ctx.drawImage(s.tiles[theme].floors[k], 0, 0, 15, 15, b.x + 1 + (k % 2) * 15, b.y + 1 + (k >> 1) * 15, 15, 15);
+      ctx.globalAlpha = 1;
+      const img = i === 0 ? s.zombies.grass.right[sel ? (this.frame >> 4) % 2 : 0] : s.pieces[theme] || s.cure;
+      ctx.drawImage(img, b.x + 8, b.y + 8 + (sel && i ? Math.round(Math.sin(this.frame / 12)) : 0));
+    }
+
+    const [title, detail] = this.caption(), on = this.unlocked(this.index);
+    PixelFont.draw(ctx, title, VIEW_W / 2, 145, { color: on ? UI.white : UI.red, align: 'center' });
+    PixelFont.draw(ctx, detail, VIEW_W / 2, 158, { color: UI.light, align: 'center' });
+    PixelFont.draw(ctx, Input.say('ARROWS CHOOSE   ENTER PLAY   ESC BACK', 'TAP A PICTURE TO PLAY IT'), VIEW_W / 2, 182, { color: UI.grey, align: 'center' });
+    PixelFont.draw(ctx, '< BACK', 6, 5, { color: inRect(SELECT_BACK, Input.pointer) ? UI.yellow : UI.white, outline: UI.black });
   }
 }

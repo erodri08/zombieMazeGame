@@ -17,8 +17,10 @@ function saveJson(key, value) {
 
 const Progress = (() => {
   const KEY = 'zombieMaze.progress.v4';
-  const FRESH = { unlocked: 1, seenStory: false, last: 0 };
+  const FRESH = { unlocked: 1, seenStory: false, last: 0, finished: false };
   const data = Object.assign({}, FRESH, loadJson(KEY, null) || fromOld());
+  // `finished` came later: a saved time on the final level means it has been beaten.
+  if (!('finished' in loadJson(KEY, {}))) data.finished = !!(loadJson('zombieMaze.levelScores.v2', {}).lab || []).length;
 
   /** Progress saved before the beach and castle were added (v3), or before the jungle, city and space (v2). */
   function fromOld() {
@@ -36,11 +38,14 @@ const Progress = (() => {
     get unlocked() { return unlockAll ? LEVELS.length : Math.min(LEVELS.length, Math.max(1, data.unlocked | 0)); },
     get seenStory() { return data.seenStory; },
     get last() { return Math.min(this.unlocked - 1, data.last | 0); },
+    /** Has this level been beaten? (Its cutscene can then be replayed.) */
+    beaten(index) { return index + 1 < LEVELS.length ? this.unlocked > index + 1 : unlockAll || data.finished; },
     markStorySeen() { data.seenStory = true; saveJson(KEY, data); },
     setLast(index) { data.last = index; saveJson(KEY, data); },
     /** Beating a level unlocks the next one. */
     complete(index) {
       data.unlocked = Math.max(data.unlocked | 0, Math.min(LEVELS.length, index + 2));
+      if (index === LEVELS.length - 1) data.finished = true;
       saveJson(KEY, data);
     },
     /** RESTART GAME: back to the first level. Best times are kept. */

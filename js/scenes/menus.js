@@ -133,7 +133,7 @@ class TitleScene {
     if (choice === 'PLAY') {
       this.game.setScene(Progress.seenStory ? new LevelSelectScene(this.game) : new StoryScene(this.game, true));
     }
-    if (choice === 'STORY') this.game.setScene(new StoryScene(this.game, false));
+    if (choice === 'STORY') this.game.setScene(new StoryMenuScene(this.game));
     if (choice === 'SETTINGS') this.game.setScene(new SettingsScene(this.game));
   }
 
@@ -225,7 +225,7 @@ class TitleScene {
 
 // --------------------------------------------------------------- story ----
 class StoryScene {
-  /** `toLevels`: carry on to level select afterwards (the first time you press Play). */
+  /** `toLevels`: carry on to level select afterwards (the first time you press Play), rather than the story menu. */
   constructor(game, toLevels) {
     this.game = game;
     this.toLevels = toLevels;
@@ -245,7 +245,7 @@ class StoryScene {
       return;
     }
     Progress.markStorySeen();
-    this.game.setScene(this.toLevels ? new LevelSelectScene(this.game) : new TitleScene(this.game));
+    this.game.setScene(this.toLevels ? new LevelSelectScene(this.game) : new StoryMenuScene(this.game));
   }
 
   draw(ctx) {
@@ -373,8 +373,8 @@ class DebugScene {
     PixelFont.draw(ctx, 'DEBUG', VIEW_W / 2, 28, { color: UI.blue, align: 'center', scale: 2, shadow: UI.dark });
     drawMenu(ctx, this.items(), this.index, DEBUG_MENU_Y, this.frame);
     const note = (text, y) => PixelFont.draw(ctx, text, VIEW_W / 2, y, { color: UI.grey, align: 'center' });
-    note('FOR TESTING: EVERY LEVEL IS UNLOCKED.', 144);
-    note('TIMES ARE NOT SAVED AND NOTHING NEW UNLOCKS.', 155);
-    note('THESE CAN ALSO BE CHANGED FROM THE PAUSE MENU.', 172);
+    note('FOR TESTING: EVERY LEVEL IS UNLOCKED.', 152);
+    note('TIMES ARE NOT SAVED AND NOTHING NEW UNLOCKS.', 163);
+    note('THESE CAN ALSO BE CHANGED FROM THE PAUSE MENU.', 178);
   }
 }
