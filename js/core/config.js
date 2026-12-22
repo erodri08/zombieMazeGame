@@ -31,7 +31,7 @@ const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again
 const FLEE_TILES         = 7;     // with the cure, zombies this close run from you
 
 // Music gets faster on later levels, and builds the longer you spend in one.
-const TEMPO_PER_LEVEL   = 0.04;  // +4% per level
+const TEMPO_PER_LEVEL   = 0.035; // +3.5% per level
 const TEMPO_RAMP_MAX    = 0.25;  // up to +25% more within a level...
 const TEMPO_RAMP_FRAMES = 7200;  // ...reached after 2 minutes
 
@@ -39,10 +39,17 @@ const PICKUP_RANGE  = 11;   // px between centres to grab an item
 const CONTACT_RANGE = 10;   // px between centres for a zombie to touch you
 
 // Hazards
-const SHARK_FIRST    = 2400;  // the shark first shows up after 40 seconds...
-const SHARK_EVERY    = 7200;  // ...then comes back 2 minutes after it leaves
-const SHARK_CHASE    = 900;   // and chases you for 15 seconds
-const SHARK_SPEED    = 0.95;
+// Hunters: the shark (water), bloodman (castle), snake (jungle) and alien saucer (space).
+const HUNTER_FIRST       = 2400; // one first shows up after 40 seconds...
+const HUNTER_FIRST_FINAL = 1200; // ...(20 seconds in a section of the final level)...
+const HUNTER_EVERY       = 7200; // ...then comes back 2 minutes after it leaves
+const HUNTER_CHASE       = 900;  // and chases you for 15 seconds
+const HUNTERS = {
+  shark: { speed: 0.95, name: 'SHARK', toast: 'A ZOMBIE SHARK! SWIM FOR IT!' },
+  snake: { speed: 1.0,  name: 'SNAKE', toast: 'A GIANT SNAKE! RUN!' },
+  alien: { speed: 1.0,  name: 'ALIEN', toast: 'ALIEN ATTACK! RUN!' },
+  bloodman: { speed: 0.97, name: 'BLOODMAN', toast: 'THE BLOODMAN HAS FOUND YOU! RUN!' },
+};
 const SHOT_DAMAGE    = 0.25;  // a quarter heart
 // What zombies throw, by the theme's `shoot`: how close you must be (tiles),
 // frames between throws, and how fast it flies (px per frame).
@@ -51,9 +58,11 @@ const SHOTS = {
   zap:      { range: 3, reload: 120, speed: 2.6 },
   fireball: { range: 3, reload: 120, speed: 2.2 },
   stone:    { range: 5, reload: 240, speed: 2.4 }, // wind zombies: farther, but less often
+  rubble:   { range: 3, reload: 120, speed: 2.2 }, // city zombies
 };
 const FIRE_EVERY     = 300;   // frames between new fires (Volcanic)
 const FIRE_MAX       = 6;
+const FIRE_WELCOME   = 3;     // fires that flare up as you enter the final level's fire section
 const FIRE_FRAMES    = 480;   // a fire burns for 8 seconds
 const JET_FLIGHT     = 40;    // frames spent flying over a hedge
 const JET_ON         = 600;   // wind jets blow for 10 seconds...
@@ -62,6 +71,34 @@ const SURGE_EVERY    = 3600;  // ZAPPED: the floor is electrified once a minute.
 const SURGE_WARN     = 180;   // ...after 3 seconds of warning...
 const SURGE_FRAMES   = 60;    // ...for 1 second. Only the safe mats are safe.
 const SAFE_SPACING   = 3;     // every floor tile is at most this many steps from a mat
+const RAIN_EVERY     = 2700;  // jungle: a rainstorm starts every 45 seconds...
+const RAIN_FRAMES    = 900;   // ...and lasts 15
+const RAIN_SLOW      = 0.6;   // your speed in the rain
+const PORTAL_ON      = 480;   // space: portals open for 8 seconds...
+const PORTAL_OFF     = 240;   // ...then close for 4 (each pair keeps its own timing)
+const METEOR_EVERY   = 2700;  // space: a meteor shower ends every 45 seconds...
+const METEOR_FRAMES  = 720;   // ...after lasting 12
+const METEOR_GAP     = 40;    // frames between asteroids during a shower
+const GHOST_CHANCE   = 0.06;  // castle: how often a ghost goes through a wall rather than along the corridor
+const HAUNT_FIRST       = 1200; // castle: the first haunting comes after 20 seconds...
+const HAUNT_FIRST_FINAL = 420;  // ...(7 seconds in the final level's castle)...
+const HAUNT_EVERY       = 2700; // ...then 45 seconds after the last one ended...
+const HAUNT_FRAMES      = 600;  // ...and your flashlight is out for 10 seconds
+const HAUNT_LIGHT       = 2.6;  // how far you can see without it (tiles)
+const SUNSET_FRAMES  = 10800; // beach: the sun takes 3 minutes to set...
+const SUNSET_LIGHT   = 3.5;   // ...leaving you only this much light (tiles)
+const ASTEROID_WARN  = 50;    // frames of warning before an asteroid sweeps in
+const ASTEROID_SPEED = 1.9;
+const TRAIN_SPEED    = 1.6;   // city: px per frame
+const TRAIN_CARS     = 3;
+const TRAIN_WAIT     = 300;   // frames between trips across the map
+const TRAIN_WARN     = 100;   // the signals flash this long before it arrives
+const TRAIN_TURN     = 45;    // with you aboard, it stops this long at each end before heading back
+
+// The final lab
+const PIECES         = 14;    // pieces of the cure, one from each level before the last
+const LOAD_FRAMES    = 14;    // frames to load each piece into the machine
+const MIX_FRAMES     = 900;   // the machine needs 15 seconds with the door shut
 
 // Palette shared by UI elements.
 const UI = {
@@ -80,10 +117,19 @@ const UI = {
 // -----------------------------------------------------------------------------
 //  Themes. Each one sets the colours of the floor, walls and zombies, how the
 //  tiles are drawn, and which hazards belong to it:
-//    fall   what drops near the player: 'rock', 'quicksand' or 'strike'
+//    fall   what appears near the player: 'rock', 'quicksand', 'strike',
+//           'blackhole' or 'asteroid' (a list picks one at random)
 //    shoot  zombies throw things at you when close (see SHOTS)
-//    shark  a zombie shark hunts you now and then
+//    hunter something hunts you now and then (see HUNTERS)
+//    rain   rainstorms slow you down
+//    portals   pairs of portals that open and close
+//    meteors   now and then, a shower of asteroids
+//    ghost     its zombies are ghosts, which sometimes pass through walls
+//    haunted   now and then your flashlight goes out
+//    block     rectangular blocks fall instead of rocks
+//    noMemory  you can't see or map places you've already walked through
 //    fires  fires flare up around the maze
+//    map    its walls' colour on the minimap, if not `hi`
 //    jets   wind jets in the walls blow you over the hedges
 // -----------------------------------------------------------------------------
 const THEMES = {
@@ -99,48 +145,80 @@ const THEMES = {
   },
   mud: {
     label: 'MUD', floor: '#3a2614', speck: '#4a3220', wall: '#6e4a2a', hi: '#8e6640', lo: '#3a2414',
-    mortar: '#1e1208', accent: '#c08a58', wallStyle: 'brick', floorStyle: 'puddle', fall: 'rock',
+    mortar: '#1e1208', accent: '#c08a58', wallStyle: 'stones', floorStyle: 'puddle', fall: 'rock',
     rock: ['#7a5232', '#4a301a', '#a07448'],
     zombie: { skin: '#8a9a4a', dark: '#5e6a30', shirt: '#5a4030', pants: '#3a2818', hair: '#4a3020' },
   },
+  sunset: {
+    label: 'SUNSET', floor: '#dfa3a8', speck: '#f0c2b8', wall: '#f7b6cc', hi: '#ffe3ea', lo: '#8f7fb8',
+    mortar: '#64598c', accent: '#ffa8c8', wallStyle: 'planks', floorStyle: 'ripple', fall: 'rock',
+    rock: ['#8a5a3a', '#4a2c1a', '#c49468'], // coconuts
+    zombie: { skin: '#9ccf9a', dark: '#6a9e78', shirt: '#8ec8f0', pants: '#a890d8', hair: '#fff0b8' },
+  },
   stone: {
-    label: 'STONE', floor: '#34343c', speck: '#40404a', wall: '#8a8a94', hi: '#b4b4bc', lo: '#50505a',
-    mortar: '#22222a', accent: '#c8c8d0', wallStyle: 'block', floorStyle: 'flag', fall: 'rock',
-    rock: ['#8a8a8a', '#4a4a4e', '#c0c0c4'],
+    label: 'CAVE', floor: '#221e22', speck: '#302a2e', wall: '#4e4648', hi: '#776a68', lo: '#2c2628',
+    mortar: '#120f12', accent: '#d8b890', wallStyle: 'cave', floorStyle: 'cave', fall: 'rock',
+    rock: ['#7a6c68', '#3a3234', '#a89a92'],
     zombie: { skin: '#9ab08a', dark: '#6a7a5e', shirt: '#7a5a4a', pants: '#44444e', hair: '#5a5a5a' },
   },
   water: {
     label: 'WATER', floor: '#0e1e3a', speck: '#18304e', wall: '#1e4a7a', hi: '#3a74b0', lo: '#122a4e',
-    mortar: '#081428', accent: '#5aa8f0', wallStyle: 'block', floorStyle: 'ripple', fall: 'rock', shark: true,
+    mortar: '#081428', accent: '#5aa8f0', wallStyle: 'block', floorStyle: 'ripple', fall: 'rock', hunter: 'shark',
     rock: ['#4a5a6a', '#22303e', '#7a8a9a'],
     zombie: { skin: '#4cb09a', dark: '#2f7a69', shirt: '#2a3a6a', pants: '#1a2a4a', hair: '#2a8a4a' },
   },
   ice: {
-    label: 'ICE', floor: '#34495e', speck: '#425a72', wall: '#9ad0f0', hi: '#e0f6ff', lo: '#5a8ab0',
-    mortar: '#2a4058', accent: '#a8e4ff', wallStyle: 'block', floorStyle: 'shine', fall: 'rock', shoot: 'ice',
+    label: 'ICE', floor: '#34495e', speck: '#425a72', wall: '#eaf2fa', hi: '#ffffff', lo: '#5a8ab0',
+    mortar: '#2a4058', accent: '#a8e4ff', wallStyle: 'snowballs', floorStyle: 'shine', fall: 'rock', shoot: 'ice',
     rock: ['#9ad8f8', '#5a9ac0', '#e8f8ff'],
     zombie: { skin: '#a0d8e8', dark: '#6aa0b8', shirt: '#3a5a8a', pants: '#2a3a5a', hair: '#ffffff' },
   },
+  castle: {
+    label: 'CASTLE', floor: '#1a0c10', speck: '#2a1218', wall: '#48101a', hi: '#981a28', lo: '#28070e',
+    mortar: '#0a0406', accent: '#e8283a', wallStyle: 'castle', floorStyle: 'flag', fall: 'rock', block: true, hunter: 'bloodman',
+    ghost: true, haunted: true,
+    rock: ['#160c10', '#0a0406', '#b83444'],
+    zombie: { skin: '#ffffff', dark: '#ccd6e0', shirt: '#eef2ff', pants: '#c8d0e4', hair: '#dce2f0' },
+  },
   fire: {
-    label: 'FIRE', floor: '#2a1410', speck: '#3a1a12', wall: '#7a2a14', hi: '#c44a1a', lo: '#3a1208',
-    mortar: '#140604', accent: '#ff8a30', wallStyle: 'brick', floorStyle: 'lava', fall: 'rock', fires: true,
+    label: 'FIRE', floor: '#a8441a', speck: '#c65c22', wall: '#1e1826', hi: '#5a4e6e', lo: '#3a140e',
+    mortar: '#86321a', accent: '#ff8a30', wallStyle: 'obsidian', floorStyle: 'molten', fall: 'rock', fires: true, map: '#ff7a20',
     rock: ['#5a3a2a', '#2a1a10', '#ff9a40'], burning: true, shoot: 'fireball',
     zombie: { skin: '#d07a3a', dark: '#8a4a20', shirt: '#3a2a2a', pants: '#2a1a1a', hair: '#ffb030' },
   },
+  jungle: {
+    label: 'JUNGLE', floor: '#12300f', speck: '#1b4016', wall: '#0f4a1e', hi: '#2c7a34', lo: '#082a10',
+    mortar: '#041608', accent: '#58c060', wallStyle: 'hedge', floorStyle: 'grass', fall: 'quicksand', hunter: 'snake', rain: true,
+    quicksand: ['#1c1006', '#5a3c1c', '#7a5428'], // dark mud
+    zombie: { skin: '#7a9a3a', dark: '#4e6a22', shirt: '#6a5a30', pants: '#3a3a1e', hair: '#1e3a14' },
+  },
+  city: {
+    label: 'CITY', floor: '#2b2933', speck: '#383542', wall: '#4a3a6a', hi: '#ff5ac8', lo: '#2a2040',
+    mortar: '#15101f', accent: '#ff6ad0', wallStyle: 'neon', floorStyle: 'asphalt', fall: 'rock', shoot: 'rubble',
+    rock: ['#7a7688', '#3e3a4a', '#b0a8c0'],
+    zombie: { skin: '#b0a0c0', dark: '#7a6a90', shirt: '#d04a9a', pants: '#3a3a4a', hair: '#8a4ae0' },
+  },
   wind: {
-    label: 'WIND', floor: '#44545a', speck: '#526468', wall: '#d8e4e4', hi: '#ffffff', lo: '#8aa0a4',
-    mortar: '#5a6a6e', accent: '#f0f8ff', wallStyle: 'hedge', floorStyle: 'grass', fall: 'rock', jets: true, shoot: 'stone',
-    rock: ['#b0b8bc', '#6a7478', '#e0e8ea'],
-    zombie: { skin: '#b0c8b8', dark: '#7a9484', shirt: '#7a8aa0', pants: '#4a5a6a', hair: '#e8f0f0' },
+    label: 'WIND', floor: '#525252', speck: '#626262', wall: '#ececec', hi: '#ffffff', lo: '#a8a8a8',
+    mortar: '#6c6c6c', accent: '#ffffff', wallStyle: 'hedge', floorStyle: 'grass', fall: 'rock', jets: true, shoot: 'stone',
+    rock: ['#b8b8b8', '#727272', '#ececec'],
+    zombie: { skin: '#b0c8b8', dark: '#7a9484', shirt: '#7a8aa0', pants: '#4a5a6a', hair: '#f4f4f4' },
   },
   electric: {
     label: 'ELECTRIC', floor: '#1a1a12', speck: '#2a2a1a', wall: '#4a4a24', hi: '#e8f040', lo: '#2a2a10',
     mortar: '#0e0e06', accent: '#f0ff40', wallStyle: 'panel', floorStyle: 'plain', fall: 'strike', shoot: 'zap',
     zombie: { skin: '#e8f060', dark: '#a0a830', shirt: '#2a2a4a', pants: '#1a1a2a', hair: '#fff8a0', spiky: true },
   },
+  space: {
+    label: 'SPACE', floor: '#070a1e', speck: '#1c2450', wall: '#1c2a5c', hi: '#4460b0', lo: '#0e1636',
+    mortar: '#04060f', accent: '#8aa4ff', wallStyle: 'hull', floorStyle: 'stars', fall: ['asteroid', 'blackhole'],
+    hunter: 'alien', portals: true, noMemory: true, meteors: true,
+    rock: ['#6a6078', '#383246', '#a89cb8'],
+    zombie: { skin: '#8ac0a0', dark: '#5a8a70', shirt: '#c8ccd8', pants: '#8a90a4', hair: '#5a6a9a' },
+  },
   lab: {
-    label: 'LAB', floor: '#7a848e', speck: '#8a949e', wall: '#e8eef0', hi: '#ffffff', lo: '#9aa6ae',
-    mortar: '#6a7680', accent: '#ffffff', wallStyle: 'panel', floorStyle: 'tile',
+    label: 'LAB', floor: '#66746a', speck: '#76867a', wall: '#ccdcca', hi: '#e6f2e2', lo: '#8ea48e',
+    mortar: '#465448', accent: '#d4ecd0', wallStyle: 'derelict', floorStyle: 'tile',
     zombie: { skin: '#90b090', dark: '#607a60', shirt: '#f0f0f0', pants: '#4a5a7a', hair: '#5a4a3a' },
   },
 };
@@ -154,56 +232,69 @@ const THEMES = {
 //    aggro        how many tiles away a zombie notices you (0 = never)
 //    hazardEvery  frames between falling hazards (0 = none)
 //    jets         wind jets to place      doors   locked sections (switches)
-//    secret       a walled-off area with a key and a heart, reached only by wind jets
+//    secret       a walled-off area with a key and a heart, reached only by
+//                 'jets', 'portals' or 'train' (which also lays the track)
+//    portals      portal pairs to place, besides the secret area's
+//    sunset       `light` fades to SUNSET_LIGHT as the sun goes down
 //    surge        the electric floor shocks once a minute; stand on a safe mat
 //                 (the final level: in its electric section only)
 // -----------------------------------------------------------------------------
 const LEVELS = [
-  { name: 'THE GARDEN', theme: 'grass', seed: 1101, cols: 11, rows: 6, braid: 0.55,
+  { name: 'GARDEN', theme: 'grass', seed: 1101, cols: 11, rows: 6, braid: 0.55,
     keys: 3, hearts: 2, zombies: 3, zombieSpeed: 0.42, aggro: 0, light: 6, hazardEvery: 0 },
-  { name: 'DESERTED', theme: 'sand', seed: 2207, cols: 15, rows: 8, braid: 0.5,
+  { name: 'DESERT EAGLE', theme: 'sand', seed: 2207, cols: 15, rows: 8, braid: 0.5,
     keys: 4, hearts: 2, zombies: 4, zombieSpeed: 0.44, aggro: 2, light: 5.5, hazardEvery: 420 },
-  { name: 'THE SLUDGE', theme: 'mud', seed: 3301, cols: 19, rows: 10, braid: 0.5,
+  { name: 'DIRT OFF YOUR SHOULDER', theme: 'mud', seed: 3301, cols: 19, rows: 10, braid: 0.5,
     keys: 5, hearts: 3, zombies: 6, zombieSpeed: 0.44, aggro: 3, light: 5, hazardEvery: 380 },
-  { name: 'ROCKY TERRAIN', theme: 'stone', seed: 4423, cols: 21, rows: 11, braid: 0.5,
+  { name: 'CHILDLIKE THINGS', theme: 'sunset', seed: 3907, cols: 19, rows: 10, braid: 0.5,
+    keys: 5, hearts: 3, zombies: 6, zombieSpeed: 0.44, aggro: 3, light: 9, hazardEvery: 380, sunset: true },
+  { name: 'ROCK MUSIC', theme: 'stone', seed: 4423, cols: 21, rows: 11, braid: 0.5,
     keys: 5, hearts: 3, zombies: 7, zombieSpeed: 0.46, aggro: 3, light: 5, hazardEvery: 340 },
-  { name: 'JUST KEEP SWIMMING', theme: 'water', seed: 5519, cols: 23, rows: 11, braid: 0.55,
+  { name: 'DROWNED WORLD', theme: 'water', seed: 5519, cols: 23, rows: 11, braid: 0.55,
     keys: 5, hearts: 5, zombies: 7, zombieSpeed: 0.46, aggro: 4, light: 4.5, hazardEvery: 420 },
-  { name: 'THE GLACIER', theme: 'ice', seed: 6607, cols: 25, rows: 12, braid: 0.55,
+  { name: 'VAMP ANTHEM', theme: 'castle', seed: 7109, cols: 24, rows: 12, braid: 0.55,
+    keys: 5, hearts: 5, zombies: 8, zombieSpeed: 0.47, aggro: 4, light: 5, hazardEvery: 390 },
+  { name: 'FROSTI', theme: 'ice', seed: 6607, cols: 25, rows: 12, braid: 0.55,
     keys: 5, hearts: 6, zombies: 8, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
-  { name: 'VOLCANIC', theme: 'fire', seed: 7703, cols: 27, rows: 12, braid: 0.55,
+  { name: 'BABY IM BURNIN', theme: 'fire', seed: 7703, cols: 27, rows: 12, braid: 0.55,
     keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 400 },
-  { name: 'WINDSWEPT', theme: 'wind', seed: 8821, cols: 28, rows: 13, braid: 0.45,
-    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, jets: 16, secret: true },
-  { name: 'ZAPPED', theme: 'electric', seed: 9907, cols: 30, rows: 13, braid: 0.5,
+  { name: 'JUNGLE', theme: 'jungle', seed: 8101, cols: 30, rows: 13, braid: 0.5,
+    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
+  { name: 'YOSHI CITY', theme: 'city', seed: 8407, cols: 30, rows: 13, braid: 0.5,
+    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, secret: 'train' },
+  { name: 'LUCY IN THE SKY', theme: 'wind', seed: 8821, cols: 28, rows: 13, braid: 0.45,
+    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, jets: 16, secret: 'jets' },
+  { name: 'XTAL', theme: 'electric', seed: 9907, cols: 30, rows: 13, braid: 0.5,
     keys: 6, hearts: 6, zombies: 10, zombieSpeed: 0.5, aggro: 5, light: 4.5, hazardEvery: 320, doors: 2, surge: true },
-  { name: 'THE CURE', theme: 'lab', seed: 10501, final: true, braid: 0.5,
-    keys: 9, hearts: 12, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4, surge: true },
+  { name: 'SOLO DOLO', theme: 'space', seed: 10103, cols: 30, rows: 13, braid: 0.5,
+    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 260, secret: 'portals', portals: 4 },
+  { name: 'EVERYTHING IN ITS RIGHT PLACE', theme: 'lab', seed: 10501, final: true, braid: 0.5,
+    keys: 14, hearts: 17, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4, portals: 1, surge: true },
 ];
 
 // The final level is a chain of themed zones joined by tunnels, ending in the
-// lab, which is locked until you have every key (one in each other zone). Inside the wind zone only the
-// wind jets cross from one half to the other, and the electric zone's second
-// half is behind a door with a switch. Zones sit on a grid of blocks (bx, by); each block is BLOCK_COLS x
-// BLOCK_ROWS maze cells with a BLOCK_GAP-cell gap the tunnels run through.
+// lab: one open room, locked until you have every key (one in each other
+// zone). Inside the wind zone only the wind jets cross from one half to the
+// other, the electric zone's second half is behind a door with a switch, and a
+// train runs through the city zone. Zones sit on a grid of blocks (bx, by);
+// each is blockCols x blockRows maze cells with a gap the tunnels run through.
 const FINAL_LAYOUT = {
   blockCols: 8, blockRows: 5, gap: 2,
   zones: [
     { theme: 'grass',    bx: 0, by: 0, zombies: 1 },
     { theme: 'sand',     bx: 1, by: 0, zombies: 1 },
     { theme: 'mud',      bx: 2, by: 0, zombies: 2 },
-    { theme: 'stone',    bx: 2, by: 1, zombies: 1 },
-    { theme: 'water',    bx: 1, by: 1, zombies: 2 },
-    { theme: 'ice',      bx: 0, by: 1, zombies: 2 },
-    { theme: 'fire',     bx: 0, by: 2, zombies: 1 },
+    { theme: 'sunset',   bx: 3, by: 0, zombies: 1 },
+    { theme: 'stone',    bx: 4, by: 0, zombies: 1 },
+    { theme: 'water',    bx: 4, by: 1, zombies: 2 },
+    { theme: 'castle',   bx: 3, by: 1, zombies: 2 },
+    { theme: 'ice',      bx: 2, by: 1, zombies: 2 },
+    { theme: 'fire',     bx: 1, by: 1, zombies: 2 },
+    { theme: 'jungle',   bx: 0, by: 1, zombies: 2 },
+    { theme: 'city',     bx: 0, by: 2, zombies: 2 },
     { theme: 'wind',     bx: 1, by: 2, zombies: 2 },
     { theme: 'electric', bx: 2, by: 2, zombies: 2 },
-    { theme: 'lab',      bx: 3, by: 2, zombies: 2, cols: 6, rows: 4 },
+    { theme: 'space',    bx: 3, by: 2, zombies: 4 }, // these come for you once you're in the lab
+    { theme: 'lab',      bx: 4, by: 2, zombies: 0, cols: 6, rows: 4 },
   ],
 };
-
-const STORY = 'A DISEASE HAS SPREAD RAPIDLY ACROSS THE WORLD, TURNING PEOPLE INTO ZOMBIES. ' +
-  'INEXPLICABLY, YOU ARE THE ONLY ONE WHO IS IMMUNE.\n\n' +
-  'BEFORE THE DISEASE FULLY SPREAD, THERE WERE RUMOURS OF A CURE BEING DEVELOPED IN A SECRET ' +
-  'UNDERGROUND LAB.\n\n' +
-  'YOU ARE SEARCHING FOR THE CURE AS THE LAST HOPE FOR HUMANITY.';
