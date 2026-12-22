@@ -51,13 +51,25 @@ class PlayScene {
     this.hazards = [];
     this.hazardTimer = L.cfg.hazardEvery || 0;
     this.fires = [];
+    this.nearFire = false; // in a section with fires
     this.fireTimer = FIRE_EVERY;
     this.shots = [];
-    this.shark = null;
-    this.sharkTimer = SHARK_FIRST;
-    this.sharkZone = L.cfg.final ? L.zones.findIndex((z) => THEMES[z.theme].shark) : -1;
-    this.sharkField = null;
-    this.sharkFrom = -1;
+    this.asteroids = [];
+    this.hunter = null; // the shark, bloodman, snake or alien, while it's after you
+    this.hunterKind = THEMES[L.cfg.theme].hunter;
+    this.hunterTimer = HUNTER_FIRST;
+    this.hunterField = null;
+    this.hunterFrom = -1;
+    this.rain = new Rain();
+    this.raining = false;
+    this.meteors = new Spell(METEOR_EVERY, METEOR_FRAMES);
+    this.haunting = new Haunting(L.cfg.final ? HAUNT_FIRST_FINAL : HAUNT_FIRST);
+    this.arrived = null; // the portal pair you've just come through
+    this.train = L.track ? new Train(L.track) : null;
+    this.lab = L.labRoom ? new CureLab(L) : null;
+    this.huntFrom = -1;  // where the final lab's zombies are heading
+    this.huntField = null;
+    this.player.costume = L.cfg.theme;
     // ZAPPED's floor surge: 'idle' -> 'warn' (3 s) -> 'shock' (1 s) -> 'idle'.
     // In the final level it only counts down while you're in the electric section, and starts sooner.
     this.surge = { phase: 'idle', t: L.safe ? (L.cfg.final ? 1200 : SURGE_EVERY) : Infinity, hit: false };
@@ -87,7 +99,7 @@ class PlayScene {
 
   songName() {
     if (this.run.hasCure) return 'heal';
-    if (this.shark && !this.shark.leaving) return 'shark';
+    if (this.hunter && !this.hunter.leaving) return 'shark';
     return this.level.cfg.final ? 'final' : 'dungeon';
   }
 
@@ -121,7 +133,8 @@ class PlayScene {
     this.run.frames++;
     Sound.setTempo(this.musicTempo());
     const L = this.level, p = this.player;
-    p.snorkel = this.zoneTheme === 'water';
+    this.updateRain();
+    p.speedScale = (this.run.debug ? Debug.get('speed') : 1) * (this.raining ? RAIN_SLOW : 1);
     if (this.debugOn('clickWalk')) this.handleClickToMove();
     else p.path = null; // switched off mid-walk
     p.update(L);
@@ -132,17 +145,24 @@ class PlayScene {
     this.handleDoorShock();
     this.handleSwitches();
     this.handleJets();
+    this.handlePortals();
+    this.updateTrain();
+    if (this.lab && !this.run.hasCure) this.lab.update(this);
+    if (this.game.scene !== this) return; // reading the note in the lab
 
-    const world = { hasCure: this.run.hasCure };
+    const world = { hasCure: this.run.hasCure, huntField: this.trailToPlayer() };
     for (const z of this.zombies) z.update(L, p, world);
     this.zombies = this.zombies.filter((z) => z.state !== 'gone');
     this.handleShooting();
-    this.updateShark();
+    this.updateHunter();
+    this.updateHaunting();
+    this.updateSunset();
 
     this.handleZombieContact();
     this.handlePickups();
     this.updateSurge();
     this.updateHazards();
+    this.updateAsteroids();
     this.updateFires();
     this.effects.update();
     this.ambience.update(this.zoneTheme, () => this.litFloorSpot());
@@ -185,7 +205,7 @@ class PlayScene {
   }
 
   updateFade() {
-    if (--this.fade === 0) this.game.setScene(new ResultsScene(this.game, this.run));
+    if (--this.fade === 0) this.game.setScene(levelEndScene(this.game, this.run));
   }
 
   updateCamera() {
@@ -213,7 +233,7 @@ class PlayScene {
   // ---------------------------------------------------------- gameplay ----
   handleZombieContact() {
     const p = this.player;
-    if (p.flying) return;
+    if (p.flying || p.riding) return;
     for (const z of this.zombies) {
       if (!z.isZombie) continue;
       if (Math.abs(z.x - p.x) >= CONTACT_RANGE || Math.abs(z.y - p.y) >= CONTACT_RANGE) continue;
@@ -261,13 +281,13 @@ class PlayScene {
 
   canBeHit() {
     const p = this.player;
-    return p.invuln === 0 && !p.flying && this.dying === 0;
+    return p.invuln === 0 && !p.flying && !p.riding && this.dying === 0;
   }
 
   handlePickups() {
     const p = this.player;
     const L = this.level;
-    if (p.flying) return;
+    if (p.flying || p.riding) return;
     const near = (it) => !it.taken && Math.hypot(tileCentre(it.x) - p.x, tileCentre(it.y) - p.y) < PICKUP_RANGE;
 
     for (const k of L.keys) {
@@ -283,6 +303,8 @@ class PlayScene {
         setTimeout(() => Sound.sfx('gate'), 250);
       } else if (left === 0 && L.labDoor) {
         L.labDoor.open = true;
+        L.labDoor.keyLock = false;
+        L.labDoor.switch.on = true;
         this.say('THE LAB IS OPEN! FOLLOW THE ARROW', UI.purple, 260);
         this.doorHint = { door: L.labDoor, t: 600 };
         setTimeout(() => Sound.sfx('gate'), 250);
@@ -302,7 +324,7 @@ class PlayScene {
       L.cure.taken = true;
       this.run.hasCure = true;
       this.shots = [];
-      if (this.shark) this.shark.leave();
+      if (this.hunter) this.hunter.leave();
       Sound.sfx('cure');
       Sound.playSong('heal');
       this.effects.burst(p.x, p.y - 6, [UI.purple, UI.white, '#7dff6a'], 30, 2.2);
@@ -375,7 +397,8 @@ class PlayScene {
     const L = this.level, p = this.player;
     const click = Input.clicked();
     for (const door of L.doors) {
-      if (door.open || !door.switch) continue;
+      if (!door.switch || door.keyLock || (door.open && !door.toggles)) continue;
+      if (door.toggles && !L.inLab(p.tx, p.ty)) continue; // only from inside
       const sw = door.switch;
       const steps = Math.abs(p.tx - sw.fx) + Math.abs(p.ty - sw.fy);
       const onSwitch = (pt) => pt && pt.y > HUD_H && toTile(pt.x + this.camX) === sw.x && toTile(pt.y + this.camY - HUD_H) === sw.y;
@@ -383,6 +406,7 @@ class PlayScene {
       if (steps <= 1) this.prompt = Input.say('PRESS E OR CLICK THE SWITCH', 'TAP USE OR TAP THE SWITCH');
       const clicked = onSwitch(click);
       if ((steps <= 1 && Input.pressed('confirm')) || (clicked && steps <= 3)) {
+        if (door.toggles) { this.toggleLabDoor(door); continue; }
         door.open = true;
         sw.on = true;
         Sound.sfx('switch');
@@ -396,7 +420,34 @@ class PlayScene {
     }
   }
 
-  /** Walking into a locked electric door costs a heart (the lab's key door is just locked). */
+  /** The final lab's door opens and shuts as often as you like. */
+  toggleLabDoor(door) {
+    const inDoorway = (e) => (e.tx === door.x && e.ty === door.y) || (Math.abs(e.x - tileCentre(door.x)) < 13 && Math.abs(e.y - tileCentre(door.y)) < 13);
+    if (door.open && (inDoorway(this.player) || this.zombies.some(inDoorway))) {
+      this.say('SOMETHING IS IN THE DOORWAY!', UI.yellow, 120);
+      Sound.sfx('hurt');
+      return;
+    }
+    door.open = !door.open;
+    door.switch.on = door.open;
+    this.huntFrom = -1;
+    Sound.sfx('switch');
+    this.effects.burst(tileCentre(door.x), tileCentre(door.y), ['#f0ff40', UI.white], 16);
+    this.say(door.open ? 'THE DOOR IS OPEN' : 'THE DOOR IS LOCKED. YOU ARE SAFE IN HERE.', '#f0ff40', 160);
+  }
+
+  /** Walking distance to you from everywhere, for the zombies that hunt you to the lab. */
+  trailToPlayer() {
+    if (this.run.hasCure || !this.lab || !this.lab.entered) return null;
+    const L = this.level, p = this.player, key = p.ty * L.w + p.tx;
+    if (key !== this.huntFrom) {
+      this.huntFrom = key;
+      this.huntField = L.distanceField(p.tx, p.ty);
+    }
+    return this.huntField;
+  }
+
+  /** Walking into a locked electric door costs a heart (until you have the keys, the lab's is just locked). */
   handleDoorShock() {
     const p = this.player;
     if (!p.moving || p.flying) return;
@@ -404,7 +455,7 @@ class PlayScene {
     const iy = (Input.held('down') ? 1 : 0) - (Input.held('up') ? 1 : 0);
     const reach = TILE / 2 + PLAYER_HALF + 1; // touching distance, centre to centre
     for (const door of this.level.doors) {
-      if (door.open || !door.switch) continue;
+      if (door.open || !door.switch || door.keyLock) continue;
       const dx = tileCentre(door.x) - p.x, dy = tileCentre(door.y) - p.y;
       const pushing = (Math.abs(dx) <= reach && Math.abs(dy) < TILE / 2 && Math.sign(dx) === ix) ||
                       (Math.abs(dy) <= reach && Math.abs(dx) < TILE / 2 && Math.sign(dy) === iy);
@@ -412,7 +463,7 @@ class PlayScene {
       this.damage(1);
       Sound.sfx('zap');
       this.effects.burst(p.x + Math.sign(dx) * 6, p.y + Math.sign(dy) * 6, ['#f0ff40', UI.white], 14, 1.6);
-      this.say('THE DOOR IS ELECTRIFIED! FIND ITS SWITCH.', '#f0ff40', 180);
+      this.say(door.toggles ? 'THE DOOR IS ELECTRIFIED! USE ITS SWITCH.' : 'THE DOOR IS ELECTRIFIED! FIND ITS SWITCH.', '#f0ff40', 180);
     }
   }
 
@@ -422,7 +473,7 @@ class PlayScene {
 
   handleJets() {
     const p = this.player;
-    if (p.flying || p.jetCooldown > 0) return;
+    if (p.flying || p.riding || p.jetCooldown > 0) return;
     const jet = this.level.jetFrom(p.tx, p.ty);
     if (!jet || !this.jetOn(jet) || Math.abs(p.x - tileCentre(jet.fx)) > 5 || Math.abs(p.y - tileCentre(jet.fy)) > 5) return;
     p.launch(jet.tx, jet.ty);
@@ -430,10 +481,10 @@ class PlayScene {
     this.effects.burst(p.x, p.y, [UI.white, '#d8e4e4'], 12, 1.4);
   }
 
-  // ------------------------------------------------- shooters and shark ----
+  // ----------------------------------------------- shooters and hunters ----
   handleShooting() {
     const L = this.level, p = this.player;
-    if (!this.run.hasCure && !p.hidden && !p.flying) {
+    if (!this.run.hasCure && !p.hidden && !p.flying && !p.riding) {
       for (const z of this.zombies) {
         if (!z.wantsToShoot(L, p)) continue;
         this.shots.push(new Projectile(z.x, z.y, p.x, p.y - 4, z.shoots));
@@ -443,7 +494,7 @@ class PlayScene {
     }
     for (const s of this.shots) {
       s.update(L);
-      if (s.dead || p.flying || Math.hypot(s.x - p.x, s.y - (p.y - 4)) >= 7) continue;
+      if (s.dead || p.flying || p.riding || Math.hypot(s.x - p.x, s.y - (p.y - 4)) >= 7) continue;
       s.dead = true;
       if (this.canBeHit() && !p.hidden) this.damage(SHOT_DAMAGE);
     }
@@ -454,32 +505,38 @@ class PlayScene {
   }
 
   /**
-   * The zombie shark shows up now and then while you're in the water, hunts
-   * you for 15 seconds, then swims off.
+   * The shark, bloodman, snake or alien (the zone theme's `hunter`) shows up now and
+   * then, hunts you for 15 seconds, then leaves.
    */
-  updateShark() {
+  updateHunter() {
     const L = this.level, p = this.player;
-    const inWater = !!THEMES[this.zoneTheme].shark;
-    if (this.shark) {
-      const s = this.shark;
-      const wasLeaving = s.leaving;
-      if (this.run.hasCure || !inWater) s.leave();
+    const kind = THEMES[this.zoneTheme].hunter;
+    if (this.hunter) {
+      const h = this.hunter;
+      const wasLeaving = h.leaving;
+      if (this.run.hasCure || kind !== h.kind) h.leave();
       const key = p.ty * L.w + p.tx;
-      if (key !== this.sharkFrom) {
-        this.sharkField = L.distanceField(p.tx, p.ty, this.sharkZone);
-        this.sharkFrom = key;
+      if (key !== this.hunterFrom) {
+        this.hunterField = L.distanceField(p.tx, p.ty, h.zone);
+        this.hunterFrom = key;
       }
-      s.update(L, p, this.sharkField);
-      if (s.dangerous && this.canBeHit() && !p.hidden && Math.abs(s.x - p.x) < 11 && Math.abs(s.y - p.y) < 10) this.damage(1);
-      if (s.leaving && !wasLeaving) this.startMusic(); // the chase is over
-      if (s.gone) {
-        this.shark = null;
-        this.sharkTimer = SHARK_EVERY;
+      h.update(L, p, this.hunterField);
+      const bites = (q) => Math.abs(q.x - p.x) < 11 && Math.abs(q.y - p.y) < 10;
+      if (h.dangerous && this.canBeHit() && !p.hidden && h.parts.some(bites)) this.damage(1);
+      if (h.leaving && !wasLeaving) this.startMusic(); // the chase is over
+      if (h.gone) {
+        this.hunter = null;
+        this.hunterTimer = HUNTER_EVERY;
       }
       return;
     }
-    if (!inWater || this.run.hasCure || --this.sharkTimer > 0) return;
-    const field = L.distanceField(p.tx, p.ty, this.sharkZone);
+    if (kind !== this.hunterKind) { // walked into another section (final level)
+      this.hunterKind = kind;
+      this.hunterTimer = HUNTER_FIRST_FINAL;
+    }
+    if (!kind || this.run.hasCure || --this.hunterTimer > 0) return;
+    const zone = L.cfg.final ? L.zoneAt(p.tx, p.ty) : -1;
+    const field = L.distanceField(p.tx, p.ty, zone);
     const spots = [], backup = [];
     for (let i = 0; i < field.length; i++) {
       const d = field[i];
@@ -488,30 +545,156 @@ class PlayScene {
       else if (d >= 6) backup.push({ tx, ty });
     }
     const pool = spots.length ? spots : backup;
-    if (!pool.length) { this.sharkTimer = 60; return; }
+    if (!pool.length) { this.hunterTimer = 60; return; }
     const at = pool[Math.floor(Math.random() * pool.length)];
-    this.shark = new Shark(at.tx, at.ty, this.sharkZone);
-    this.sharkFrom = -1;
-    Sound.sfx('shark');
+    this.hunter = new Hunter(at.tx, at.ty, zone, kind);
+    this.hunterFrom = -1;
+    Sound.sfx(kind);
     this.startMusic();
-    this.say('A ZOMBIE SHARK! SWIM FOR IT!', UI.red, 200);
+    this.say(HUNTERS[kind].toast, UI.red, 200);
+  }
+
+  // ------------------------------------------- weather, portals and train ----
+  /** Jungle: a 15-second rainstorm every 45 seconds. Wading through it is slow. */
+  updateRain() {
+    this.raining = false;
+    if (!THEMES[this.zoneTheme].rain) return;
+    const change = this.rain.update();
+    this.raining = this.rain.raining;
+    if (change === 'start') this.say('A RAINSTORM! IT SLOWS YOU DOWN', UI.blue, 200);
+    if (this.raining && this.frame % 40 === 0) Sound.sfx('rain');
+  }
+
+  /** Castle: now and then your flashlight goes out for 10 seconds (never while the bloodman's about). */
+  updateHaunting() {
+    const H = this.haunting;
+    if (!THEMES[this.zoneTheme].haunted || this.run.hasCure) {
+      if (H.on) H.stop();
+      return;
+    }
+    const change = H.update(this.hunter ? 0 : this.hunterTimer);
+    if (change === 'start') {
+      Sound.sfx('haunt');
+      this.say('A HAUNTING! YOUR LIGHT HAS GONE OUT', UI.red, 200);
+    } else if (change === 'stop') {
+      Sound.sfx('switch');
+      this.say('YOUR LIGHT IS BACK', UI.yellow, 120);
+    } else if (H.on && H.left % 200 === 0) Sound.sfx('haunt');
+  }
+
+  /** Beach: how far the sun has set, 0 to 1. (Always 0 on other levels, and in the final level.) */
+  get dusk() { return this.level.cfg.sunset ? Math.min(1, this.run.frames / SUNSET_FRAMES) : 0; }
+
+  updateSunset() {
+    if (!this.level.cfg.sunset) return;
+    if (this.run.frames === SUNSET_FRAMES >> 1) this.say('THE SUN IS GETTING LOW. HURRY!', '#ffb070', 200);
+    if (this.run.frames === SUNSET_FRAMES) this.say('THE SUN HAS SET', '#c8a8ff', 200);
+  }
+
+  /** Each portal pair opens for PORTAL_ON frames, then shuts for PORTAL_OFF, on its own timing. */
+  portalTime(portal) { return (this.frame + portal.phase) % (PORTAL_ON + PORTAL_OFF); }
+  portalOn(portal) { return this.portalTime(portal) < PORTAL_ON; }
+
+  handlePortals() {
+    const p = this.player, here = this.level.portalAt(p.tx, p.ty);
+    if (!here) { this.arrived = null; return; }
+    // Step off the one you came out of before using it again.
+    if (here.portal === this.arrived || p.flying || !this.portalOn(here.portal)) return;
+    if (Math.hypot(p.x - tileCentre(p.tx), p.y - tileCentre(p.ty)) > 6) return;
+    const colours = [here.portal.colour, UI.white];
+    this.effects.burst(p.x, p.y, colours, 16, 1.6);
+    p.x = tileCentre(here.to.x);
+    p.y = tileCentre(here.to.y);
+    p.path = null;
+    p.invuln = Math.max(p.invuln, 40); // a moment to look around
+    this.arrived = here.portal;
+    this.effects.burst(p.x, p.y, colours, 16, 1.6);
+    Sound.sfx('portal');
+  }
+
+  /**
+   * Where you'd land if you hopped off now, or null (in a tunnel). `dy` is -1 or
+   * 1 to step off that side; if there's a wall there, or for 0, it's the back.
+   */
+  trainExit(dy) {
+    const L = this.level, train = this.train, row = L.track.y, seat = toTile(train.seatX);
+    const beside = (side) => {
+      for (const tx of [seat, seat - 1, seat + 1]) {
+        if (L.trackAt(tx, row) && !L.blocksPlayer(tx, row + side)) return { x: tx, y: row + side };
+      }
+      return null;
+    };
+    const back = toTile(train.behindX);
+    const behind = L.trackAt(back, row) ? { x: back, y: row } : null;
+    return (dy && beside(dy)) || behind || beside(-1) || beside(1);
+  }
+
+  /** The city train: its front hurts, its side takes you aboard. */
+  updateTrain() {
+    const train = this.train, p = this.player;
+    if (!train) return;
+    const inCity = this.zoneTheme === 'city';
+    const event = train.update(p.riding);
+    if (event && inCity) Sound.sfx(event === 'soon' ? 'bell' : 'train');
+    if (event === 'soon' && inCity) this.say('A TRAIN IS COMING! KEEP OFF THE TRACK', UI.red, 120);
+
+    if (p.riding) {
+      this.sitOnTrain();
+      // Only a new press counts, not the one that walked you aboard.
+      const up = Input.held('up'), down = Input.held('down');
+      const dy = Input.pressed('up') || (up && !this.rideHeld.up) ? -1 : Input.pressed('down') || (down && !this.rideHeld.down) ? 1 : 0;
+      this.rideHeld = { up, down };
+      const exit = this.trainExit(dy);
+      if (exit) this.prompt = Input.say('UP, DOWN OR E: HOP OFF', 'UP, DOWN OR USE: HOP OFF');
+      if (exit && (dy || Input.pressed('confirm'))) {
+        p.riding = false;
+        p.x = tileCentre(exit.x);
+        p.y = tileCentre(exit.y);
+        p.invuln = Math.max(p.invuln, 40);
+        train.noBoarding = 60;
+        Sound.sfx('select');
+      }
+      return;
+    }
+    if (!train.touches(p)) { train.bumped = false; return; }
+    if (train.bumped || train.noBoarding > 0 || p.flying || this.dying) return;
+    if (train.hitsHeadOn(p)) {
+      train.bumped = true;
+      if (this.canBeHit()) this.damage(1);
+    } else {
+      p.riding = true;
+      p.path = null;
+      this.rideHeld = { up: Input.held('up'), down: Input.held('down') };
+      this.sitOnTrain();
+      Sound.sfx('gate');
+    }
+  }
+
+  /** Move the player with the train, but never past the ends of the line. */
+  sitOnTrain() {
+    const train = this.train;
+    this.player.x = Math.max(train.left + TILE / 2, Math.min(train.right - TILE / 2, train.seatX));
+    this.player.y = train.y;
   }
 
   // ------------------------------------------------------------ hazards ----
   updateHazards() {
     const L = this.level, p = this.player;
-    const fall = THEMES[this.zoneTheme].fall;
-    if (fall && L.cfg.hazardEvery > 0 && --this.hazardTimer <= 0) {
+    const kinds = fallKinds(this.zoneTheme);
+    if (kinds.length && L.cfg.hazardEvery > 0 && --this.hazardTimer <= 0) {
       this.hazardTimer = Math.round(L.cfg.hazardEvery * (0.6 + Math.random() * 0.8));
       // No lightning while the floor charges up or is live (or about to be).
       const surging = this.surge.phase !== 'idle' || this.surge.t < 90;
-      if (!p.flying && !(fall === 'strike' && surging)) this.spawnHazard(fall);
+      const fall = kinds[Math.floor(Math.random() * kinds.length)];
+      if (fall === 'asteroid') this.spawnAsteroid();
+      else if (!p.flying && !p.riding && !(fall === 'strike' && surging)) this.spawnHazard(fall);
     }
     for (const h of this.hazards) {
       if (!h.update()) continue;
       if (h instanceof Quicksand) {
-        Sound.sfx('quicksand');
-        this.effects.burst(h.x, h.y, ['#c8b080', '#8a7040'], 8, 0.8);
+        const hole = h instanceof BlackHole;
+        Sound.sfx(hole ? 'blackhole' : 'quicksand');
+        this.effects.burst(h.x, h.y, hole ? ['#c77dff', '#ff8a4a'] : (THEMES[h.theme].quicksand || ['#8a7040', '#c8b080']).slice(-2), 8, 0.8);
       } else if (h instanceof Strike) {
         Sound.sfx('strike');
         this.shake = Math.max(this.shake, 8);
@@ -527,10 +710,34 @@ class PlayScene {
     this.hazards = this.hazards.filter((h) => !h.done);
   }
 
+  /** Space: an asteroid sweeps across the view from any side. */
+  spawnAsteroid(spread) {
+    const cx = this.camX + VIEW_W / 2, cy = this.camY + (VIEW_H - HUD_H) / 2;
+    this.asteroids.push(new Asteroid(cx, cy, this.player, this.zoneTheme, spread));
+    Sound.sfx('asteroid');
+  }
+
+  updateAsteroids() {
+    const p = this.player;
+    if (THEMES[this.zoneTheme].meteors) {
+      if (this.meteors.update() === 'start') {
+        Sound.sfx('meteors');
+        this.say('METEOR SHOWER! WATCH THE EDGES', '#ffb070', 200);
+      }
+      // Spread out more than single asteroids, so there's room to dodge.
+      if (this.meteors.on && this.meteors.t % METEOR_GAP === 0) this.spawnAsteroid(220);
+    }
+    for (const a of this.asteroids) {
+      a.update();
+      if (THEMES[this.zoneTheme].portals && a.hits(p) && this.canBeHit()) this.damage(1);
+    }
+    this.asteroids = this.asteroids.filter((a) => !a.done);
+  }
+
   /** Drop something on a lit floor tile near the player (often right on them). */
   spawnHazard(kind) {
     const L = this.level, p = this.player;
-    const ok = (tx, ty) => !L.blocksZombie(tx, ty) && THEMES[L.themeNameAt(tx, ty)].fall === kind &&
+    const ok = (tx, ty) => !L.blocksZombie(tx, ty) && fallKinds(L.themeNameAt(tx, ty)).includes(kind) &&
       !this.hazards.some((h) => h.tx === tx && h.ty === ty);
     const spots = [];
     for (let dy = -3; dy <= 3; dy++) {
@@ -580,7 +787,13 @@ class PlayScene {
   /** Volcanic: fires flare up near you, burn for 8 seconds, then die down. */
   updateFires() {
     const p = this.player;
-    if (THEMES[this.zoneTheme].fires && --this.fireTimer <= 0) {
+    const near = !!THEMES[this.zoneTheme].fires;
+    // The final level's fire section is small, so some are lit as you arrive.
+    if (this.level.cfg.final && near && !this.nearFire) {
+      while (this.fires.length < FIRE_WELCOME && this.spawnFire()) { /* spawnFire adds one */ }
+    }
+    this.nearFire = near;
+    if (near && --this.fireTimer <= 0) {
       this.fireTimer = Math.round(FIRE_EVERY * (0.7 + Math.random() * 0.6));
       if (this.fires.length < FIRE_MAX) this.spawnFire();
     }
@@ -591,6 +804,7 @@ class PlayScene {
     this.fires = this.fires.filter((f) => !f.done);
   }
 
+  /** Returns whether it found somewhere to put one. */
   spawnFire() {
     const L = this.level, p = this.player;
     for (let tries = 0; tries < 30; tries++) {
@@ -600,8 +814,9 @@ class PlayScene {
       if (this.fires.some((f) => f.tx === tx && f.ty === ty)) continue;
       if ([...L.keys, ...L.hearts].some((it) => !it.taken && it.x === tx && it.y === ty)) continue;
       this.fires.push(new Fire(tx, ty, 'fire'));
-      return;
+      return true;
     }
+    return false;
   }
 
   say(text, color, frames = 220) {
@@ -613,7 +828,7 @@ class PlayScene {
     const left = L.keysLeft();
     if (L.cfg.final) {
       if (left > 0) return { text: `FIND KEYS ${L.keys.length - left}/${L.keys.length}`, icon: icons.key, color: UI.yellow };
-      if (!this.run.hasCure) return { text: 'FIND THE CURE', icon: icons.cure, color: UI.purple };
+      if (!this.run.hasCure) return { text: this.lab.objective(this.player), icon: icons.cure, color: UI.purple };
       const saved = this.totalZombies - this.zombiesLeft();
       return { text: `HEAL ZOMBIES ${saved}/${this.totalZombies}`, icon: icons.zombie, color: UI.green };
     }
@@ -630,12 +845,19 @@ class PlayScene {
     const oy = this.camY - HUD_H + shakeY;
 
     // Light radius flickers a tiny bit now and then, like a cheap torch.
-    const flicker = Math.random() < 0.03 ? -0.6 : 0;
+    const flicker = !L.cfg.sunset && Math.random() < 0.03 ? -0.6 : 0;
     let radius = L.cfg.light + (this.run.hasCure ? 1 : 0) + flicker;
+    radius += (SUNSET_LIGHT - L.cfg.light) * this.dusk;
+    const haunted = this.haunting.on;
+    if (haunted) { // it splutters, then dies
+      const t = HAUNT_FRAMES - this.haunting.left;
+      radius = t < 40 && (t >> 2) % 3 === 0 ? radius : HAUNT_LIGHT;
+    }
     if (this.surge.phase === 'warn') radius += 1.5 * (1 - this.surge.t / SURGE_WARN); // the floor's glow
     if (this.surge.phase === 'shock') radius += 3;
     const lights = [...this.fires, ...this.hazards].map((h) => ({ x: h.x, y: h.y, r: h.light }));
-    this.lighting.compute(L, p, this.camX, this.camY, radius, this.debugOn('fullLight'), lights);
+    if (this.lab && this.lab.entered) lights.push(...this.lab.lights);
+    this.lighting.compute(L, p, this.camX, this.camY, radius, this.debugOn('fullLight'), lights, haunted);
 
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -643,6 +865,8 @@ class PlayScene {
     this.drawSurge(ctx, ox, oy);
     this.drawItems(ctx, ox, oy);
     this.drawJetWind(ctx, ox, oy);
+    this.drawPortals(ctx, ox, oy);
+    if (this.lab) this.lab.draw(ctx, ox, oy, this.frame);
     for (const h of this.hazards) if (h instanceof Quicksand) h.draw(ctx, ox, oy);
     for (const f of this.fires) f.draw(ctx, ox, oy);
 
@@ -650,23 +874,35 @@ class PlayScene {
     // dither), in places you've walked. They stay hidden everywhere else.
     const visible = (e) => this.lighting.shadeAt(toTile(e.x), toTile(e.y)) <= 3;
     const actors = this.zombies.filter(visible);
-    if (this.shark && visible(this.shark)) actors.push(this.shark);
-    if (this.dying === 0 || (this.dying >> 2) % 2) actors.push(p);
+    if (this.hunter && this.hunter.parts.some(visible)) actors.push(this.hunter);
+    if (!p.riding && (this.dying === 0 || (this.dying >> 2) % 2)) actors.push(p);
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) a.draw(ctx, ox, oy);
+    if (this.train) this.train.draw(ctx, ox, oy, p.riding ? p : null, this.frame);
     for (const s of this.shots) s.draw(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof FallingRock) h.draw(ctx, ox, oy);
 
     this.lighting.draw(ctx, ox, oy);
+    for (const a of this.asteroids) a.draw(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof Strike) h.draw(ctx, ox, oy);
     this.effects.draw(ctx, ox, oy);
     this.ambience.draw(ctx, ox, oy);
+    if (this.raining) this.rain.draw(ctx, ox, oy);
+    if (haunted) this.haunting.draw(ctx);
+    if (L.cfg.sunset) this.drawDusk(ctx);
     this.drawPointers(ctx, ox, oy);
     this.drawHud(ctx);
 
     if (this.paused) this.drawPause(ctx);
     if (this.fade > 0) drawFade(ctx, 1 - this.fade / 30);
     else if (this.fadeIn > 0) drawFade(ctx, this.fadeIn / 20);
+  }
+
+  /** Beach: golden light that turns to violet as the sun goes down. */
+  drawDusk(ctx) {
+    const d = this.dusk, mix = (a, b) => Math.round(a + (b - a) * d);
+    ctx.fillStyle = `rgba(${mix(255, 50)},${mix(180, 30)},${mix(120, 110)},${(0.06 + 0.26 * d).toFixed(3)})`;
+    ctx.fillRect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
   }
 
   drawHud(ctx) {
@@ -690,14 +926,25 @@ class PlayScene {
       Hud.invisMeter(ctx, p, this.frame);
       y = HUD_H + 22;
     }
-    if (this.shark && !this.shark.leaving && (this.frame >> 3) % 2) {
-      PixelFont.draw(ctx, `SHARK! ${Math.ceil(this.shark.timer / 60)}`, 4, y, { color: UI.red, outline: UI.black });
+    if (L.cfg.sunset) { // how much daylight is left
+      PixelFont.draw(ctx, 'SUN', 4, y, { color: '#ffc070', outline: UI.black });
+      ctx.fillStyle = UI.black;
+      ctx.fillRect(25, y + 1, 42, 6);
+      ctx.fillStyle = this.dusk < 0.5 ? '#ffc070' : this.dusk < 0.8 ? '#ff8a8a' : '#a890e8';
+      ctx.fillRect(26, y + 2, Math.round(40 * (1 - this.dusk)), 4);
+    }
+    if (this.haunting.on && (this.frame >> 3) % 2) {
+      PixelFont.draw(ctx, `HAUNTED! ${Math.ceil(this.haunting.left / 60)}`, 4, y, { color: UI.red, outline: UI.black });
+    }
+    if (this.hunter && !this.hunter.leaving && (this.frame >> 3) % 2) {
+      PixelFont.draw(ctx, `${HUNTERS[this.hunter.kind].name}! ${Math.ceil(this.hunter.timer / 60)}`, 4, y, { color: UI.red, outline: UI.black });
     }
     if (this.run.debug) {
       // List whatever differs from normal play.
       const notes = [];
       if (Debug.get('fullLight')) notes.push('FULL LIGHT');
       if (!Debug.get('damage')) notes.push('NO DAMAGE');
+      if (Debug.get('speed') !== 1) notes.push(`SPEED ${Debug.get('speed')}X`);
       if (Debug.get('clickWalk')) notes.push(Input.say('CLICK TO WALK', 'TAP TO WALK'));
       PixelFont.draw(ctx, ['DEBUG', ...notes].join('  '), 4, y + 12, { color: UI.blue, outline: UI.black });
     }
@@ -716,7 +963,10 @@ class PlayScene {
         const name = L.themeNameAt(tx, ty);
         const tiles = s.tiles[name];
         if (L.isWallTile(tx, ty)) {
-          ctx.drawImage(L.isWallTile(tx, ty + 1) ? tiles.wall : tiles.wallFace, sx, sy);
+          const v = tiles.wallAt(tx, ty);
+          const mouth = L.track && ty === L.track.y && (L.trackAt(tx + 1, ty) ? 'right' : L.trackAt(tx - 1, ty) ? 'left' : null);
+          if (mouth) ctx.drawImage(s.tiles.city.tunnel[mouth], sx, sy);
+          else ctx.drawImage((L.isWallTile(tx, ty + 1) ? tiles.walls : tiles.faces)[v], sx, sy);
           const sw = L.switchAt(tx, ty);
           if (sw) ctx.drawImage(sw.switch.on ? s.switchOn : s.switchOff, sx, sy);
           const jet = L.jetAt(tx, ty);
@@ -733,6 +983,7 @@ class PlayScene {
         else if (door && !door.open) ctx.drawImage(door.keyLock ? tiles.gate : tiles.door[(this.frame >> 2) % 2], sx, sy);
         else {
           ctx.drawImage(tiles.floors[L.floorVariant[i]], sx, sy);
+          if (L.trackAt(tx, ty)) ctx.drawImage(s.rail, sx, sy);
           if (L.decor[i]) ctx.drawImage(s.decor[name][L.decor[i] - 1], sx + 4, sy + 4);
           if (L.safe && L.safe[i]) this.drawMat(ctx, sx, sy, THEMES[name].floor);
         }
@@ -798,6 +1049,35 @@ class PlayScene {
     }
   }
 
+  /** Space: glowing rings, one colour per pair. They shrink to a dot while shut. */
+  drawPortals(ctx, ox, oy) {
+    for (const pt of this.level.portals) {
+      const t = this.portalTime(pt), on = t < PORTAL_ON;
+      const closing = on && t > PORTAL_ON - 60 && (this.frame >> 2) % 2;
+      for (const end of [pt.a, pt.b]) {
+        const cx = tileCentre(end.x) - ox, cy = tileCentre(end.y) - oy;
+        if (cx < -16 || cy < -16 || cx > VIEW_W + 16 || cy > VIEW_H + 16) continue;
+        ctx.fillStyle = pt.colour;
+        if (!on) {
+          ctx.globalAlpha = 0.5;
+          ctx.fillRect(cx - 2, cy - 1, 4, 2);
+          ctx.globalAlpha = 1;
+          continue;
+        }
+        ctx.globalAlpha = closing ? 0.35 : 1;
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2 + this.frame / 20;
+          const r = i % 2 ? 7 : 5;
+          ctx.fillStyle = i % 6 === 0 ? UI.white : pt.colour;
+          ctx.fillRect(Math.round(cx + Math.cos(a) * r - 1), Math.round(cy + Math.sin(a) * r - 1), 2, 2);
+        }
+        ctx.fillStyle = '#1a1040';
+        ctx.fillRect(cx - 3, cy - 3, 6, 6);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
   drawItems(ctx, ox, oy) {
     const L = this.level, s = Sprites.sheet;
     const bob = (i) => Math.round(Math.sin(this.frame / 12 + i) * 1.5);
@@ -813,7 +1093,9 @@ class PlayScene {
   drawPointers(ctx, ox, oy) {
     const L = this.level;
     if (L.exit && L.exit.open) Hud.pointer(ctx, tileCentre(L.exit.x), tileCentre(L.exit.y), ox, oy, UI.green, this.frame);
-    if (this.doorHint) {
+    if (this.lab && !this.lab.entered && L.keysLeft() === 0) {
+      Hud.pointer(ctx, tileCentre(L.labDoor.x), tileCentre(L.labDoor.y), ox, oy, UI.purple, this.frame);
+    } else if (this.doorHint) {
       const d = this.doorHint.door;
       Hud.pointer(ctx, tileCentre(d.x), tileCentre(d.y), ox, oy, '#f0ff40', this.frame);
     }
@@ -835,6 +1117,7 @@ class PlayScene {
     for (const k of L.keys) if (!k.taken) items.push({ x: k.x, y: k.y, color: UI.yellow, blink: true });
     for (const h of L.hearts) if (!h.taken) items.push({ x: h.x, y: h.y, color: UI.red });
     if (L.cure && !L.cure.taken) items.push({ x: L.cure.x, y: L.cure.y, color: UI.purple, blink: true });
+    if (this.lab && !this.run.hasCure) items.push({ x: this.lab.room.machine.x + 1, y: this.lab.room.y0, color: UI.purple });
     if (L.exit) items.push({ x: L.exit.x, y: L.exit.y, color: L.exit.open ? UI.green : UI.red });
     for (const d of L.doors) items.push({ x: d.x, y: d.y, color: d.open ? UI.green : d.keyLock ? UI.yellow : '#f0ff40' });
     return items;
