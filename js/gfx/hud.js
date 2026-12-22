@@ -73,7 +73,7 @@ const Hud = (() => {
     for (let y = 0; y < level.h; y++) {
       for (let x = 0; x < level.w; x++) {
         if (!level.explored[y * level.w + x]) continue;
-        ctx.fillStyle = level.isWallTile(x, y) ? level.themeAt(x, y).hi : '#2a2a3a';
+        ctx.fillStyle = level.isWallTile(x, y) ? level.themeAt(x, y).map || level.themeAt(x, y).hi : '#2a2a3a';
         ctx.fillRect(x0 + x, y0 + y, 1, 1);
       }
     }
