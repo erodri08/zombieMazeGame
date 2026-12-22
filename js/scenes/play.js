@@ -578,7 +578,7 @@ class PlayScene {
     if (this.raining && this.frame % 40 === 0) Sound.sfx('rain');
   }
 
-  /** Castle: now and then your flashlight goes out for 10 seconds (never while the bloodman's about). */
+  /** Castle: now and then your flashlight goes out for a few seconds (never while the bloodman's about). */
   updateHaunting() {
     const H = this.haunting;
     if (!THEMES[this.zoneTheme].haunted || this.run.hasCure) {

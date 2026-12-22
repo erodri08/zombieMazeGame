@@ -162,7 +162,7 @@ class PieceScene {
     for (const [dx, dy] of [[-6, 2], [-3, -5], [8, -8], [18, -4], [21, 3]]) ctx.fillRect(x + 150 + dx, y + dy, 2, 2);
     ctx.fillStyle = UI.white; ctx.fillRect(x + 132, y + 9, 14, 7); // their papers
     ctx.fillStyle = '#6a6a8a'; ctx.fillRect(x + 134, y + 11, 9, 1); ctx.fillRect(x + 134, y + 13, 7, 1);
-    this.drawBig(ctx, s.doctors[this.run.index % s.doctors.length], x + 78, y - 6);
+    this.drawBig(ctx, s.doctors[(this.note.look ?? this.run.index) % s.doctors.length], x + 78, y - 6);
     if (this.run.index >= 4) { // later on, they lock everyone else out
       ctx.fillStyle = UI.black; ctx.fillRect(x + 14, y - 28, 50, 15);
       ctx.fillStyle = UI.red; ctx.fillRect(x + 15, y - 27, 48, 13);

@@ -202,7 +202,7 @@ function briefingLines(index) {
     }[t.hunter];
     if (hunter) lines.push([s.hunters[t.hunter].icon, hunter, UI.red]);
     if (cfg.sunset) lines.push([s.themeIcon.sunset, 'THE SUN IS SETTING. THE LONGER YOU TAKE, THE DARKER!', '#ffc070']);
-    if (t.haunted) lines.push([s.themeIcon.castle, 'HAUNTINGS PUT OUT YOUR FLASHLIGHT FOR 10 SECONDS.', '#c04858']);
+    if (t.haunted) lines.push([s.themeIcon.castle, 'HAUNTINGS PUT OUT YOUR FLASHLIGHT FOR 6 SECONDS.', '#c04858']);
     if (t.rain) lines.push([s.themeIcon.water, 'RAINSTORMS SLOW YOU DOWN. THEY LAST 15 SECONDS.', UI.blue]);
     if (cfg.secret === 'train') {
       lines.push([s.themeIcon.city, 'THE FRONT OF THE TRAIN HURTS. GET ON FROM THE SIDE!', '#7af0ff']);

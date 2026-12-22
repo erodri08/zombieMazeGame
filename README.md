@@ -61,8 +61,8 @@ so every pixel stays the same size.
 buttons). Beating a level unlocks the next, and any beaten level can be replayed for a better time.
 Each level shows a How to Play briefing before it starts, also available from the pause menu.
 
-In levels 1–14, collect every **key** to open the exit. Levels grow until level 10, then stay about
-the same size. You wear a different outfit in each one.
+In levels 1–14, collect every **key** to open the exit. Levels grow until level 7, and
+stay large after that. You wear a different outfit in each one.
 
 | # | Level | Theme | Special danger |
 |---|-------|-------|----------------|
@@ -72,10 +72,10 @@ the same size. You wear a different outfit in each one.
 | 4 | Childlike Things | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less (the SUN bar shows how much daylight is left) |
 | 5 | Rock Music | cave | falling rocks |
 | 6 | Drowned World | underwater | a zombie shark hunts you for 15 s every 2 minutes |
-| 7 | Vamp Anthem | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife, like the shark; hauntings put out your flashlight for 10 s (never while the bloodman is around) |
+| 7 | Jungle | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
 | 8 | Frosti | ice | falling ice; zombies throw ice within 3 tiles (1/4 heart, ~2 s reload) |
 | 9 | Baby Im Burnin | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs within 3 tiles |
-| 10 | Jungle | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
+| 10 | Vamp Anthem | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
 | 11 | Yoshi City | neon city | falling rocks; zombies throw rocks within 3 tiles; a train (see below) |
 | 12 | Lucy in the Sky | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones within 5 tiles, but less often (~4 s) |
 | 13 | Xtal | electric | lightning strikes (they light the area), zombies zap you within 3 tiles, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |

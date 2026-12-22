@@ -345,7 +345,7 @@ class Hunter {
     this.y = tileCentre(ty);
     this.zone = zone;
     this.dir = null;
-    this.timer = HUNTER_CHASE;
+    this.timer = HUNTERS[kind].chase || HUNTER_CHASE;
     this.leaving = false;
     this.alpha = 0;
     this.faceLeft = false;

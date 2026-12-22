@@ -43,12 +43,12 @@ const CONTACT_RANGE = 10;   // px between centres for a zombie to touch you
 const HUNTER_FIRST       = 2400; // one first shows up after 40 seconds...
 const HUNTER_FIRST_FINAL = 1200; // ...(20 seconds in a section of the final level)...
 const HUNTER_EVERY       = 7200; // ...then comes back 2 minutes after it leaves
-const HUNTER_CHASE       = 900;  // and chases you for 15 seconds
+const HUNTER_CHASE       = 900;  // and chases you for 15 seconds, unless it has its own `chase`
 const HUNTERS = {
   shark: { speed: 0.95, name: 'SHARK', toast: 'A ZOMBIE SHARK! SWIM FOR IT!' },
   snake: { speed: 1.0,  name: 'SNAKE', toast: 'A GIANT SNAKE! RUN!' },
   alien: { speed: 1.0,  name: 'ALIEN', toast: 'ALIEN ATTACK! RUN!' },
-  bloodman: { speed: 0.97, name: 'BLOODMAN', toast: 'THE BLOODMAN HAS FOUND YOU! RUN!' },
+  bloodman: { speed: 0.97, chase: 540, name: 'BLOODMAN', toast: 'THE BLOODMAN HAS FOUND YOU! RUN!' },
 };
 const SHOT_DAMAGE    = 0.25;  // a quarter heart
 // What zombies throw, by the theme's `shoot`: how close you must be (tiles),
@@ -83,7 +83,7 @@ const GHOST_CHANCE   = 0.06;  // castle: how often a ghost goes through a wall r
 const HAUNT_FIRST       = 1200; // castle: the first haunting comes after 20 seconds...
 const HAUNT_FIRST_FINAL = 420;  // ...(7 seconds in the final level's castle)...
 const HAUNT_EVERY       = 2700; // ...then 45 seconds after the last one ended...
-const HAUNT_FRAMES      = 600;  // ...and your flashlight is out for 10 seconds
+const HAUNT_FRAMES      = 360;  // ...and your flashlight is out for 6 seconds
 const HAUNT_LIGHT       = 2.6;  // how far you can see without it (tiles)
 const SUNSET_FRAMES  = 10800; // beach: the sun takes 3 minutes to set...
 const SUNSET_LIGHT   = 3.5;   // ...leaving you only this much light (tiles)
@@ -252,14 +252,14 @@ const LEVELS = [
     keys: 5, hearts: 3, zombies: 7, zombieSpeed: 0.46, aggro: 3, light: 5, hazardEvery: 340 },
   { name: 'DROWNED WORLD', theme: 'water', seed: 5519, cols: 23, rows: 11, braid: 0.55,
     keys: 5, hearts: 5, zombies: 7, zombieSpeed: 0.46, aggro: 4, light: 4.5, hazardEvery: 420 },
-  { name: 'VAMP ANTHEM', theme: 'castle', seed: 7109, cols: 24, rows: 12, braid: 0.55,
-    keys: 5, hearts: 5, zombies: 8, zombieSpeed: 0.47, aggro: 4, light: 5, hazardEvery: 390 },
+  { name: 'JUNGLE', theme: 'jungle', seed: 8101, cols: 30, rows: 13, braid: 0.5,
+    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
   { name: 'FROSTI', theme: 'ice', seed: 6607, cols: 25, rows: 12, braid: 0.55,
     keys: 5, hearts: 6, zombies: 8, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
   { name: 'BABY IM BURNIN', theme: 'fire', seed: 7703, cols: 27, rows: 12, braid: 0.55,
     keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 400 },
-  { name: 'JUNGLE', theme: 'jungle', seed: 8101, cols: 30, rows: 13, braid: 0.5,
-    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
+  { name: 'VAMP ANTHEM', theme: 'castle', seed: 7109, cols: 24, rows: 12, braid: 0.55,
+    keys: 5, hearts: 5, zombies: 8, zombieSpeed: 0.47, aggro: 4, light: 5, hazardEvery: 390 },
   { name: 'YOSHI CITY', theme: 'city', seed: 8407, cols: 30, rows: 13, braid: 0.5,
     keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, secret: 'train' },
   { name: 'LUCY IN THE SKY', theme: 'wind', seed: 8821, cols: 28, rows: 13, braid: 0.45,
@@ -287,10 +287,10 @@ const FINAL_LAYOUT = {
     { theme: 'sunset',   bx: 3, by: 0, zombies: 1 },
     { theme: 'stone',    bx: 4, by: 0, zombies: 1 },
     { theme: 'water',    bx: 4, by: 1, zombies: 2 },
-    { theme: 'castle',   bx: 3, by: 1, zombies: 2 },
+    { theme: 'jungle',   bx: 3, by: 1, zombies: 2 },
     { theme: 'ice',      bx: 2, by: 1, zombies: 2 },
     { theme: 'fire',     bx: 1, by: 1, zombies: 2 },
-    { theme: 'jungle',   bx: 0, by: 1, zombies: 2 },
+    { theme: 'castle',   bx: 0, by: 1, zombies: 2 },
     { theme: 'city',     bx: 0, by: 2, zombies: 2 },
     { theme: 'wind',     bx: 1, by: 2, zombies: 2 },
     { theme: 'electric', bx: 2, by: 2, zombies: 2 },

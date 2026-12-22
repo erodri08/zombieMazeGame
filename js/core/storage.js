@@ -25,10 +25,13 @@ const Progress = (() => {
   /** Progress saved before the beach and castle were added (v3), or before the jungle, city and space (v2). */
   function fromOld() {
     const order = ['grass', 'sand', 'mud', 'stone', 'water', 'ice', 'fire', 'jungle', 'city', 'wind', 'electric', 'space', 'lab'];
-    const now = (i) => LEVELS.findIndex((l) => l.theme === order[Math.max(0, Math.min(order.length - 1, i | 0))]);
+    const at = (i) => Math.max(0, Math.min(order.length - 1, i | 0));
+    const now = (i) => LEVELS.findIndex((l) => l.theme === order[at(i)]);
+    // Far enough to keep every level they had, though the order has changed.
+    const reached = (count) => Math.max(...order.slice(0, at(count - 1) + 1).map((_, i) => now(i))) + 1;
     const v3 = loadJson('zombieMaze.progress.v3', null);
-    if (v3) return { unlocked: now((v3.unlocked | 0) - 1) + 1, last: now(v3.last), seenStory: !!v3.seenStory };
-    return { unlocked: now(Math.min(8, loadJson('zombieMaze.progress.v2', {}).unlocked | 0) - 1) + 1 };
+    if (v3) return { unlocked: reached(v3.unlocked | 0), last: now(v3.last), seenStory: !!v3.seenStory };
+    return { unlocked: reached(Math.min(8, loadJson('zombieMaze.progress.v2', {}).unlocked | 0)) };
   }
   // Open the game with ?unlock to try any level (handy for testing).
   const unlockAll = new URLSearchParams(location.search).has('unlock');
