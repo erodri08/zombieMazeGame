@@ -1,7 +1,7 @@
 'use strict';
 // =============================================================================
-//  Things that move: the player, zombies, the zombie shark, things zombies
-//  throw, and visual effects. Positions are world pixels at the entity's
+//  Things that move: the player, zombies, the hunters (shark, snake and alien
+//  saucer), things zombies throw, and visual effects. Positions are world pixels at the entity's
 //  centre.
 // =============================================================================
 
@@ -21,7 +21,9 @@ class Player {
     this.invisCooldown = 0;  // frames until invisibility can be used again
     this.flight = null;      // set while a wind jet carries you over a hedge
     this.jetCooldown = 0;
-    this.snorkel = false;    // drawn with goggles and snorkel underwater
+    this.costume = 'grass';  // which outfit to draw (see costumes.js)
+    this.speedScale = 1;     // slower in the rain, faster with the debug speed setting
+    this.riding = false;     // aboard the city train
     this.path = null;        // debug click-to-walk: tiles to walk through after a click
   }
 
@@ -37,6 +39,7 @@ class Player {
     else if (this.invisCooldown > 0) this.invisCooldown--;
     if (this.jetCooldown > 0) this.jetCooldown--;
     if (this.flight) return this.updateFlight();
+    if (this.riding) { this.path = null; this.moving = false; return; } // the train moves you
 
     const ix = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
     const iy = (Input.held('down') ? 1 : 0) - (Input.held('up') ? 1 : 0);
@@ -46,33 +49,37 @@ class Player {
     if (ix) this.facing = ix > 0 ? 'right' : 'left';
     else if (iy) this.facing = iy > 0 ? 'down' : 'up';
 
-    const speed = PLAYER_SPEED * (ix && iy ? Math.SQRT1_2 : 1);
+    const total = PLAYER_SPEED * this.speedScale * (ix && iy ? Math.SQRT1_2 : 1);
     // Corner assist only kicks in for single-direction input, so diagonal
     // input still slides along walls the way you'd expect.
-    if (ix) this.moveAxis(level, ix * speed, 0, iy === 0);
-    if (iy) this.moveAxis(level, 0, iy * speed, ix === 0);
+    // High (debug) speeds move in several small steps, so walls still work.
+    const steps = Math.ceil(total / PLAYER_SPEED - 0.001), speed = total / steps;
+    for (let i = 0; i < steps; i++) {
+      if (ix) this.moveAxis(level, ix * speed, 0, iy === 0);
+      if (iy) this.moveAxis(level, 0, iy * speed, ix === 0);
+    }
     if (this.moving) this.walkTime++;
   }
 
   /**
-   * Easy mode's click-to-walk: head for the centre of the next tile on the
+   * Debug mode's click-to-walk: head for the centre of the next tile on the
    * path. Every tile on it is open, so this needs no wall checks.
    */
   followPath(level) {
     const next = this.path[0];
     if (!next || level.blocksPlayer(next.x, next.y)) { this.path = null; this.moving = false; return; }
     const dx = tileCentre(next.x) - this.x, dy = tileCentre(next.y) - this.y;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.hypot(dx, dy), speed = PLAYER_SPEED * this.speedScale;
     if (Math.abs(dx) > Math.abs(dy)) this.facing = dx > 0 ? 'right' : 'left';
     else if (dy) this.facing = dy > 0 ? 'down' : 'up';
-    if (dist <= PLAYER_SPEED) {
+    if (dist <= speed) {
       this.x += dx;
       this.y += dy;
       this.path.shift();
       if (!this.path.length) this.path = null;
     } else {
-      this.x += (dx / dist) * PLAYER_SPEED;
-      this.y += (dy / dist) * PLAYER_SPEED;
+      this.x += (dx / dist) * speed;
+      this.y += (dy / dist) * speed;
     }
     this.moving = true;
     this.walkTime++;
@@ -160,7 +167,7 @@ class Player {
     }
     const cycle = [0, 1, 0, 2];
     const frame = this.moving || this.flight ? cycle[(this.walkTime >> 3) % 4] : 0;
-    const set = this.snorkel ? Sprites.sheet.playerSnorkel : Sprites.sheet.player;
+    const set = Sprites.sheet.players[this.costume];
     if (this.hidden) {
       // Ghostly shimmer; flickers faster in the last second as a warning.
       const rate = this.invis < 60 ? 2 : 4;
@@ -188,6 +195,9 @@ class Zombie {
     this.theme = level.zones[spawn.zone].theme;
     this.shoots = THEMES[this.theme].shoot || null; // what it throws: a key of SHOTS
     this.reload = this.shoots ? 60 + Math.floor(Math.random() * SHOTS[this.shoots].reload) : 0;
+    this.hunting = false; // coming for you in the final lab, from anywhere
+    this.ghost = !!THEMES[this.theme].ghost;
+    this.phasing = false; // a ghost on its way through a wall
     this.confused = false; // standing still, puzzled, while you're invisible
     this.speed = level.cfg.zombieSpeed;
     this.aggroRange = level.cfg.aggro;
@@ -232,15 +242,21 @@ class Zombie {
   }
 
   chooseNext(level, player, world) {
-    const lock = world.hasCure ? -1 : this.zone;
-    let options = DIRS.filter((d) => !level.blocksZombie(this.tx + d.x, this.ty + d.y, lock));
+    const lock = world.hasCure || this.hunting ? -1 : this.zone;
+    this.phasing = false;
+    if (this.ghost && !world.hasCure && Math.random() < GHOST_CHANCE && this.throughWall(level, lock)) return;
+    // They know better than to wander onto the train line.
+    let options = DIRS.filter((d) => !level.blocksZombie(this.tx + d.x, this.ty + d.y, lock) && !level.trackAt(this.tx + d.x, this.ty + d.y));
     if (options.length === 0) return;
     const ptx = player.tx, pty = player.ty;
     const dist = Math.abs(ptx - this.tx) + Math.abs(pty - this.ty);
     // With the cure in your hands, zombies run from you instead.
     const fleeing = world.hasCure && dist <= FLEE_TILES;
-    // Normally zombies never turn back; a fleeing one may.
-    if (this.dir && options.length > 1 && !fleeing) {
+    const trail = this.hunting && !world.hasCure && world.huntField;
+    const at = (d) => trail[(this.ty + d.y) * level.w + this.tx + d.x];
+    const onTrail = trail ? options.filter((d) => at(d) >= 0) : [];
+    // Normally zombies never turn back; a fleeing or hunting one may.
+    if (this.dir && options.length > 1 && !fleeing && !onTrail.length) {
       options = options.filter((d) => !(d.x === -this.dir.x && d.y === -this.dir.y));
     }
 
@@ -249,6 +265,7 @@ class Zombie {
 
     let choice;
     if (fleeing) choice = minBy(options, (d) => -Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
+    else if (onTrail.length) choice = minBy(onTrail, at);
     else if (this.alerted) choice = minBy(options, (d) => Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
     else choice = options[Math.floor(Math.random() * options.length)];
     this.dir = choice;
@@ -256,7 +273,21 @@ class Zombie {
     this.ty += choice.y;
   }
 
-  /** Ice, fire, wind and electric zombies throw at you when you're close and in sight. */
+  /** Ghosts: drift through a wall to the corridor on its other side, if there is one. */
+  throughWall(level, lock) {
+    const ways = DIRS.filter((d) => {
+      const x = this.tx + 2 * d.x, y = this.ty + 2 * d.y;
+      return level.inBounds(x, y) && level.isWallTile(this.tx + d.x, this.ty + d.y) && !level.blocksZombie(x, y, lock) && !level.trackAt(x, y);
+    });
+    if (!ways.length) return false;
+    this.dir = ways[Math.floor(Math.random() * ways.length)];
+    this.tx += 2 * this.dir.x;
+    this.ty += 2 * this.dir.y;
+    this.phasing = true;
+    return true;
+  }
+
+  /** Some themes' zombies throw things at you when you're close and in sight. */
   wantsToShoot(level, player) {
     if (!this.shoots || !this.isZombie || this.reload > 0 || this.confused) return false;
     if (Math.hypot(player.x - this.x, player.y - this.y) > SHOTS[this.shoots].range * TILE) return false;
@@ -276,6 +307,12 @@ class Zombie {
       img = Sprites.sheet.zombies[this.theme][side][frame];
       // Shooters glow just before they fire.
       if (this.shoots && this.reload < 20 && (this.reload >> 1) % 2) ctx.globalAlpha = 0.6;
+      if (this.ghost) { // see-through and floating, fainter still inside a wall
+        if (this.phasing) ctx.globalAlpha = 0.55;
+        hop = 4 + Math.sin(this.walkTime / 12 + this.index) * 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; // its shadow stays on the ground
+        ctx.fillRect(Math.round(this.x - camX) - 4, Math.round(this.y - camY) + 5, 8, 2);
+      }
     }
     const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY - hop);
     ctx.drawImage(img, sx - 8, sy - 11);
@@ -296,21 +333,24 @@ function minBy(list, score) {
   return best;
 }
 
-// ------------------------------------------------------------------- shark ----
-class Shark {
-  /** Swims tile to tile through the maze, downhill on a distance field. */
-  constructor(tx, ty, zone) {
+// ----------------------------------------------------------------- hunters ----
+/** The zombie shark, the bloodman, the giant snake or the alien saucer (`kind`: a key of HUNTERS). */
+class Hunter {
+  /** Moves tile to tile through the maze, downhill on a distance field. */
+  constructor(tx, ty, zone, kind) {
+    this.kind = kind;
     this.tx = tx;
     this.ty = ty;
     this.x = tileCentre(tx);
     this.y = tileCentre(ty);
     this.zone = zone;
     this.dir = null;
-    this.timer = SHARK_CHASE;
+    this.timer = HUNTER_CHASE;
     this.leaving = false;
     this.alpha = 0;
     this.faceLeft = false;
     this.t = 0;
+    this.trail = []; // where it has been lately: the snake's body follows this
   }
 
   get gone() { return this.leaving && this.alpha <= 0; }
@@ -324,7 +364,9 @@ class Shark {
       this.alpha = Math.min(1, this.alpha + 1 / 30);
       if (--this.timer <= 0) this.leave();
     }
-    const speed = this.leaving ? SHARK_SPEED * 1.2 : SHARK_SPEED;
+    const speed = HUNTERS[this.kind].speed * (this.leaving ? 1.2 : 1);
+    this.trail.unshift({ x: this.x, y: this.y });
+    if (this.trail.length > 70) this.trail.pop();
     const gx = tileCentre(this.tx), gy = tileCentre(this.ty);
     const dx = gx - this.x, dy = gy - this.y;
     if (Math.abs(dx) + Math.abs(dy) <= speed) {
@@ -348,11 +390,42 @@ class Shark {
     }
   }
 
+  /** Places on it that hurt: the head, plus the front half of a snake's body. */
+  get parts() {
+    return this.kind === 'snake' ? [this, ...[12, 24, 36].map((i) => this.trail[i]).filter(Boolean)] : [this];
+  }
+
   draw(ctx, camX, camY) {
-    const bob = Math.round(Math.sin(this.t / 8) * 1.5);
+    const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
+    const img = Sprites.sheet.hunters[this.kind][this.faceLeft ? 'left' : 'right'];
     ctx.globalAlpha = Math.max(0, this.alpha);
-    const img = Sprites.sheet.shark[this.faceLeft ? 'left' : 'right'];
-    ctx.drawImage(img, Math.round(this.x - camX - img.width / 2), Math.round(this.y - camY) - 9 + bob);
+    if (this.kind === 'snake') {
+      // The body, tail first and thickening towards the head: a dark outline, then the skin.
+      for (const outline of [true, false]) {
+        for (let i = this.trail.length - 1; i >= 4; i -= 2) {
+          const p = this.trail[i], r = Math.max(2, 5 - Math.floor(i / 18)) - (outline ? 0 : 1);
+          const x = Math.round(p.x - camX), y = Math.round(p.y - camY + Math.sin((this.t - i) / 5));
+          ctx.fillStyle = outline ? UI.black : Math.floor((this.t - i) / 6) % 2 ? '#6ab02c' : '#4a8420';
+          ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+      }
+      ctx.drawImage(img, sx - 8, sy - 5);
+    } else if (this.kind === 'bloodman') {
+      ctx.fillStyle = '#8a0e18'; // he leaves a trail of drips
+      for (let i = 8; i < this.trail.length; i += 9) {
+        const p = this.trail[i];
+        ctx.fillRect(Math.round(p.x - camX) + ((i * 5) % 7) - 3, Math.round(p.y - camY) + 3 + (i % 3), i < 40 ? 2 : 1, 1);
+      }
+      ctx.drawImage(Sprites.sheet.hunters.bloodman.strides[this.faceLeft ? 'left' : 'right'][(this.t >> 3) % 2], sx - 8, sy - 11);
+    } else if (this.kind === 'alien') {
+      const hover = Math.round(Math.sin(this.t / 8) * 2);
+      ctx.fillStyle = `rgba(122,255,200,${0.18 + 0.08 * Math.sin(this.t / 4)})`; // tractor beam
+      for (let k = 0; k < 9; k++) ctx.fillRect(sx - 4 - (k >> 1), sy - 2 + k, 8 + (k >> 1) * 2, 1);
+      ctx.drawImage(img, sx - 12, sy - 13 + hover);
+    } else {
+      const bob = Math.round(Math.sin(this.t / 8) * 1.5);
+      ctx.drawImage(img, Math.round(this.x - camX - img.width / 2), sy - 9 + bob);
+    }
     ctx.globalAlpha = 1;
   }
 }
@@ -381,7 +454,7 @@ class Projectile {
 
   /** Colours for the little burst when it hits something. */
   get debris() {
-    return { ice: ['#e8f8ff', '#9ad8f8'], zap: ['#f0ff40', UI.white], fireball: ['#ffd040', '#ff6a20'], stone: ['#b0b8bc', '#6a7478'] }[this.kind];
+    return { ice: ['#e8f8ff', '#9ad8f8'], zap: ['#f0ff40', UI.white], fireball: ['#ffd040', '#ff6a20'], stone: ['#b0b8bc', '#6a7478'], rubble: ['#b0a8c0', '#5a5468'] }[this.kind];
   }
 
   draw(ctx, camX, camY) {
@@ -401,13 +474,13 @@ class Projectile {
       ctx.fillRect(sx - 2, sy - 2, 4, 4);
       ctx.fillStyle = this.t % 4 < 2 ? '#ffd040' : '#fff0a0';
       ctx.fillRect(sx - 1, sy - 1, 2, 2);
-    } else if (this.kind === 'stone') {
+    } else if (this.kind === 'stone' || this.kind === 'rubble') {
       ctx.fillStyle = '#4a5458';
       ctx.fillRect(sx - 2, sy - 1, 4, 3);
       ctx.fillRect(sx - 1, sy - 2, 2, 4);
       ctx.fillStyle = '#c8d0d4';
       ctx.fillRect(sx - 1, sy - 1, 2, 1);
-      ctx.fillStyle = 'rgba(255,255,255,0.6)'; // the wind it rides on
+      ctx.fillStyle = this.kind === 'stone' ? 'rgba(255,255,255,0.6)' : 'rgba(255,90,200,0.6)'; // wind, or a neon glint
       ctx.fillRect(...back(3), 2, 1);
     } else {
       // A crackling bolt: a jagged line back along its path, with a white-hot head.
