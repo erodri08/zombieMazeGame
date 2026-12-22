@@ -16,9 +16,11 @@ class Player {
     this.facing = facing;
     this.moving = false;
     this.walkTime = 0;
-    this.invuln = 0;
+    this.invuln = 0;         // frames left when nothing can hurt you
+    this.grazed = 0;         // frames left when small hits (thrown things) can't
     this.invis = 0;          // frames of invisibility left
     this.invisCooldown = 0;  // frames until invisibility can be used again
+    this.invisRecharge = INVIS_COOLDOWN; // how long that takes on this level
     this.flight = null;      // set while a wind jet carries you over a hedge
     this.jetCooldown = 0;
     this.costume = 'grass';  // which outfit to draw (see costumes.js)
@@ -35,6 +37,7 @@ class Player {
 
   update(level) {
     if (this.invuln > 0) this.invuln--;
+    if (this.grazed > 0) this.grazed--;
     if (this.invis > 0) this.invis--;
     else if (this.invisCooldown > 0) this.invisCooldown--;
     if (this.jetCooldown > 0) this.jetCooldown--;
@@ -89,7 +92,7 @@ class Player {
   hide() {
     if (!this.canHide) return false;
     this.invis = INVIS_FRAMES;
-    this.invisCooldown = INVIS_COOLDOWN;
+    this.invisCooldown = this.invisRecharge;
     return true;
   }
 
@@ -153,12 +156,9 @@ class Player {
     }
   }
 
-  hurt(frames) {
-    this.invuln = frames;
-  }
-
   draw(ctx, camX, camY) {
-    if (this.invuln > 0 && (this.invuln >> 2) % 2 === 0) return; // blink
+    const safe = Math.max(this.invuln, this.grazed);
+    if (safe > 0 && (safe >> 2) % 2 === 0) return; // blink
     const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
     const lift = Math.round(this.lift);
     if (lift) { // shadow on the ground under you

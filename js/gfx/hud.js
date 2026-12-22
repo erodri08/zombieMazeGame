@@ -125,7 +125,7 @@ const Hud = (() => {
     } else if (player.invisCooldown > 0) {
       label = 'RECHARGING';
       color = UI.grey;
-      fill = 1 - player.invisCooldown / INVIS_COOLDOWN;
+      fill = 1 - player.invisCooldown / player.invisRecharge;
     } else {
       label = Input.say('SHIFT: HIDE', 'HIDE READY');
       color = (frame >> 5) % 2 ? UI.blue : UI.light;

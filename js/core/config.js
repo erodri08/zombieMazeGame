@@ -22,12 +22,13 @@ const START_HEARTS       = 5;
 const CONTINUE_HEARTS    = 3;
 const CONTINUE_PENALTY_MS = 30000;
 const INVULN_FRAMES      = 120;   // after losing a whole heart
-const SMALL_HIT_INVULN   = 45;    // after a quarter-heart hit (ice, zaps)
+const SMALL_HIT_INVULN   = 45;    // after a quarter-heart hit (ice, zaps): only stops more of those
 const CORNER_ASSIST_PX   = 8;     // how far the game nudges you around corners
 
 // Invisibility: zombies lose track of you and stand still, confused.
 const INVIS_FRAMES       = 180;   // 3 seconds
-const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again
+const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again...
+const INVIS_COOLDOWN_STEP = 90;   // ...and 1.5 seconds less for each level after the first
 const FLEE_TILES         = 7;     // with the cure, zombies this close run from you
 
 // Music gets faster on later levels, and builds the longer you spend in one.
@@ -93,7 +94,6 @@ const TRAIN_SPEED    = 1.6;   // city: px per frame
 const TRAIN_CARS     = 3;
 const TRAIN_WAIT     = 300;   // frames between trips across the map
 const TRAIN_WARN     = 100;   // the signals flash this long before it arrives
-const TRAIN_TURN     = 45;    // with you aboard, it stops this long at each end before heading back
 
 // The final lab
 const PIECES         = 14;    // pieces of the cure, one from each level before the last
