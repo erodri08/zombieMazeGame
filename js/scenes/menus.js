@@ -1,6 +1,6 @@
 'use strict';
 // =============================================================================
-//  Shared menu helpers, plus the title, story and settings screens.
+//  Shared menu helpers, plus the title, story, settings and debug screens.
 // =============================================================================
 
 const MENU_ROW = 13;
@@ -62,8 +62,8 @@ function drawMenu(ctx, items, index, y, frame) {
 function drawBrickFrame(ctx, theme = 'grass') {
   const t = Sprites.sheet.tiles[theme];
   for (let x = 0; x < VIEW_W; x += TILE) {
-    ctx.drawImage(t.wallFace, x, 0);
-    ctx.drawImage(t.wall, x, VIEW_H - TILE);
+    ctx.drawImage(t.faces[t.wallAt(x >> 4, 1)], x, 0);
+    ctx.drawImage(t.walls[t.wallAt(x >> 4, 0)], x, VIEW_H - TILE);
   }
 }
 
@@ -79,9 +79,15 @@ function drawThemeBackdrop(ctx, theme) {
     }
   }
   for (let x = 0; x < VIEW_W; x += TILE) {
-    ctx.drawImage(t.wallFace, x, 0);
-    ctx.drawImage(t.wall, x, VIEW_H - TILE);
+    ctx.drawImage(t.faces[t.wallAt(x >> 4, 1)], x, 0);
+    ctx.drawImage(t.walls[t.wallAt(x >> 4, 0)], x, VIEW_H - TILE);
   }
+}
+
+/** A level's name in big letters, or small ones if it's too long to fit in `width`. */
+function drawLevelName(ctx, name, x, y, width, opts) {
+  const big = PixelFont.measure(name, 2) <= width;
+  PixelFont.draw(ctx, name, x, big ? y : y + 4, Object.assign({ align: 'center', scale: big ? 2 : 1 }, opts));
 }
 
 /** The text you'd use for "go back" on each screen. */
@@ -168,25 +174,26 @@ class TitleScene {
     drawBrickFrame(ctx, theme);
 
     // Big letters. They sit still, and each one shakes on its own when the theme changes.
-    // Each letter is 20px wide at this scale; the gap leaves room for the
-    // outline and drop shadow so neighbouring letters never touch.
+    // Each letter is 20px wide at this scale, plus a small gap. Every shadow and
+    // outline is drawn before any letter, so they never cover a neighbour.
     const word = (text, y, color, shadow, seed) => {
-      const scale = 4;
-      const step = 5 * scale + 14;
-      let x = Math.round(VIEW_W / 2 - (text.length * step - 14) / 2);
-      [...text].forEach((ch, i) => {
+      const scale = 4, gap = 6;
+      const step = 5 * scale + gap;
+      const left = Math.round(VIEW_W / 2 - (text.length * step - gap) / 2);
+      const letters = [...text].map((ch, i) => {
         let dx = 0, dy = 0;
         if (this.jitter > 0) {
           const n = (i + seed) * 97 + (this.frame >> 1) * 31;
           dx = (n % 5) - 2;
           dy = ((n >> 3) % 5) - 2;
         }
-        PixelFont.draw(ctx, ch, x + dx, y + dy, { color, scale, shadow, outline: UI.black });
-        x += step;
+        return { ch, x: left + i * step + dx, y: y + dy };
       });
+      for (const l of letters) PixelFont.draw(ctx, l.ch, l.x, l.y, { color: shadow, scale, shadow, outline: UI.black });
+      for (const l of letters) PixelFont.draw(ctx, l.ch, l.x, l.y, { color, scale });
     };
-    word('ZOMBIE', 20, t.accent, t.lo, 0);
-    word('MAZE', 54, UI.white, UI.grey, 7);
+    word('APOCALYPSE', 20, t.accent, t.lo, 0);
+    word('LABYRINTH', 54, UI.white, UI.grey, 7);
 
     drawMenu(ctx, TITLE_ITEMS, this.index, TITLE_MENU_Y, this.frame);
     PixelFont.draw(ctx, Input.say('ARROWS + ENTER, OR CLICK', 'TAP TO CHOOSE'), VIEW_W / 2, TITLE_MENU_Y + TITLE_ITEMS.length * MENU_ROW + 8,
@@ -208,8 +215,7 @@ class TitleScene {
     const baseX = ((this.frame * PARADE_SPEED) % PARADE_SPAN) - 40;
     const y = groundY - 4;
     const walk = [0, 1, 0, 2][(this.frame >> 3) % 4];
-    const player = theme === 'water' ? s.playerSnorkel : s.player;
-    ctx.drawImage(player.right[walk], Math.round(baseX), y);
+    ctx.drawImage(s.players[theme].right[walk], Math.round(baseX), y);
     for (let i = 0; i < 4; i++) {
       const zx = Math.round(baseX - 30 - i * 20);
       ctx.drawImage(s.zombies[theme].right[((this.frame >> 4) + i) % 2], zx, y);
@@ -260,7 +266,7 @@ class StoryScene {
     // The player, the cure, and the horde in between.
     const y = 160;
     const walk = [0, 1, 0, 2][(this.frame >> 3) % 4];
-    ctx.drawImage(s.player.right[walk], 60, y);
+    ctx.drawImage(s.players.grass.right[walk], 60, y);
     ['grass', 'sand', 'water', 'fire'].forEach((theme, i) => {
       ctx.drawImage(s.zombies[theme].left[((this.frame >> 4) + i) % 2], 140 + i * 30, y);
     });
@@ -275,28 +281,39 @@ class StoryScene {
 
 // ----------------------------------------------------------- settings ----
 const SETTINGS_MENU_Y = 62;
+const DEBUG_MENU_Y = 54;
+const RESTART_ITEMS = ['NO, KEEP PLAYING', 'YES, START OVER'];
 
 class SettingsScene {
   constructor(game) {
     this.game = game;
     this.index = 0;
     this.frame = 0;
+    this.confirming = false; // asking "are you sure?" about RESTART GAME
+    this.restarted = false;
   }
 
-  items() { return [...Settings.labels(false), 'DEBUG', 'BACK']; }
+  items() { return this.confirming ? RESTART_ITEMS : [...Settings.labels(false), 'RESTART GAME', 'DEBUG', 'BACK']; }
 
   update() {
     this.frame++;
     if (backPressed()) {
       Sound.sfx('select');
-      this.game.setScene(new TitleScene(this.game));
+      if (this.confirming) { this.confirming = false; this.index = 0; } else this.game.setScene(new TitleScene(this.game));
       return;
     }
     const items = this.items();
     const choice = items[menuInput(this, items, SETTINGS_MENU_Y)];
     if (choice === undefined) return;
-    if (choice === 'BACK') this.game.setScene(new TitleScene(this.game));
-    else if (choice === 'DEBUG') {
+    if (this.confirming) {
+      if (choice === RESTART_ITEMS[1]) { Progress.reset(); this.restarted = true; }
+      this.confirming = false;
+      this.index = 0;
+    } else if (choice === 'BACK') this.game.setScene(new TitleScene(this.game));
+    else if (choice === 'RESTART GAME') {
+      this.confirming = true;
+      this.index = 0;
+    } else if (choice === 'DEBUG') {
       this.game.setScene(new DebugScene(this.game));
     } else Settings.toggle(Settings.options(false)[this.index].key);
   }
@@ -307,7 +324,16 @@ class SettingsScene {
     drawBrickFrame(ctx, 'stone');
     PixelFont.draw(ctx, 'SETTINGS', VIEW_W / 2, 28, { color: UI.yellow, align: 'center', scale: 2, shadow: UI.dark });
     drawMenu(ctx, this.items(), this.index, SETTINGS_MENU_Y, this.frame);
-    drawSettingsNotes(ctx, 140);
+    const note = (text, y, color = UI.grey) => PixelFont.draw(ctx, text, VIEW_W / 2, y, { color, align: 'center' });
+    if (this.confirming) {
+      note('START AGAIN FROM LEVEL 1?', 110, UI.red);
+      note('LEVELS AND CURE PIECES ARE LOST. BEST TIMES ARE KEPT.', 124);
+      return;
+    }
+    if (this.restarted) note('GAME RESTARTED. GOOD LUCK!', 132, UI.green);
+    note('DEBUG: TEST ANY LEVEL WITH FULL LIGHT,', 146);
+    note('NO DAMAGE, CLICK TO WALK OR EXTRA SPEED.', 157);
+    note('SHORTCUTS: M MAP   N SOUND   C CRT', 174);
   }
 }
 
@@ -331,7 +357,7 @@ class DebugScene {
       return;
     }
     const items = this.items();
-    const choice = items[menuInput(this, items, SETTINGS_MENU_Y)];
+    const choice = items[menuInput(this, items, DEBUG_MENU_Y)];
     if (choice === undefined) return;
     if (choice === 'BACK') back();
     else if (choice === 'CHOOSE LEVEL') {
@@ -345,17 +371,10 @@ class DebugScene {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     drawBrickFrame(ctx, 'stone');
     PixelFont.draw(ctx, 'DEBUG', VIEW_W / 2, 28, { color: UI.blue, align: 'center', scale: 2, shadow: UI.dark });
-    drawMenu(ctx, this.items(), this.index, SETTINGS_MENU_Y, this.frame);
+    drawMenu(ctx, this.items(), this.index, DEBUG_MENU_Y, this.frame);
     const note = (text, y) => PixelFont.draw(ctx, text, VIEW_W / 2, y, { color: UI.grey, align: 'center' });
-    note('FOR TESTING: EVERY LEVEL IS UNLOCKED.', 140);
-    note('TIMES ARE NOT SAVED AND NOTHING NEW UNLOCKS.', 151);
-    note('THESE CAN ALSO BE CHANGED FROM THE PAUSE MENU.', 168);
+    note('FOR TESTING: EVERY LEVEL IS UNLOCKED.', 144);
+    note('TIMES ARE NOT SAVED AND NOTHING NEW UNLOCKS.', 155);
+    note('THESE CAN ALSO BE CHANGED FROM THE PAUSE MENU.', 172);
   }
-}
-
-/** Small print under the settings list. */
-function drawSettingsNotes(ctx, y) {
-  PixelFont.draw(ctx, 'DEBUG: TEST ANY LEVEL WITH FULL LIGHT,', VIEW_W / 2, y, { color: UI.grey, align: 'center' });
-  PixelFont.draw(ctx, 'NO DAMAGE OR CLICK TO WALK.', VIEW_W / 2, y + 11, { color: UI.grey, align: 'center' });
-  PixelFont.draw(ctx, 'SHORTCUTS: M MAP   N SOUND   C CRT', VIEW_W / 2, y + 28, { color: UI.grey, align: 'center' });
 }
