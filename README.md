@@ -102,6 +102,9 @@ cross sections, and touching one heals it. Heal everyone to win.
 After each of levels 1–14 a short cutscene shows the scientist who worked there, their note, and the
 piece of the cure they left behind. The words are all in `js/core/story.js`. Esc skips a cutscene.
 
+**Story** on the title screen replays the opening and any cutscene you've unlocked by beating its level,
+including the ending.
+
 ### Hazards and help
 
 - Zombies cost a heart on contact. In later levels they chase you if they see you up close.
