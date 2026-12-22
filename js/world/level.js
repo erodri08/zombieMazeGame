@@ -1,8 +1,9 @@
 'use strict';
 // =============================================================================
 //  Level: the tile grid for one attempt at a level, plus everything placed in
-//  it (gates, keys, hearts, cure, zombie spawns, doors and switches, wind jets,
-//  safe mats, floor decorations) and which tiles the player has walked on.
+//  it (gates, keys, hearts, zombie spawns, doors and switches, wind jets,
+//  portals, the train line, the lab room, safe mats, floor decorations) and
+//  which tiles the player has walked on.
 //
 //  Every tile belongs to a zone. Normal levels have one zone; the final level
 //  has one per theme, and each zone's tiles, zombies and hazards follow its
@@ -14,13 +15,18 @@ class Level {
     this.index = index;
     this.cfg = cfg;
     const rng = new Rng(cfg.seed);
-    this.jets = []; // the layouts may add some (walled-off areas need them)
+    // Ways past walls. The layouts add the ones that walled-off areas need.
+    this.jets = [];
+    this.portals = [];
+    this.track = null;   // the city's train line
+    this.labRoom = null; // the final level's open room, with the cure machine
     if (cfg.final) this.buildFinal(rng);
     else this.buildStandard(rng);
 
     this.explored = new Uint8Array(this.w * this.h);
     this.placeThings(rng);
     this.placeJets(rng);
+    this.placePortals(rng);
     this.placeSafeTiles(rng);
     this.placeDecor(rng);
   }
@@ -47,7 +53,8 @@ class Level {
     this.doors = [];
     this.secret = null;
     if (cfg.doors) this.addDoors(rng);
-    if (cfg.secret) this.addSecret(rng);
+    if (cfg.secret === 'train') this.addTrain(rng);
+    else if (cfg.secret) this.addSecret(rng);
   }
 
   /**
@@ -71,8 +78,9 @@ class Level {
   }
 
   /**
-   * WINDSWEPT: a block of maze walled off on every side, holding a key and a
-   * heart. A wind jet outside blows you in, and another blows you back out.
+   * A block of maze walled off on every side, holding a key and a heart. In
+   * the wind level a jet outside blows you in and another blows you back out;
+   * in space a pair of portals does both.
    */
   addSecret(rng) {
     const { cols, rows } = this;
@@ -80,12 +88,73 @@ class Level {
     const cx0 = Math.floor(cols * 0.35) + rng.int(Math.max(1, Math.floor(cols * 0.3) - bw));
     const cy0 = 1 + rng.int(rows - bh - 1);
     const inside = (cx, cy) => cx >= cx0 && cx < cx0 + bw && cy >= cy0 && cy < cy0 + bh;
-    this.divide(inside, (cx, cy) => !inside(cx, cy), rng);
+    const outside = (cx, cy) => !inside(cx, cy);
+    this.divide(inside, outside, rng);
     this.secret = inside;
-    const into = this.crossingJet(rng, (cx, cy) => !inside(cx, cy), inside);
+    if (this.cfg.secret === 'portals') {
+      const cx = rng.chance(0.5) ? 3 + rng.int(5) : cols - 3 - rng.int(5);
+      this.addPortal({ x: cx * 2 + 1, y: rng.int(rows) * 2 + 1 },
+        { x: (cx0 + rng.int(bw)) * 2 + 1, y: (cy0 + rng.int(bh)) * 2 + 1 }, rng);
+      return;
+    }
+    const into = this.crossingJet(rng, outside, inside);
     this.jets.push(into);
     // Leave from the other side of the area, as far as possible from the way in.
-    this.jets.push(this.crossingJet(rng, inside, (cx, cy) => !inside(cx, cy), into));
+    this.jets.push(this.crossingJet(rng, inside, outside, into));
+  }
+
+  /**
+   * The city: a train line straight across the map. Part of it runs through
+   * tunnels into a walled-off station (with a key and a heart) that you can
+   * only reach, and leave, by riding the train.
+   */
+  addTrain(rng) {
+    const { cols, rows, w } = this;
+    const bw = 6;
+    const rowsFree = [...Array(rows).keys()].filter((r) => r >= 2 && r <= rows - 3 && r * 2 + 1 !== this.entry.y && r * 2 + 1 !== this.exit.y);
+    const row = rng.pick(rowsFree);
+    const cx0 = Math.floor(cols / 2) + rng.int(4);
+    const inside = (cx, cy) => cx >= cx0 && cx < cx0 + bw && Math.abs(cy - row) <= 1;
+    const tunnel = (cx, cy) => cy === row && (cx === cx0 - 1 || cx === cx0 + bw);
+    const outside = (cx, cy) => !inside(cx, cy) && !tunnel(cx, cy);
+    for (const cx of [cx0 - 1, cx0 + bw]) { // fill in the two tunnels
+      const x = cx * 2 + 1, y = row * 2 + 1;
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) this.grid[(y + dy) * w + x + dx] = WALL;
+    }
+    this.divide(inside, outside, rng);
+    this.secret = inside;
+    this.layTrack(row, 0, cols, (cx) => !tunnel(cx, row));
+  }
+
+  /** Lay a train line along cell row `row`, over cells cx0..cx1-1. `isOpen(cx)`: not inside a tunnel. */
+  layTrack(row, cx0, cx1, isOpen) {
+    const { w } = this, y = row * 2 + 1;
+    const spans = []; // stretches of open track, as [first tile, last tile]
+    for (let cx = cx0; cx < cx1; cx++) {
+      if (!isOpen(cx)) continue;
+      if (cx > cx0 && isOpen(cx - 1)) {
+        this.grid[y * w + cx * 2] = FLOOR;
+        spans[spans.length - 1][1] = cx * 2 + 1;
+      } else spans.push([cx * 2 + 1, cx * 2 + 1]);
+    }
+    this.track = { y, x0: cx0 * 2 + 1, x1: cx1 * 2 - 1, spans };
+    // Never more than two cells of track in a row without somewhere to step off.
+    const sideOpen = (cx) => this.grid[(y - 1) * w + cx * 2 + 1] === FLOOR || this.grid[(y + 1) * w + cx * 2 + 1] === FLOOR;
+    for (const [a, b] of spans) {
+      let gap = 0;
+      for (let cx = (a - 1) / 2; cx <= (b - 1) / 2; cx++) {
+        gap = sideOpen(cx) ? 0 : gap + 1;
+        if (gap < 3) continue;
+        const dy = this.grid[(y - 2) * w + cx * 2 + 1] === FLOOR ? -1 : 1;
+        this.grid[(y + dy) * w + cx * 2 + 1] = FLOOR;
+        gap = 0;
+      }
+    }
+  }
+
+  addPortal(a, b, rng) {
+    const colours = ['#ff7ae0', '#7af0ff', '#ffd23f', '#8aff8a', '#ff8a4a', '#c79aff'];
+    this.portals.push({ a, b, phase: rng.int(PORTAL_ON + PORTAL_OFF), colour: colours[this.portals.length % colours.length] });
   }
 
   /**
@@ -170,7 +239,7 @@ class Level {
           const dx = Math.min(cx - z.x0, z.x0 + z.cols - 1 - cx);
           const dy = Math.min(cy - z.y0, z.y0 + z.rows - 1 - cy);
           const corner = (cx < z.x0 + z.cols / 2 ? 0 : 1) + (cy < z.y0 + z.rows / 2 ? 0 : 2);
-          if (z.theme !== 'lab' && dx + dy < trim[corner]) continue;
+          if (z.theme !== 'lab' && z.theme !== 'city' && dx + dy < trim[corner]) continue;
           setCell(cx, cy, z.index);
         }
       }
@@ -240,10 +309,22 @@ class Level {
     this.doors.push(door);
 
     // The lab's entrance is locked until you have every key.
+    // After that it's an electric door, worked by a switch just inside.
     const lab = zones[zones.length - 1];
     const labTunnel = tunnels.find((t) => t.b === lab || t.a === lab);
-    this.labDoor = { x: lab.x0 * 2, y: labTunnel.row * 2 + 1, open: false, switch: null, keyLock: true };
+    const doorX = lab.x0 * 2, doorY = labTunnel.row * 2 + 1;
+    this.labDoor = {
+      x: doorX, y: doorY, open: false, keyLock: true, toggles: true,
+      switch: { x: doorX, y: doorY - 1, fx: doorX + 1, fy: doorY - 1, on: false },
+    };
     this.doors.push(this.labDoor);
+    this.buildLabRoom(lab);
+
+    // City zone: the train runs across it, on a row the tunnels don't use.
+    const city = zones.find((z) => z.theme === 'city');
+    const used = tunnels.filter((t) => t.a === city || t.b === city).map((t) => t.row);
+    const trackRow = [2, 3, 1].map((r) => city.y0 + r).find((r) => !used.includes(r));
+    this.layTrack(trackRow, city.x0, city.x0 + city.cols, () => true);
 
     // Each cell's tile and the walls around it take the cell's zone; any
     // solid rock left over takes the zone of the nearest tile that has one.
@@ -280,11 +361,22 @@ class Level {
     }
   }
 
+  /** Clear the lab's block into one open room with a table and the cure machine. */
+  buildLabRoom(lab) {
+    const room = { x0: lab.x0 * 2 + 1, y0: lab.y0 * 2 + 1, x1: (lab.x0 + lab.cols) * 2 - 1, y1: (lab.y0 + lab.rows) * 2 - 1 };
+    for (let y = room.y0; y <= room.y1; y++) for (let x = room.x0; x <= room.x1; x++) this.grid[y * this.w + x] = FLOOR;
+    room.table = { x: room.x0 + 2, y: room.y0, w: 2 };
+    room.machine = { x: room.x0 + 6, y: room.y0, w: 3 };
+    this.labRoom = room;
+    this.solid = new Set(); // furniture you can't walk through
+    for (const f of [room.table, room.machine]) for (let i = 0; i < f.w; i++) this.solid.add(f.y * this.w + f.x + i);
+  }
+
   // ------------------------------------------------------------ placement ----
   placeThings(rng) {
     const cfg = this.cfg;
     this.placing = true; // doors count as open while we lay things out
-    const dist = this.distanceField(1, this.entry.y, -1, true); // wind jets count as paths
+    const dist = this.distanceField(1, this.entry.y, -1, true); // jets, portals and the train count as paths
     const cells = [];
     for (let y = 1; y < this.h; y += 2) {
       for (let x = 1; x < this.w; x += 2) {
@@ -292,6 +384,7 @@ class Level {
         if (d < 0) continue;
         const exits = DIRS.filter((dir) => this.grid[(y + dir.y) * this.w + x + dir.x] === FLOOR).length;
         const secret = !!this.secret && this.secret((x - 1) / 2, (y - 1) / 2);
+        if (this.trackAt(x, y)) continue; // nothing waits on the rails
         cells.push({ x, y, d, deadEnd: exits === 1, zone: this.zone[y * this.w + x], secret });
       }
     }
@@ -300,6 +393,7 @@ class Level {
 
     const reserved = [{ x: 1, y: this.entry.y }];
     if (this.exit) reserved.push({ x: this.exit.x - 1, y: this.exit.y });
+    for (const pt of this.portals) reserved.push(pt.a, pt.b);
     this.placeSwitches(cells, reserved);
     this.placing = false;
 
@@ -310,13 +404,7 @@ class Level {
     const hidden = secretCells.length ? 1 : 0;
     const hiddenPick = () => spreadPick(secretCells, hidden, reserved, rng);
 
-    this.cure = null;
-    if (cfg.final) {
-      // The cure waits at the far end of the lab: the last place you reach.
-      const farthest = cells.filter((c) => c.zone === lab).reduce((a, b) => (b.d > a.d ? b : a));
-      this.cure = { x: farthest.x, y: farthest.y, taken: false };
-      reserved.push(farthest);
-    }
+    this.cure = null; // the final level's machine makes it (see lab.js)
     const asItem = (c) => ({ x: c.x, y: c.y, taken: false });
     const keyCount = (cfg.keys || 0) - hidden;
     let keyCells;
@@ -350,7 +438,7 @@ class Level {
   /** Each door's switch goes in the section before it, far from the door. */
   placeSwitches(cells, reserved) {
     for (const door of this.doors) {
-      if (!door.before) continue; // the lab door opens with keys instead
+      if (!door.before) continue; // the lab door's switch has a fixed place
       const fromDoor = this.distanceField(door.x - 1, door.y);
       const pool = cells.filter((c) => door.before((c.x - 1) / 2, (c.y - 1) / 2) && fromDoor[c.y * this.w + c.x] >= 0);
       const score = (c) => fromDoor[c.y * this.w + c.x] + (c.deadEnd ? 20 : 0);
@@ -396,6 +484,32 @@ class Level {
   }
 
   /**
+   * Space: portal pairs that link far-apart places. They open and close, and
+   * work both ways. (The pair into the walled-off area is already placed.)
+   */
+  placePortals(rng) {
+    const spots = [];
+    const taken = [...this.keys, ...this.hearts, ...this.portals.flatMap((pt) => [pt.a, pt.b]), { x: 1, y: this.entry.y }];
+    if (this.exit) taken.push(this.exit);
+    for (let y = 1; y < this.h; y += 2) {
+      for (let x = 1; x < this.w; x += 2) {
+        if (this.isWallTile(x, y) || !this.themeAt(x, y).portals) continue;
+        if (this.secret && this.secret((x - 1) / 2, (y - 1) / 2)) continue;
+        spots.push({ x, y });
+      }
+    }
+    const apart = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
+    const pool = rng.shuffle(spots).filter((c) => taken.every((o) => apart(c, o) >= 3));
+    for (let n = this.cfg.portals || 0; n > 0; n--) {
+      const free = (c) => this.portals.every((pt) => apart(c, pt.a) >= 5 && apart(c, pt.b) >= 5);
+      const a = pool.find(free);
+      if (!a) return;
+      const b = pool.filter(free).reduce((best, c) => (apart(c, a) > apart(best, a) ? c : best));
+      if (apart(a, b) >= 8) this.addPortal(a, b, rng);
+    }
+  }
+
+  /**
    * ZAPPED: insulated mats scattered so that every floor tile is at most
    * SAFE_SPACING steps from one. Standing on one protects you from the surge.
    */
@@ -438,6 +552,7 @@ class Level {
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
         if (this.isWallTile(x, y) || this.gateAt(x, y) || this.doorAt(x, y) || this.jetFrom(x, y) || this.safeAt(x, y)) continue;
+        if (this.trackAt(x, y) || this.portalAt(x, y) || this.isSolid(x, y)) continue;
         if (this.themeAt(x, y).floorStyle === 'plain') continue; // nothing on the electric floor but safe mats
         if (rng.chance(0.11)) this.decor[y * this.w + x] = 1 + rng.int(3);
       }
@@ -464,13 +579,37 @@ class Level {
   switchAt(tx, ty) { return this.doors.find((d) => d.switch && d.switch.x === tx && d.switch.y === ty) || null; }
   jetAt(tx, ty) { return this.jets ? this.jets.find((j) => j.x === tx && j.y === ty) || null : null; }
   jetFrom(tx, ty) { return this.jets ? this.jets.find((j) => j.fx === tx && j.fy === ty) || null : null; }
+  /** The portal pair with an end on this tile, and where it leads: {portal, to}, or null. */
+  portalAt(tx, ty) {
+    for (const portal of this.portals) {
+      if (portal.a.x === tx && portal.a.y === ty) return { portal, to: portal.b };
+      if (portal.b.x === tx && portal.b.y === ty) return { portal, to: portal.a };
+    }
+    return null;
+  }
+  /** Open track you can stand on (tunnels are walls). */
+  trackAt(tx, ty) { return !!this.track && ty === this.track.y && this.track.spans.some(([a, b]) => tx >= a && tx <= b); }
+  isSolid(tx, ty) { return !!this.solid && this.solid.has(ty * this.w + tx); }
+  inLab(tx, ty) { const r = this.labRoom; return !!r && tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1; }
+
+  /** Tiles you can get to from here without walking: by jet, portal or train. */
+  linksFrom(tx, ty) {
+    const out = [];
+    const jet = this.jetFrom(tx, ty);
+    if (jet) out.push({ x: jet.tx, y: jet.ty });
+    const pt = this.portalAt(tx, ty);
+    if (pt) out.push(pt.to);
+    if (this.trackAt(tx, ty)) for (const [a, b] of this.track.spans) out.push({ x: (a + b) >> 1, y: ty });
+    return out;
+  }
+
   /** Is this floor electrified by the surge? (ZAPPED, and the final level's electric section.) */
   surgeAt(tx, ty) { return !!this.cfg.surge && this.themeNameAt(tx, ty) === 'electric'; }
   safeAt(tx, ty) { return !!this.safe && this.inBounds(tx, ty) && this.safe[ty * this.w + tx] === 1; }
 
   /** The entry gate is always shut behind you; the exit opens with the keys. */
   blocksPlayer(tx, ty) {
-    if (this.isWallTile(tx, ty)) return true;
+    if (this.isWallTile(tx, ty) || this.isSolid(tx, ty)) return true;
     const gate = this.gateAt(tx, ty);
     if (gate) return !gate.open;
     const door = this.doorAt(tx, ty);
@@ -479,7 +618,7 @@ class Level {
 
   /** Zombies never leave the level. Pass a zone to keep them inside it too. */
   blocksZombie(tx, ty, zone = -1) {
-    if (this.isWallTile(tx, ty) || this.gateAt(tx, ty)) return true;
+    if (this.isWallTile(tx, ty) || this.gateAt(tx, ty) || this.isSolid(tx, ty)) return true;
     const door = this.doorAt(tx, ty);
     if (door && !door.open && !this.placing) return true;
     return zone >= 0 && this.zone[ty * this.w + tx] !== zone;
@@ -491,7 +630,7 @@ class Level {
    * Tiles you only saw with the flashlight are not remembered.
    */
   visit(tx, ty) {
-    if (!this.inBounds(tx, ty)) return;
+    if (!this.inBounds(tx, ty) || this.themeAt(tx, ty).noMemory) return; // space can't be mapped
     this.explored[ty * this.w + tx] = 1;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
@@ -507,9 +646,9 @@ class Level {
 
   /**
    * Breadth-first walking distance (in tiles) from (sx,sy) to every tile.
-   * With `viaJets`, riding a wind jet counts as a path too.
+   * With `viaLinks`, jets, portals and the train count as paths too.
    */
-  distanceField(sx, sy, zone = -1, viaJets = false) {
+  distanceField(sx, sy, zone = -1, viaLinks = false) {
     const dist = new Int16Array(this.w * this.h).fill(-1);
     if (this.blocksZombie(sx, sy, zone)) return dist;
     const queue = new Int32Array(this.w * this.h);
@@ -527,10 +666,11 @@ class Level {
         dist[ni] = dist[i] + 1;
         queue[tail++] = ni;
       }
-      const jet = viaJets && this.jetFrom(x, y);
-      if (jet && dist[jet.ty * this.w + jet.tx] === -1) {
-        dist[jet.ty * this.w + jet.tx] = dist[i] + 2;
-        queue[tail++] = jet.ty * this.w + jet.tx;
+      for (const to of viaLinks ? this.linksFrom(x, y) : []) {
+        const ti = to.y * this.w + to.x;
+        if (dist[ti] !== -1) continue;
+        dist[ti] = dist[i] + 2;
+        queue[tail++] = ti;
       }
     }
     return dist;
