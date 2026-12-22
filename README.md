@@ -69,17 +69,17 @@ the same size. You wear a different outfit in each one.
 | 1 | Garden | grass | zombies only |
 | 2 | Desert Eagle | sand | quicksand: the ground darkens, then swallows a heart |
 | 3 | Dirt Off Your Shoulder | mud | falling mud-brown rocks |
-| 4 | Sunset Lover | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less (the SUN bar shows how much daylight is left) |
-| 5 | Cave? | cave | falling rocks |
+| 4 | Childlike Things | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less (the SUN bar shows how much daylight is left) |
+| 5 | Rock Music | cave | falling rocks |
 | 6 | Drowned World | underwater | a zombie shark hunts you for 15 s every 2 minutes |
-| 7 | Thriller | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife, like the shark; hauntings put out your flashlight for 10 s (never while the bloodman is around) |
+| 7 | Vamp Anthem | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife, like the shark; hauntings put out your flashlight for 10 s (never while the bloodman is around) |
 | 8 | Frosti | ice | falling ice; zombies throw ice within 3 tiles (1/4 heart, ~2 s reload) |
 | 9 | Baby Im Burnin | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs within 3 tiles |
-| 10 | Welcome to the Jungle | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
-| 11 | Midnight City | neon city | falling rocks; zombies throw rocks within 3 tiles; a train (see below) |
+| 10 | Jungle | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
+| 11 | Yoshi City | neon city | falling rocks; zombies throw rocks within 3 tiles; a train (see below) |
 | 12 | Lucy in the Sky | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones within 5 tiles, but less often (~4 s) |
 | 13 | Xtal | electric | lightning strikes (they light the area), zombies zap you within 3 tiles, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
-| 14 | Space Oddity | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open under you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
+| 14 | Solo Dolo | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open under you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
 | 15 | Everything in Its Right Place | all of them | see below |
 
 **The train** (level 11) crosses the map in alternate directions. Its front costs a heart, but walk into
@@ -129,11 +129,14 @@ initials if you made the board.
 - **Restart game** (in Settings) takes you back to level 1 after asking if you're sure. Best times are kept.
 - Pause with Esc / P or the small **II button** in the status bar. Every option is clickable, and
   **Back to home** returns to the title screen.
-- **Debug** (in Settings) is a testing aid. Its screen has four options, also in the pause menu
+- **Debug** (in Settings) is a testing aid. Its screen has five options, also in the pause menu
   during a debug run:
   - **Full light:** light the whole maze instead of just the flashlight (default ON).
   - **Damage:** whether anything can hurt you (default OFF).
   - **Click to walk:** click anywhere in the maze to walk there (default ON).
+  - **Doors open:** every door and the exit are open and every key counts as collected (default OFF).
+    The lab's door can still be shut to make the cure. Switched off mid-level, doors already open stay
+    open until you restart the level.
   - **Player speed:** 1x, 1.5x, 2x or 3x (default 1x).
 
   **Choose level** then opens the level select with every level unlocked. Debug times aren't
