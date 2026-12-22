@@ -1,12 +1,12 @@
-# Zombie Maze
+# Apocalypse Labyrinth
 
 Play the game at: https://erodri08.github.io/zombieMazeGame/
 
 **Created by Ethan Rodrigues**
 
 A retro, 8-bit style maze game. A disease has turned the world into zombies, and only you are immune.
-Fight through ten themed mazes, from a quiet garden to a volcano and an electric storm, to reach a
-secret underground lab, find the cure and heal everyone.
+Fight through fifteen themed mazes, from a quiet garden to a neon city and deep space, collect the
+fourteen pieces of the cure, put them together in a hidden lab and heal everyone.
 
 It runs in any modern browser, with nothing to install or build. Every sprite is pixel art defined in
 code, the font is a hand-made 5x7 bitmap font, and all sound is synthesised chiptune. The music is
@@ -34,7 +34,7 @@ then open <http://localhost:8765>.
 |-------|--------|
 | Arrows / WASD | Move |
 | Enter / Space / Z | Confirm |
-| E | Flip a switch next to you (level 9 and the final level) |
+| E | Use what's next to you: switches, hopping off the train, the note and machine in the lab |
 | Shift / X | Turn invisible for 3 seconds (recharges in 1 minute) |
 | Esc / P | Pause (or click the II button in the status bar) |
 | M | Toggle minimap |
@@ -50,7 +50,7 @@ Hold the phone sideways (upright shows a reminder to turn it). Menus are all tap
 you play, see-through controls sit over the corners of the screen:
 
 - **Movement pad** (bottom left): drag your thumb toward any arrow; diagonals work too.
-- **USE** flips a switch next to you, **HIDE** turns you invisible, and **II** pauses.
+- **USE** does what E does (switches, the train, the lab), **HIDE** turns you invisible, and **II** pauses.
 
 On small screens the game stretches to fill the display; on big screens it scales in whole steps
 so every pixel stays the same size.
@@ -61,60 +61,80 @@ so every pixel stays the same size.
 buttons). Beating a level unlocks the next, and any beaten level can be replayed for a better time.
 Each level shows a How to Play briefing before it starts, also available from the pause menu.
 
-In levels 1–9, collect every **key** to open the exit. Each level is bigger than the last.
+In levels 1–14, collect every **key** to open the exit. Levels grow until level 10, then stay about
+the same size. You wear a different outfit in each one.
 
 | # | Level | Theme | Special danger |
 |---|-------|-------|----------------|
-| 1 | The Garden | grass | zombies only |
-| 2 | Deserted | sand | quicksand: the ground darkens, then swallows a heart |
-| 3 | The Sludge | mud | falling mud-brown rocks |
-| 4 | Rocky Terrain | stone | falling grey rocks |
-| 5 | Just Keep Swimming | underwater | a zombie shark hunts you for 15 s every 2 minutes (you wear a snorkel) |
-| 6 | The Glacier | ice | falling ice; zombies throw ice within 3 tiles (1/4 heart, ~2 s reload) |
-| 7 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs within 3 tiles |
-| 8 | Windswept | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones within 5 tiles, but less often (~4 s) |
-| 9 | Zapped | electric | lightning strikes (they light the area), zombies zap you within 3 tiles, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
-| 10 | The Cure | all of them | see below |
+| 1 | Garden | grass | zombies only |
+| 2 | Desert Eagle | sand | quicksand: the ground darkens, then swallows a heart |
+| 3 | Dirt Off Your Shoulder | mud | falling mud-brown rocks |
+| 4 | Sunset Lover | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less (the SUN bar shows how much daylight is left) |
+| 5 | Cave? | cave | falling rocks |
+| 6 | Drowned World | underwater | a zombie shark hunts you for 15 s every 2 minutes |
+| 7 | Thriller | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife, like the shark; hauntings put out your flashlight for 10 s (never while the bloodman is around) |
+| 8 | Frosti | ice | falling ice; zombies throw ice within 3 tiles (1/4 heart, ~2 s reload) |
+| 9 | Baby Im Burnin | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs within 3 tiles |
+| 10 | Welcome to the Jungle | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
+| 11 | Midnight City | neon city | falling rocks; zombies throw rocks within 3 tiles; a train (see below) |
+| 12 | Lucy in the Sky | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones within 5 tiles, but less often (~4 s) |
+| 13 | Xtal | electric | lightning strikes (they light the area), zombies zap you within 3 tiles, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
+| 14 | Space Oddity | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open under you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
+| 15 | Everything in Its Right Place | all of them | see below |
 
-**The Cure** is a winding chain of tunnels through a section of every theme, each with its own
-hazards and zombies, which stay in their section. The cure sits in a white medical lab at the far end,
-locked until you've found the key hidden in each of the nine sections before it. In the wind section
-only a wind jet takes you on to the second half. In the electric section a door opens only once
-you've flipped its switch, and the floor shocks you like on level 9 (first after 20 s there, then
-every minute you spend there).
-Once you have it, zombies can't hurt you, they run away and can cross sections, and touching one heals
-it. Heal everyone to win.
+**The train** (level 11) crosses the map in alternate directions. Its front costs a heart, but walk into
+its side and you're aboard. It goes through tunnels to a hidden station with a key and a heart that
+you can only reach and leave by train. Stay on and it goes back and forth for as long as you like. Press
+up, down or E (USE on phones) to hop off anywhere outside a tunnel.
+
+**The final level** is a winding chain of tunnels through a section of every theme, each with its own
+hazards and zombies, which stay in their section. The lab at the far end is locked until you've found
+the key hidden in each of the fourteen sections before it. The sun doesn't set in its beach section. In the wind section only a wind jet takes
+you on to the second half, and in the electric section a door opens only once you've flipped its switch.
+
+The lab is one open room, and zombies follow you to it. Shut its electric door with the switch just
+inside, read the note on the table, load the fourteen pieces into the machine and start it. It needs 15
+seconds with the door shut. Once you have the cure, zombies can't hurt you, they run away and can
+cross sections, and touching one heals it. Heal everyone to win.
+
+### The story
+
+After each of levels 1–14 a short cutscene shows the scientist who worked there, their note, and the
+piece of the cure they left behind. The words are all in `js/core/story.js`. Esc skips a cutscene.
 
 ### Hazards and help
 
 - Zombies cost a heart on contact. In later levels they chase you if they see you up close.
 - A **shadow with a "!"** means something is about to land there. Move!
-- **Hearts** are scattered through every level (two extra from level 5 on). Grab one at full health for a
+- **Hearts** are scattered through every level (more from level 5 on). Grab one at full health for a
   bonus heart beyond the usual five.
 - **Cornered?** Turn invisible. Zombies lose track of you: they stand still with a "?" over their heads
   and stop throwing things. It lasts 3 seconds, then needs a full minute to recharge (see the meter in
   the top-left).
-- Zombies you can't see directly still show faintly in parts of the maze you've walked through.
+- Zombies you can't see directly still show faintly in parts of the maze you've walked through
+  (except in space).
 - The **minimap** fills in only where you've actually walked. **Arrows** at the edge of the screen
   point to the open exit, an open door, or the nearest zombie still to heal.
 - Out of hearts? **Continue** picks up right where you fell, for a 30-second time penalty.
 
 ### Best times
 
-Each level has its own top-5 table of best times, shown when you finish the level. Enter your
+Each level has its own top-5 table of best times (saved in your own browser), shown when you finish the level. Enter your
 initials if you made the board.
 
 ### Settings and pausing
 
 - **Settings** on the title screen holds sound and the CRT filter, both remembered between visits.
   The **pause menu** has those plus the minimap, which starts ON in every level (M hides it).
+- **Restart game** (in Settings) takes you back to level 1 after asking if you're sure. Best times are kept.
 - Pause with Esc / P or the small **II button** in the status bar. Every option is clickable, and
   **Back to home** returns to the title screen.
-- **Debug** (in Settings) is a testing aid. Its screen has three switches, also in the pause menu
+- **Debug** (in Settings) is a testing aid. Its screen has four options, also in the pause menu
   during a debug run:
   - **Full light:** light the whole maze instead of just the flashlight (default ON).
   - **Damage:** whether anything can hurt you (default OFF).
   - **Click to walk:** click anywhere in the maze to walk there (default ON).
+  - **Player speed:** 1x, 1.5x, 2x or 3x (default 1x).
 
   **Choose level** then opens the level select with every level unlocked. Debug times aren't
   saved and don't unlock levels. Going back to the title screen leaves debug mode.
@@ -149,9 +169,9 @@ zombieMazeGame/
 │   │   └── apple-touch-icon.png  180x180 on black, for "Add to Home Screen".
 │   └── music/                  The songs, as MIDI files (see "Changing the music").
 │       ├── title.mid           Title screen and menus.
-│       ├── dungeon.mid         Levels 1-9 (it speeds up level by level and the longer you take).
-│       ├── final.mid           The final level, until you find the cure.
-│       ├── shark.mid           While the zombie shark is chasing you.
+│       ├── dungeon.mid         Levels 1-14 (it speeds up level by level and the longer you take).
+│       ├── final.mid           The final level, until you make the cure.
+│       ├── shark.mid           While the shark, bloodman, snake or alien is chasing you.
 │       └── heal.mid            After you have the cure, and on the results screen.
 │
 ├── css/
@@ -160,9 +180,11 @@ zombieMazeGame/
 │
 ├── js/
 │   ├── core/                   Groundwork the rest of the game builds on.
-│   │   ├── config.js           Every tuning number in one place: speeds, hearts, timings, the 10
+│   │   ├── config.js           Every tuning number in one place: speeds, hearts, timings, the 15
 │   │   │                       levels (size, seed, keys, zombies), the colour themes and their
-│   │   │                       hazards, the final level's section layout, and the story text.
+│   │   │                       hazards, and the final level's section layout.
+│   │   ├── story.js            All the story text: the opening, each scientist's note and piece of
+│   │   │                       the cure, the machine's instructions and the ending.
 │   │   ├── storage.js          Saving to the browser: unlocked levels, whether the story was seen,
 │   │   │                       and each level's top-5 best times.
 │   │   ├── midi.js             Reads MIDI files: turns a song into notes for the chiptune synth.
@@ -176,23 +198,26 @@ zombieMazeGame/
 │   │   ├── touch.js            The see-through on-screen movement pad and USE / HIDE / pause
 │   │   │                       buttons shown on phones and tablets during a level.
 │   │   └── settings.js         The minimap, sound and CRT toggles, and the debug-mode switches
-│   │                           (full light, damage, click to walk).
+│   │                           (full light, damage, click to walk, player speed).
 │   │
 │   ├── world/                  The mazes and everything in them.
 │   │   ├── maze.js             Seeded random numbers and the maze generator (so every player gets
 │   │   │                       the same mazes), including shaped mazes for the final level.
 │   │   ├── level.js            Builds one level from its config: tile grid, themed zones, keys,
-│   │   │                       hearts, exit, cure, doors and switches, wind jets, safe mats, decor,
-│   │   │                       plus path-finding and line-of-sight checks.
+│   │   │                       hearts, exit, doors and switches, wind jets, portals, the train line,
+│   │   │                       the lab room, safe mats, decor, plus path-finding and line-of-sight checks.
 │   │   ├── entities.js         Things that move: the player (including debug click-to-walk),
-│   │   │                       zombies, the shark, thrown ice/fire/stones/zaps, and particles.
-│   │   └── hazards.js          Level dangers (falling rocks, quicksand, lightning, fires) and the
-│   │                           drifting background particles that give each theme its mood.
+│   │   │                       zombies, the shark, bloodman, snake and alien, things zombies throw, and particles.
+│   │   ├── train.js            The city train.
+│   │   ├── lab.js              The final lab: the note, the cure machine and its steps.
+│   │   └── hazards.js          Level dangers (falling rocks, quicksand, black holes, asteroids,
+│   │                           lightning, fires, rainstorms, hauntings) and the drifting background particles that give each theme its mood.
 │   │
 │   ├── gfx/                    Drawing.
 │   │   ├── font.js             The hand-made 5x7 pixel font: draws text and wraps it to a width.
-│   │   ├── sprites.js          All the pixel art, written as text grids and turned into images at
-│   │   │                       start: player, themed zombies, people, shark, walls and floors for
+│   │   ├── costumes.js         The player's outfit for each level, as text grids.
+│   │   ├── sprites.js          All the other pixel art, written as text grids and turned into images at
+│   │   │                       start: themed zombies, ghosts, people, shark, bloodman, snake, alien, train, walls and floors for
 │   │   │                       every theme, hazards, decorations and icons.
 │   │   ├── lighting.js         The flashlight: which tiles you can see, shadows from walls, extra
 │   │   │                       light from fires and lightning, and the dithered darkness.
@@ -201,8 +226,10 @@ zombieMazeGame/
 │   │
 │   ├── scenes/                 Each screen of the game is a "scene" with update() and draw().
 │   │   ├── play.js             The game itself: one attempt at a level, movement, hazards, damage,
-│   │   │                       pickups, the shark, switches, the pause menu and drawing the maze.
+│   │   │                       pickups, the shark/bloodman/snake/alien, sunset, portals, switches, the pause menu and drawing the maze.
 │   │   ├── menus.js            The title screen (pixel fade-in, theme parade), story, settings, debug.
+│   │   ├── cutscene.js         The still-picture cutscenes and notes after each level, the note in
+│   │   │                       the lab, and the ending.
 │   │   └── levels.js           Level select, the How to Play briefing before each level, Game Over,
 │   │                           and the results screen with initials entry and best times.
 │   │
@@ -245,7 +272,7 @@ because they rely on pitch slides and noise that MIDI can't express well.
   same mazes and every one is guaranteed solvable. Change `seed`, `cols`, `rows` or `braid` to get
   a new layout. A higher `braid` means more loops and fewer dead ends, so the level is easier.
 - Each level picks a theme from `THEMES`, which sets its colours, zombies and hazards
-  (`fall`, `shoot`, `shark`, `fires`, `jets`). The final level's sections are in `FINAL_LAYOUT`.
+  (`fall`, `shoot`, `hunter`, `rain`, `fires`, `jets`, `portals`, `meteors`, `ghost`, `haunted`, `noMemory`). The final level's sections are in `FINAL_LAYOUT`.
 - Difficulty is all in `config.js`: zombie speed, how far zombies can see you (`aggro`),
   flashlight radius (`light`), hazard frequency (`hazardEvery`), keys, and hearts.
 - The game runs at a fixed 60 updates per second, whatever the monitor's refresh rate.
