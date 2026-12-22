@@ -8,16 +8,20 @@
 /** Short names for what makes a level dangerous (level select). */
 function levelDangers(cfg) {
   if (cfg.final) return ['EVERY DANGER SO FAR'];
-  const t = THEMES[cfg.theme];
-  const list = ['ZOMBIES'];
-  if (t.fall === 'quicksand') list.push('QUICKSAND');
-  if (t.fall === 'strike') list.push('LIGHTNING');
-  if (t.fall === 'rock') list.push(cfg.theme === 'fire' ? 'FIREBALLS' : cfg.theme === 'ice' ? 'FALLING ICE' : 'FALLING ROCKS');
-  if (t.shark) list.push('ZOMBIE SHARK');
-  if (t.shoot === 'ice') list.push('ICE THROWERS');
-  if (t.shoot === 'zap') list.push('ZAPPERS');
-  if (t.shoot === 'fireball') list.push('FIRE THROWERS');
-  if (t.shoot === 'stone') list.push('STONE THROWERS');
+  const t = THEMES[cfg.theme], falls = fallKinds(cfg.theme);
+  const list = [t.ghost ? 'GHOSTS' : 'ZOMBIES'];
+  if (falls.includes('quicksand')) list.push('QUICKSAND');
+  if (falls.includes('strike')) list.push('LIGHTNING');
+  if (falls.includes('rock')) list.push({ fire: 'FIREBALLS', ice: 'FALLING ICE', sunset: 'FALLING COCONUTS', castle: 'FALLING BLOCKS' }[cfg.theme] || 'FALLING ROCKS');
+  if (falls.includes('asteroid')) list.push('ASTEROIDS');
+  if (t.meteors) list.push('METEOR SHOWERS');
+  if (cfg.sunset) list.push('FADING LIGHT');
+  if (t.haunted) list.push('HAUNTINGS');
+  if (falls.includes('blackhole')) list.push('BLACK HOLES');
+  if (t.hunter) list.push({ shark: 'ZOMBIE SHARK', snake: 'GIANT SNAKE', alien: 'ALIENS', bloodman: 'THE BLOODMAN' }[t.hunter]);
+  if (t.shoot) list.push({ ice: 'ICE THROWERS', zap: 'ZAPPERS', fireball: 'FIRE THROWERS', stone: 'STONE THROWERS', rubble: 'ROCK THROWERS' }[t.shoot]);
+  if (t.rain) list.push('RAINSTORMS');
+  if (cfg.secret === 'train') list.push('A TRAIN');
   if (cfg.surge) list.push('LIVE FLOOR');
   if (t.fires) list.push('FIRES');
   if (t.jets) list.push('WIND JETS');
@@ -93,13 +97,13 @@ class LevelSelectScene {
     Hud.panel(ctx, px, 22, pw, 166, t.accent);
     const cx = VIEW_W / 2 + ox;
     PixelFont.draw(ctx, `LEVEL ${this.index + 1} OF ${LEVELS.length}`, cx, 30, { color: UI.grey, align: 'center' });
-    PixelFont.draw(ctx, cfg.name, cx, 42, { color: t.accent, align: 'center', scale: 2, shadow: t.lo });
+    drawLevelName(ctx, cfg.name, cx, 42, pw - 16, { color: t.accent, shadow: t.lo });
 
     // A little scene: the player facing this level's zombies and its hazard.
     const stageY = 66;
     for (let i = -3; i <= 2; i++) ctx.drawImage(s.tiles[theme].floors[(i + 3) % 4], cx + i * TILE, stageY + 8);
     const walk = (this.frame >> 4) % 2;
-    ctx.drawImage((theme === 'water' ? s.playerSnorkel : s.player).right[0], cx - 44, stageY);
+    ctx.drawImage(s.players[theme].right[0], cx - 44, stageY);
     if (cfg.final) {
       ['grass', 'ice', 'fire', 'electric'].forEach((z, i) => ctx.drawImage(s.zombies[z].left[(walk + i) % 2], cx - 22 + i * 12, stageY));
     } else {
@@ -144,7 +148,10 @@ class LevelSelectScene {
   drawHazard(ctx, cfg, x, y) {
     const s = Sprites.sheet, t = THEMES[cfg.theme];
     if (cfg.final) ctx.drawImage(s.cure, x, y + Math.round(Math.sin(this.frame / 12) * 2));
-    else if (t.shark) ctx.drawImage(s.shark.left, x - 2, y); // wider than a tile
+    else if (t.hunter) {
+      const img = s.hunters[t.hunter].left; // may be wider than a tile
+      ctx.drawImage(img, x - 2, y + Math.max(0, 14 - img.height));
+    } else if (cfg.secret === 'train') ctx.drawImage(s.train.left, 0, 0, 34, 16, x - 2, y + 2, 34, 16);
     else if (t.fires) ctx.drawImage(s.fire[(this.frame >> 3) % 2], x, y - 2);
     else if (t.fall === 'rock') ctx.drawImage(s.rocks[cfg.theme], x, y - 2 - Math.abs(Math.round(Math.sin(this.frame / 10) * 4)));
     else if (t.fall === 'quicksand') {
@@ -162,36 +169,62 @@ function briefingLines(index) {
   const cfg = LEVELS[index], s = Sprites.sheet, theme = cfg.theme, t = THEMES[theme];
   const lines = [];
   if (cfg.final) {
-    lines.push([s.cure, 'THE CURE IS IN THE LAB AT THE FAR END OF THE TUNNELS.', UI.purple]);
+    lines.push([s.pieces.space, 'YOU HAVE ALL FOURTEEN PIECES. TAKE THEM TO THE LAB.', UI.purple]);
     lines.push([s.key, 'THE LAB IS LOCKED. FIND A KEY IN EVERY SECTION.', UI.yellow]);
-    lines.push([s.zombies.ice.right[0], 'EACH ZONE HAS ITS OWN ZOMBIES AND ITS OWN DANGERS.', UI.light]);
-    lines.push([s.switchOff, 'RIDE THE WIND JETS, AND FIND THE SWITCH FOR THE DOOR.', '#f0ff40']);
-    lines.push([s.shark.icon, 'QUICKSAND, SHARK, FIRE, WIND, LIGHTNING, LIVE FLOOR.', UI.light]);
+    lines.push([s.zombies.ice.right[0], 'EACH SECTION HAS ITS OWN ZOMBIES AND DANGERS.', UI.light]);
+    lines.push([s.switchOff, 'YOU WILL NEED THE WIND JETS AND THE DOOR SWITCHES.', '#f0ff40']);
+    lines.push([s.cure, 'IN THE LAB, LOCK THE DOOR AND READ THE NOTE.', UI.light]);
     lines.push([s.humans[3].right[0], 'WITH THE CURE, ZOMBIES RUN. CATCH THEM ALL TO WIN!', UI.green]);
   } else {
     lines.push([s.key, `FIND ALL ${cfg.keys} KEYS, THEN ESCAPE THROUGH THE EXIT.`, UI.yellow]);
-    lines.push([s.zombies[theme].right[0], 'ZOMBIES HURT IF THEY TOUCH YOU.', t.accent]);
+    // By the later levels you know this, and there's plenty else to explain.
+    if (!cfg.secret || theme === 'wind') lines.push([s.zombies[theme].right[0], t.ghost ? 'GHOSTS HURT, AND SOMETIMES DRIFT THROUGH WALLS!' : 'ZOMBIES HURT IF THEY TOUCH YOU.', t.accent]);
   }
   lines.push([s.heart, 'HEARTS HEAL YOU. AT FULL HEALTH THEY ADD A BONUS.', UI.red]);
   if (!cfg.final) {
-    if (t.fall === 'quicksand') lines.push([s.themeIcon.sand, 'DARKENING SAND IS QUICKSAND. STEP OFF IT FAST!', t.accent]);
-    if (t.fall === 'rock') {
-      const what = theme === 'fire' ? 'A FIREBALL' : theme === 'ice' ? 'ICE' : 'A ROCK';
+    const falls = fallKinds(theme);
+    if (falls.includes('quicksand')) {
+      lines.push(theme === 'jungle'
+        ? [s.themeIcon.mud, 'DARK MUD ON THE GRASS IS QUICKSAND. STEP OFF IT!', '#c08a58']
+        : [s.themeIcon.sand, 'DARKENING SAND IS QUICKSAND. STEP OFF IT FAST!', t.accent]);
+    }
+    if (falls.includes('asteroid')) lines.push([s.rocks.space, 'DODGE ASTEROIDS. METEOR SHOWERS BRING MANY MORE!', '#ffb070']);
+    if (falls.includes('blackhole')) lines.push([s.themeIcon.space, 'BLACK HOLES OPEN UNDER YOU. STEP AWAY FAST!', '#c77dff']);
+    if (falls.includes('rock')) {
+      const what = theme === 'fire' ? 'A FIREBALL' : theme === 'ice' ? 'ICE' : theme === 'sunset' ? 'A COCONUT' : theme === 'castle' ? 'A BLOCK' : 'A ROCK';
       lines.push([s.rocks[theme], `A SHADOW ON THE GROUND? ${what} IS FALLING!`, t.accent]);
     }
-    if (t.shark) lines.push([s.shark.icon, 'A ZOMBIE SHARK HUNTS YOU EVERY 2 MINUTES. SWIM!', UI.red]);
+    const hunter = {
+      shark: 'A ZOMBIE SHARK HUNTS YOU EVERY 2 MINUTES. SWIM!',
+      snake: 'A GIANT SNAKE HUNTS YOU EVERY 2 MINUTES. RUN!',
+      bloodman: 'THE BLOODMAN HUNTS YOU EVERY 2 MINUTES. RUN!',
+      alien: 'AN ALIEN SAUCER HUNTS YOU EVERY 2 MINUTES. RUN!',
+    }[t.hunter];
+    if (hunter) lines.push([s.hunters[t.hunter].icon, hunter, UI.red]);
+    if (cfg.sunset) lines.push([s.themeIcon.sunset, 'THE SUN IS SETTING. THE LONGER YOU TAKE, THE DARKER!', '#ffc070']);
+    if (t.haunted) lines.push([s.themeIcon.castle, 'HAUNTINGS PUT OUT YOUR FLASHLIGHT FOR 10 SECONDS.', '#c04858']);
+    if (t.rain) lines.push([s.themeIcon.water, 'RAINSTORMS SLOW YOU DOWN. THEY LAST 15 SECONDS.', UI.blue]);
+    if (cfg.secret === 'train') {
+      lines.push([s.themeIcon.city, 'THE FRONT OF THE TRAIN HURTS. GET ON FROM THE SIDE!', '#7af0ff']);
+      lines.push([s.key, Input.say('RIDE TO A HIDDEN STATION. UP, DOWN OR E: HOP OFF.', 'RIDE TO A HIDDEN STATION. UP, DOWN OR USE: HOP OFF.'), UI.yellow]);
+    }
+    if (t.portals) {
+      lines.push([s.themeIcon.space, 'PORTALS OPEN AND SHUT. ONE LEADS TO A HIDDEN KEY.', '#ff7ae0']);
+      lines.push([s.themeIcon.space, "YOU CAN'T MAP SPACE, SO REMEMBER THE WAY.", t.accent]);
+    }
+    if (t.shoot === 'rubble') lines.push([s.zombies.city.right[0], 'CITY ZOMBIES THROW ROCKS UP CLOSE (1/4 HEART).', t.accent]);
     if (t.shoot === 'ice') lines.push([s.zombies.ice.right[0], 'ICE ZOMBIES THROW ICE UP CLOSE (1/4 HEART).', t.accent]);
     if (t.fires) lines.push([s.fire[0], "FIRES FLARE UP AROUND YOU. DON'T WALK INTO THEM.", t.accent]);
     if (t.shoot === 'fireball') lines.push([s.zombies.fire.right[0], 'FIRE ZOMBIES THROW FIREBALLS UP CLOSE (1/4 HEART).', t.accent]);
     if (t.jets) lines.push([s.themeIcon.wind, 'WIND JETS BLOW YOU OVER HEDGES, BUT REST AT TIMES.', t.accent]);
-    if (cfg.secret) lines.push([s.key, 'A KEY AND A HEART HIDE WHERE ONLY WIND CAN TAKE YOU.', UI.yellow]);
+    if (cfg.secret === 'jets') lines.push([s.key, 'A KEY AND A HEART HIDE WHERE ONLY WIND CAN TAKE YOU.', UI.yellow]);
     if (t.shoot === 'stone') lines.push([s.zombies.wind.right[0], 'WIND ZOMBIES THROW STONES FROM FARTHER (1/4 HEART).', t.accent]);
     if (t.shoot === 'zap') lines.push([s.zombies.electric.right[0], 'ELECTRIC ZOMBIES ZAP YOU UP CLOSE (1/4 HEART).', t.accent]);
-    if (t.fall === 'strike') lines.push([s.themeIcon.electric, 'SPARKS ON THE GROUND MEAN LIGHTNING. MOVE!', t.accent]);
+    if (falls.includes('strike')) lines.push([s.themeIcon.electric, 'SPARKS ON THE GROUND MEAN LIGHTNING. MOVE!', t.accent]);
     if (cfg.surge && !cfg.final) lines.push([s.themeIcon.electric, 'THE FLOOR SHOCKS ONCE A MINUTE. STAND ON A GREEN MAT!', '#9affc8']);
     if (cfg.doors) lines.push([s.switchOff, Input.say('LOCKED DOOR? FIND ITS SWITCH. PRESS E OR CLICK IT.', 'LOCKED DOOR? FIND ITS SWITCH AND TAP USE BESIDE IT.'), '#f0ff40']);
   }
-  const me = theme === 'water' ? s.playerSnorkel : s.player;
+  const me = s.players[theme];
   lines.push([me.down[0], Input.say('CORNERED? SHIFT MAKES YOU INVISIBLE FOR 3 SECONDS.', 'CORNERED? HIDE MAKES YOU INVISIBLE FOR 3 SECONDS.'), UI.blue]);
   return lines;
 }
@@ -229,7 +262,7 @@ class BriefingScene {
     drawThemeBackdrop(ctx, cfg.theme);
     Hud.panel(ctx, 10, 8, VIEW_W - 20, 200, t.accent);
     PixelFont.draw(ctx, `LEVEL ${this.index + 1} - HOW TO PLAY`, VIEW_W / 2, 16, { color: UI.grey, align: 'center' });
-    PixelFont.draw(ctx, cfg.name, VIEW_W / 2, 27, { color: t.accent, align: 'center', scale: 2, shadow: t.lo });
+    drawLevelName(ctx, cfg.name, VIEW_W / 2, 27, VIEW_W - 36, { color: t.accent, shadow: t.lo });
 
     const gap = this.lines.length > 7 ? 14 : 16;
     this.lines.forEach(([img, text, color], i) => {
@@ -304,7 +337,7 @@ class ResultsScene {
     this.run = run;
     this.frame = 0;
     this.ms = Math.round(run.timeMs);
-    // Easy-mode runs don't go on the leaderboard.
+    // Debug runs don't go on the leaderboard.
     this.rank = run.debug ? -1 : LevelScores.rankFor(run.index, this.ms);
     this.entering = this.rank >= 0;
     this.highlight = -1;
