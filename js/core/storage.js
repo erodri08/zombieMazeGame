@@ -16,8 +16,18 @@ function saveJson(key, value) {
 }
 
 const Progress = (() => {
-  const KEY = 'zombieMaze.progress.v2';
-  const data = Object.assign({ unlocked: 1, seenStory: false, last: 0 }, loadJson(KEY, {}));
+  const KEY = 'zombieMaze.progress.v4';
+  const FRESH = { unlocked: 1, seenStory: false, last: 0 };
+  const data = Object.assign({}, FRESH, loadJson(KEY, null) || fromOld());
+
+  /** Progress saved before the beach and castle were added (v3), or before the jungle, city and space (v2). */
+  function fromOld() {
+    const order = ['grass', 'sand', 'mud', 'stone', 'water', 'ice', 'fire', 'jungle', 'city', 'wind', 'electric', 'space', 'lab'];
+    const now = (i) => LEVELS.findIndex((l) => l.theme === order[Math.max(0, Math.min(order.length - 1, i | 0))]);
+    const v3 = loadJson('zombieMaze.progress.v3', null);
+    if (v3) return { unlocked: now((v3.unlocked | 0) - 1) + 1, last: now(v3.last), seenStory: !!v3.seenStory };
+    return { unlocked: now(Math.min(8, loadJson('zombieMaze.progress.v2', {}).unlocked | 0) - 1) + 1 };
+  }
   // Open the game with ?unlock to try any level (handy for testing).
   const unlockAll = new URLSearchParams(location.search).has('unlock');
 
@@ -33,16 +43,26 @@ const Progress = (() => {
       data.unlocked = Math.max(data.unlocked | 0, Math.min(LEVELS.length, index + 2));
       saveJson(KEY, data);
     },
+    /** RESTART GAME: back to the first level. Best times are kept. */
+    reset() { Object.assign(data, FRESH); saveJson(KEY, data); },
   };
 })();
 
 const LevelScores = (() => {
-  const KEY = 'zombieMaze.levelScores.v1';
+  // Kept by theme, so times stay with their level if the order changes.
+  const KEY = 'zombieMaze.levelScores.v2';
   const MAX = 5;
-  const data = loadJson(KEY, {});
+  const data = loadJson(KEY, null) || fromV1();
+
+  /** Times saved when levels were numbered (the final level has changed too much to keep its times). */
+  function fromV1() {
+    const old = loadJson('zombieMaze.levelScores.v1', {}), out = {};
+    ['grass', 'sand', 'mud', 'stone', 'water', 'ice', 'fire', 'wind', 'electric'].forEach((theme, i) => { if (old[i]) out[theme] = old[i]; });
+    return out;
+  }
 
   function list(index) {
-    const l = data[index];
+    const l = data[LEVELS[index].theme];
     return Array.isArray(l) ? l.filter((s) => typeof s.ms === 'number') : [];
   }
 
@@ -57,9 +77,9 @@ const LevelScores = (() => {
     const l = list(index);
     l.push({ name, ms });
     l.sort((a, b) => a.ms - b.ms);
-    data[index] = l.slice(0, MAX);
+    const top = (data[LEVELS[index].theme] = l.slice(0, MAX));
     saveJson(KEY, data);
-    return data[index].findIndex((s) => s.name === name && s.ms === ms);
+    return top.findIndex((s) => s.name === name && s.ms === ms);
   }
 
   return { list, rankFor, add, best: (index) => list(index)[0] || null, MAX };
