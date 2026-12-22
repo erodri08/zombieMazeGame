@@ -36,9 +36,10 @@ class Lighting {
   /**
    * Recalculate light for every tile in view. `lights` are extra sources
    * such as fires and lightning: [{x, y, r}] in world pixels, r in tiles.
+   * `forget` hides the remembered places (during a haunting).
    * `fullBright` (debug mode's FULL LIGHT) lights and reveals the whole level.
    */
-  compute(level, player, camX, camY, radius, fullBright = false, lights = []) {
+  compute(level, player, camX, camY, radius, fullBright = false, lights = [], forget = false) {
     // One spare tile on every side so screen shake never reveals unlit tiles.
     this.x0 = Math.floor(camX / TILE) - 1;
     this.y0 = Math.floor(camY / TILE) - 1;
@@ -96,11 +97,12 @@ class Lighting {
         if (best < 4) shade[j * cols + i] = best;
       }
     }
-    // Pass 3: unlit places you've walked through show dimly.
+    // Pass 3: unlit places you've walked through show dimly (not in space).
+    if (forget) return;
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         const tx = this.x0 + i, ty = this.y0 + j;
-        if (shade[j * cols + i] === 4 && level.inBounds(tx, ty) && level.explored[ty * level.w + tx]) {
+        if (shade[j * cols + i] === 4 && level.inBounds(tx, ty) && level.explored[ty * level.w + tx] && !level.themeAt(tx, ty).noMemory) {
           shade[j * cols + i] = 3;
         }
       }
