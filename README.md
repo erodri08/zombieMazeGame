@@ -73,12 +73,12 @@ stay large after that. You wear a different outfit in each one.
 | 5 | Rock Music | cave | falling rocks |
 | 6 | Drowned World | underwater | a zombie shark hunts you for 15 s every 2 minutes |
 | 7 | Jungle | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
-| 8 | Frosti | ice | falling ice; zombies throw ice within 3 tiles (1/4 heart, ~2 s reload) |
-| 9 | Baby Im Burnin | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs within 3 tiles |
+| 8 | Frosti | ice | falling ice; zombies throw ice (1/4 heart, every ~2 s; see below) |
+| 9 | Baby Im Burnin | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
 | 10 | Vamp Anthem | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
-| 11 | Yoshi City | neon city | falling rocks; zombies throw rocks within 3 tiles; a train (see below) |
-| 12 | Lucy in the Sky | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones within 5 tiles, but less often (~4 s) |
-| 13 | Xtal | electric | lightning strikes (they light the area), zombies zap you within 3 tiles, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
+| 11 | Yoshi City | neon city | falling rocks; zombies throw rocks; a train (see below) |
+| 12 | Lucy in the Sky | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
+| 13 | Xtal | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
 | 14 | Solo Dolo | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open under you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
 | 15 | Everything in Its Right Place | all of them | see below |
 
@@ -108,6 +108,8 @@ including the ending.
 ### Hazards and help
 
 - Zombies cost a heart on contact. In later levels they chase you if they see you up close.
+- Zombies that **throw things** do it when they can see you from 2 to 5 tiles away. Any closer and they stop
+  throwing and come for you.
 - A **shadow with a "!"** means something is about to land there. Move!
 - **Hearts** are scattered through every level (more from level 5 on). Grab one at full health for a
   bonus heart beyond the usual five.

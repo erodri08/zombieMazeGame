@@ -52,14 +52,15 @@ const HUNTERS = {
   bloodman: { speed: 0.97, chase: 540, name: 'BLOODMAN', toast: 'THE BLOODMAN HAS FOUND YOU! RUN!' },
 };
 const SHOT_DAMAGE    = 0.25;  // a quarter heart
-// What zombies throw, by the theme's `shoot`: how close you must be (tiles),
-// frames between throws, and how fast it flies (px per frame).
+const SHOT_MIN_TILES = 2;     // closer than this they stop throwing and just come for you
+// What zombies throw when they can see you, by the theme's `shoot`: from how far
+// (tiles), frames between throws, and how fast it flies (px per frame).
 const SHOTS = {
-  ice:      { range: 3, reload: 120, speed: 2 },
-  zap:      { range: 3, reload: 120, speed: 2.6 },
-  fireball: { range: 3, reload: 120, speed: 2.2 },
-  stone:    { range: 5, reload: 240, speed: 2.4 }, // wind zombies: farther, but less often
-  rubble:   { range: 3, reload: 120, speed: 2.2 }, // city zombies
+  ice:      { range: 5, reload: 120, speed: 2 },
+  zap:      { range: 5, reload: 120, speed: 2.6 },
+  fireball: { range: 5, reload: 120, speed: 2.2 },
+  stone:    { range: 6, reload: 240, speed: 2.4 }, // wind zombies: farther, but less often
+  rubble:   { range: 5, reload: 120, speed: 2.2 }, // city zombies
 };
 const FIRE_EVERY     = 300;   // frames between new fires (Volcanic)
 const FIRE_MAX       = 6;
@@ -119,7 +120,7 @@ const UI = {
 //  tiles are drawn, and which hazards belong to it:
 //    fall   what appears near the player: 'rock', 'quicksand', 'strike',
 //           'blackhole' or 'asteroid' (a list picks one at random)
-//    shoot  zombies throw things at you when close (see SHOTS)
+//    shoot  zombies throw things when they see you from a distance (see SHOTS)
 //    hunter something hunts you now and then (see HUNTERS)
 //    rain   rainstorms slow you down
 //    portals   pairs of portals that open and close

@@ -212,14 +212,14 @@ function briefingLines(index) {
       lines.push([s.themeIcon.space, 'PORTALS OPEN AND SHUT. ONE LEADS TO A HIDDEN KEY.', '#ff7ae0']);
       lines.push([s.themeIcon.space, "YOU CAN'T MAP SPACE, SO REMEMBER THE WAY.", t.accent]);
     }
-    if (t.shoot === 'rubble') lines.push([s.zombies.city.right[0], 'CITY ZOMBIES THROW ROCKS UP CLOSE (1/4 HEART).', t.accent]);
-    if (t.shoot === 'ice') lines.push([s.zombies.ice.right[0], 'ICE ZOMBIES THROW ICE UP CLOSE (1/4 HEART).', t.accent]);
+    if (t.shoot === 'rubble') lines.push([s.zombies.city.right[0], 'CITY ZOMBIES THROW ROCKS ON SIGHT (1/4 HEART).', t.accent]);
+    if (t.shoot === 'ice') lines.push([s.zombies.ice.right[0], 'ICE ZOMBIES THROW ICE ON SIGHT (1/4 HEART).', t.accent]);
     if (t.fires) lines.push([s.fire[0], "FIRES FLARE UP AROUND YOU. DON'T WALK INTO THEM.", t.accent]);
-    if (t.shoot === 'fireball') lines.push([s.zombies.fire.right[0], 'FIRE ZOMBIES THROW FIREBALLS UP CLOSE (1/4 HEART).', t.accent]);
+    if (t.shoot === 'fireball') lines.push([s.zombies.fire.right[0], 'FIRE ZOMBIES THROW FIREBALLS ON SIGHT (1/4 HEART).', t.accent]);
     if (t.jets) lines.push([s.themeIcon.wind, 'WIND JETS BLOW YOU OVER HEDGES, BUT REST AT TIMES.', t.accent]);
     if (cfg.secret === 'jets') lines.push([s.key, 'A KEY AND A HEART HIDE WHERE ONLY WIND CAN TAKE YOU.', UI.yellow]);
     if (t.shoot === 'stone') lines.push([s.zombies.wind.right[0], 'WIND ZOMBIES THROW STONES FROM FARTHER (1/4 HEART).', t.accent]);
-    if (t.shoot === 'zap') lines.push([s.zombies.electric.right[0], 'ELECTRIC ZOMBIES ZAP YOU UP CLOSE (1/4 HEART).', t.accent]);
+    if (t.shoot === 'zap') lines.push([s.zombies.electric.right[0], 'ELECTRIC ZOMBIES ZAP YOU ON SIGHT (1/4 HEART).', t.accent]);
     if (falls.includes('strike')) lines.push([s.themeIcon.electric, 'SPARKS ON THE GROUND MEAN LIGHTNING. MOVE!', t.accent]);
     if (cfg.surge && !cfg.final) lines.push([s.themeIcon.electric, 'THE FLOOR SHOCKS ONCE A MINUTE. STAND ON A GREEN MAT!', '#9affc8']);
     if (cfg.doors) lines.push([s.switchOff, Input.say('LOCKED DOOR? FIND ITS SWITCH. PRESS E OR CLICK IT.', 'LOCKED DOOR? FIND ITS SWITCH AND TAP USE BESIDE IT.'), '#f0ff40']);

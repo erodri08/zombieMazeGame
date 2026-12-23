@@ -287,10 +287,11 @@ class Zombie {
     return true;
   }
 
-  /** Some themes' zombies throw things at you when you're close and in sight. */
+  /** Some themes' zombies throw things when they see you, but not once they're close: then they go for you. */
   wantsToShoot(level, player) {
     if (!this.shoots || !this.isZombie || this.reload > 0 || this.confused) return false;
-    if (Math.hypot(player.x - this.x, player.y - this.y) > SHOTS[this.shoots].range * TILE) return false;
+    const away = Math.hypot(player.x - this.x, player.y - this.y) / TILE;
+    if (away < SHOT_MIN_TILES || away > SHOTS[this.shoots].range) return false;
     return level.lineOfSight(toTile(this.x), toTile(this.y), player.tx, player.ty);
   }
 
