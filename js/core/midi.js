@@ -6,16 +6,19 @@
 //
 //    { ppq, bpm, loopTicks, notes: [{ tick, length, note, velocity, part }] }
 //
-//  Each note goes to one of three chiptune parts:
-//    'drums'  MIDI channel 10, or a track whose name contains "drum"
-//    'bass'   a track whose name contains "bass"           (square wave)
-//    'lead'   a track whose name contains "lead"/"melody"  (soft triangle)
-//  Unnamed parts: the first is the lead, any others play as bass.
+//  Each track's name picks its sound: "Flute", "Bass 2" and so on (see
+//  NAMED_PARTS below, and PARTS in audio.js for how each one sounds). MIDI
+//  channel 10 is always drums. Tracks with any other name: the first is the
+//  lead, and the rest play as bass.
 //
 //  The song loops after its last bar (rounded up to a whole bar), and plays at
 //  its first tempo marking. Tempo changes later in the file are ignored.
 // =============================================================================
 const Midi = (() => {
+  // A track plays the first of these found in its name.
+  const NAMED_PARTS = ['drum', 'sub', 'bass', 'lead', 'melody', 'pulse', 'reed', 'saw', 'fuzz', 'guitar', 'goo', 'deep', 'flute', 'glass', 'bell', 'far', 'organ'];
+  const SAME_AS = { drum: 'drums', melody: 'lead' };
+
   function parse(buffer) {
     const bytes = new Uint8Array(buffer);
     let pos = 0;
@@ -88,9 +91,9 @@ const Midi = (() => {
     for (const part of Object.keys(partNames).sort(byTrackThenChannel)) {
       const name = (partNames[part] || '').toLowerCase();
       const isDrumChannel = notes.some((n) => n.part === part && n.channel === 9);
-      if (isDrumChannel || name.includes('drum')) roles[part] = 'drums';
-      else if (name.includes('bass')) roles[part] = 'bass';
-      else if (name.includes('lead') || name.includes('melody')) { roles[part] = 'lead'; leadTaken = true; }
+      const named = isDrumChannel ? 'drum' : NAMED_PARTS.find((key) => name.includes(key));
+      if (named) roles[part] = SAME_AS[named] || named;
+      if (roles[part] === 'lead') leadTaken = true;
     }
     for (const part of Object.keys(partNames).sort(byTrackThenChannel)) {
       if (roles[part]) continue;

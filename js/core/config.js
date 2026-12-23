@@ -31,9 +31,9 @@ const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again...
 const INVIS_COOLDOWN_STEP = 90;   // ...and 1.5 seconds less for each level after the first
 const FLEE_TILES         = 7;     // with the cure, zombies this close run from you
 
-// Music gets faster on later levels, and builds the longer you spend in one.
-const TEMPO_PER_LEVEL   = 0.035; // +3.5% per level
-const TEMPO_RAMP_MAX    = 0.25;  // up to +25% more within a level...
+// Each level's song is written a little faster than the last, and
+// speeds up the longer you spend in the level.
+const TEMPO_RAMP_MAX    = 0.25;  // up to +25% within a level...
 const TEMPO_RAMP_FRAMES = 7200;  // ...reached after 2 minutes
 
 const PICKUP_RANGE  = 11;   // px between centres to grab an item
@@ -253,7 +253,7 @@ const LEVELS = [
     keys: 5, hearts: 3, zombies: 7, zombieSpeed: 0.46, aggro: 3, light: 5, hazardEvery: 340 },
   { name: 'DROWNED WORLD', theme: 'water', seed: 5519, cols: 23, rows: 11, braid: 0.55,
     keys: 5, hearts: 5, zombies: 7, zombieSpeed: 0.46, aggro: 4, light: 4.5, hazardEvery: 420 },
-  { name: 'JUNGLE', theme: 'jungle', seed: 8101, cols: 30, rows: 13, braid: 0.5,
+  { name: '??', theme: 'jungle', seed: 8101, cols: 30, rows: 13, braid: 0.5,
     keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
   { name: 'FROSTI', theme: 'ice', seed: 6607, cols: 25, rows: 12, braid: 0.55,
     keys: 5, hearts: 6, zombies: 8, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 380 },
@@ -261,7 +261,7 @@ const LEVELS = [
     keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 400 },
   { name: 'VAMP ANTHEM', theme: 'castle', seed: 7109, cols: 24, rows: 12, braid: 0.55,
     keys: 5, hearts: 5, zombies: 8, zombieSpeed: 0.47, aggro: 4, light: 5, hazardEvery: 390 },
-  { name: 'YOSHI CITY', theme: 'city', seed: 8407, cols: 30, rows: 13, braid: 0.5,
+  { name: 'FLASHING LIGHTS', theme: 'city', seed: 8407, cols: 30, rows: 13, braid: 0.5,
     keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, secret: 'train' },
   { name: 'LUCY IN THE SKY', theme: 'wind', seed: 8821, cols: 28, rows: 13, braid: 0.45,
     keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, jets: 16, secret: 'jets' },

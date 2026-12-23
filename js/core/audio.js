@@ -151,17 +151,113 @@ const Sound = (() => {
       .then(() => { if (pendingSong && !song) playSong(pendingSong); });
   }
 
-  // How each chiptune part sounds. Velocity 100 plays at `vol`.
+  // How each part sounds (a track's name picks one: see midi.js). Velocity 100 plays at `vol`.
+  // Like an old console, they're simple waves: triangle, square, saw and thin "pulse" waves.
+  //   waves    [type, pitch multiple, loudness] for each oscillator
+  //   attack   seconds to fade in
+  //   hold     true: stays at full volume until the note ends. Otherwise it dies away
+  //   ring     without `hold`: seconds it takes to die away, whatever the note's length
+  //   slide    starts this many cents off (100 = one semitone) and slides to the note
+  //   vibrato  how far the pitch wobbles, in cents
+  //   echo     [seconds, loudness] of each repeat; it repeats twice
+  //   filter   muffles everything above this frequency
   const PARTS = {
-    lead: { type: 'triangle', vol: 0.18 },
-    bass: { type: 'square', vol: 0.1 },
+    lead:   { waves: [['triangle', 1, 1]], vol: 0.18 },
+    bass:   { waves: [['square', 1, 1]], vol: 0.1 },
+    sub:    { waves: [['triangle', 1, 1]], vol: 0.24, attack: 0.01, hold: true },
+    pulse:  { waves: [['pulse25', 1, 1]], vol: 0.07, ring: 0.2 },
+    reed:   { waves: [['pulse12', 1, 1]], vol: 0.05, attack: 0.06, hold: true },
+    saw:    { waves: [['sawtooth', 1, 1]], vol: 0.06, attack: 0.01, hold: true, vibrato: 8, echo: [0.18, 0.35] },
+    fuzz:   { waves: [['sawtooth', 0.996, 0.5], ['square', 1.004, 0.5]], vol: 0.06, hold: true, filter: 4500 },
+    guitar: { waves: [['pulse25', 1, 1]], vol: 0.07, ring: 0.5, slide: -60, echo: [0.13, 0.25] },
+    goo:    { waves: [['square', 1, 1]], vol: 0.08, attack: 0.03, hold: true, slide: -500, slideTime: 0.16, filter: 900 },
+    deep:   { waves: [['triangle', 1, 1]], vol: 0.09, attack: 0.12, hold: true, vibrato: 22, echo: [0.4, 0.45], filter: 700 },
+    flute:  { waves: [['triangle', 1, 1], ['sine', 2, 0.2]], vol: 0.08, attack: 0.05, hold: true, vibrato: 14 },
+    glass:  { waves: [['pulse12', 1, 0.6], ['triangle', 2, 0.5]], vol: 0.11, ring: 0.35, echo: [0.22, 0.4] },
+    bell:   { waves: [['triangle', 1, 0.9], ['triangle', 4, 0.12]], vol: 0.13, ring: 0.9 },
+    far:    { waves: [['square', 1, 0.5], ['square', 2, 0.25], ['triangle', 0.5, 0.5]], vol: 0.07, attack: 0.2, hold: true, vibrato: 10, echo: [0.45, 0.5], filter: 1300 },
+    organ:  { waves: [['square', 1, 0.5], ['square', 2, 0.3], ['triangle', 0.5, 0.5]], vol: 0.075, attack: 0.01, hold: true, filter: 3000 },
   };
-  /** Drum notes (General MIDI numbers): kicks, snares/claps, hi-hats/cymbals. */
+
+  /** A square wave that is "up" for only part of each cycle (`duty`), which sounds thinner and reedier. */
+  const pulseWaves = {};
+  function pulseWave(type) {
+    if (!pulseWaves[type]) {
+      const duty = type === 'pulse12' ? 0.125 : 0.25;
+      const real = new Float32Array(32);
+      for (let n = 1; n < real.length; n++) real[n] = (2 / (n * Math.PI)) * Math.sin(Math.PI * n * duty);
+      pulseWaves[type] = ctx.createPeriodicWave(real, new Float32Array(real.length));
+    }
+    return pulseWaves[type];
+  }
+
+  /** One note of a song, and its echoes. */
+  function playNote(freq, dur, part, velocity, at) {
+    playOnce(freq, dur, part, velocity, at);
+    if (!part.echo) return;
+    const [delay, loudness] = part.echo;
+    playOnce(freq, dur, part, velocity * loudness, at + delay);
+    playOnce(freq, dur, part, velocity * loudness * loudness, at + delay * 2);
+  }
+
+  function playOnce(freq, dur, part, velocity, at) {
+    const { waves, vol, attack = 0.005, hold, ring, slide, slideTime = 0.06, vibrato, filter } = part;
+    const t = ctx.currentTime + at, peak = Math.max(0.0002, (vol * velocity) / 100);
+    const end = t + (hold ? dur + 0.06 : ring || dur);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    if (hold) {
+      const full = t + Math.min(attack, dur * 0.6);
+      gain.gain.linearRampToValueAtTime(peak, full);
+      gain.gain.setValueAtTime(peak, Math.max(full, t + dur));
+    } else gain.gain.exponentialRampToValueAtTime(peak, t + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    let out = gain;
+    if (filter) {
+      out = ctx.createBiquadFilter();
+      out.type = 'lowpass';
+      out.frequency.value = filter;
+      gain.connect(out);
+    }
+    out.connect(musicBus);
+    let wobble = null;
+    if (vibrato) {
+      const lfo = ctx.createOscillator();
+      wobble = ctx.createGain();
+      lfo.frequency.value = 5;
+      wobble.gain.value = vibrato;
+      lfo.connect(wobble);
+      lfo.start(t);
+      lfo.stop(end + 0.02);
+    }
+    for (const [type, multiple, loudness] of waves) {
+      const osc = ctx.createOscillator(), level = ctx.createGain();
+      if (type.startsWith('pulse')) osc.setPeriodicWave(pulseWave(type));
+      else osc.type = type;
+      osc.frequency.value = freq * multiple;
+      if (slide) {
+        osc.detune.setValueAtTime(slide, t);
+        osc.detune.linearRampToValueAtTime(0, t + slideTime);
+      }
+      if (wobble) wobble.connect(osc.detune);
+      level.gain.value = loudness;
+      osc.connect(level).connect(gain);
+      osc.start(t);
+      osc.stop(end + 0.02);
+    }
+  }
+
+  // Pitched drums, by General MIDI number: toms, then bongos and congas. [Hz, seconds]
+  const PITCHED_DRUMS = { 41: [95, 0.2], 43: [120, 0.18], 45: [150, 0.17], 47: [185, 0.15], 60: [430, 0.08], 61: [300, 0.1], 62: [340, 0.05], 63: [240, 0.13], 64: [180, 0.16] };
+  /** Drum notes (General MIDI numbers): kicks, snares/claps, toms, bongos, hi-hats/cymbals. */
   function drum(note, velocity, at) {
     const v = velocity / 100;
-    if (note <= 36) tone(110, 0.09, { type: 'triangle', vol: 0.3 * v, slide: -70, at, bus: musicBus });
+    if (PITCHED_DRUMS[note]) {
+      const [hz, dur] = PITCHED_DRUMS[note];
+      tone(hz, dur, { type: 'triangle', vol: 0.3 * v, slide: -hz * 0.3, at, bus: musicBus });
+    } else if (note <= 36) tone(110, 0.09, { type: 'triangle', vol: 0.3 * v, slide: -70, at, bus: musicBus });
     else if (note <= 40) noise(0.07, { vol: 0.12 * v, at, filter: 3000, bus: musicBus });
-    else noise(0.03, { vol: 0.06 * v, at, filter: 9000, bus: musicBus });
+    else noise(note === 46 || note === 49 ? 0.16 : 0.03, { vol: 0.06 * v, at, filter: 9000, bus: musicBus }); // open hat and crash ring longer
   }
 
   let song = null;
@@ -185,8 +281,7 @@ const Sound = (() => {
         if (tick < cursorTick || tick >= endTick) continue;
         const at = cursorTime + (tick - cursorTick) / ticksPerSec - ctx.currentTime;
         if (n.part === 'drums') { drum(n.note, n.velocity, at); continue; }
-        const p = PARTS[n.part];
-        tone(midi(n.note), n.length / ticksPerSec, { type: p.type, vol: (p.vol * n.velocity) / 100, at, bus: musicBus });
+        playNote(midi(n.note), n.length / ticksPerSec, PARTS[n.part], n.velocity, at);
       }
     }
     cursorTick = endTick;

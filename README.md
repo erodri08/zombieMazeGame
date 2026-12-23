@@ -76,7 +76,7 @@ stay large after that. You wear a different outfit in each one.
 | 8 | Frosti | ice | falling ice; zombies throw ice (1/4 heart, every ~2 s; see below) |
 | 9 | Baby Im Burnin | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
 | 10 | Vamp Anthem | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
-| 11 | Yoshi City | neon city | falling rocks; zombies throw rocks; a train (see below) |
+| 11 | Flashing Lights | neon city | falling rocks; zombies throw rocks; a train (see below) |
 | 12 | Lucy in the Sky | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
 | 13 | Xtal | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
 | 14 | Solo Dolo | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open under you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
@@ -177,9 +177,8 @@ zombieMazeGame/
 │   │   └── apple-touch-icon.png  180x180 on black, for "Add to Home Screen".
 │   └── music/                  The songs, as MIDI files (see "Changing the music").
 │       ├── title.mid           Title screen and menus.
-│       ├── dungeon.mid         Levels 1-14 (it speeds up level by level and the longer you take).
-│       ├── final.mid           The final level, until you make the cure.
-│       ├── shark.mid           While the shark, bloodman, snake or alien is chasing you.
+│       ├── grass.mid, sand.mid ...  One per level, named after its theme (it speeds up the longer you take).
+│       ├── shark.mid, snake.mid, bloodman.mid, alien.mid  While that hunter is chasing you.
 │       └── heal.mid            After you have the cure, and on the results screen.
 │
 ├── css/
@@ -199,7 +198,7 @@ zombieMazeGame/
 │   │   ├── music-data.js       GENERATED copies of the songs, used only when the game is opened
 │   │   │                       straight from disk. Rebuild with tools/embed-music.py.
 │   │   ├── audio.js            The chiptune synth (WebAudio): every sound effect, written in code,
-│   │   │                       and the music player, including the per-level tempo speed-up.
+│   │   │                       and the music player, including the tempo speed-up.
 │   │   ├── input.js            Keyboard, mouse/touch, gamepad and the touch controls, turned into
 │   │   │                       actions such as "up", "confirm" or "pause". Also picks keyboard or
 │   │   │                       touch wording for on-screen hints.
@@ -256,13 +255,36 @@ Each song is a standard MIDI file (`.mid` or `.midi`) in `assets/music/`. Open i
 MuseScore, Logic, the free online [Signal](https://signal.vercel.app/edit) editor and so on), change it,
 and save it back under the same name.
 
-- **Parts:** the game plays each MIDI track on one of its chiptune voices, chosen by the track's name:
-  - a track named **Lead** (or Melody): soft triangle wave
-  - a track named **Bass**: square wave
-  - **Drums** (MIDI channel 10, or a track named Drums): kick on notes up to 36, snare/clap on
-    37-40, hi-hat/cymbal above that
-  - Unnamed tracks: the first plays as the lead and the rest as bass.
-- **Tempo:** set by the file's first tempo marking. The game also speeds songs up in later levels.
+- **Which song plays where:** `title.mid` (menus and story), `heal.mid` (once you have the cure), one chase song for
+  each hunter (`shark.mid`, `snake.mid`, `bloodman.mid`, `alien.mid`: two creeping notes that close in), and one song
+  per level, named after the level's theme. Each level's song is a little faster than the last:
+
+  | Level | File | Beats per minute | Sound |
+  | --- | --- | --- | --- |
+  | 1 Garden | `grass.mid` | 72 | slow and a little unsure, but comfortable |
+  | 2 Desert Eagle | `sand.mid` | 88 | an old western: galloping, twangy guitar and a lonely whistle |
+  | 3 Dirt Off Your Shoulder | `mud.mid` | 96 | gooey notes that ooze up from below, with popping bubbles |
+  | 4 Childlike Things | `sunset.mid` | 118 | childish, fun sing-song |
+  | 5 Rock Music | `stone.mid` | 120 | heavy electric guitars |
+  | 6 Drowned World | `water.mid` | 122 | muffled, distant and somber, with a sonar ping |
+  | 7 ?? | `jungle.mid` | 126 | bongos, a low chant and a bone flute |
+  | 8 Frosti | `ice.mid` | 130 | thin, glassy and bare |
+  | 9 Baby Im Burnin | `fire.mid` | 142 | dramatic, blazing disco |
+  | 10 Vamp Anthem | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, over heavy drums |
+  | 11 Flashing Lights | `city.mid` | 162 | futuristic racing synths |
+  | 12 Lucy in the Sky | `wind.mid` | 164 | a breezy woodwind waltz |
+  | 13 Xtal | `electric.mid` | 168 | ambient electronic synths over quick, broken drums |
+  | 14 Solo Dolo | `space.mid` | 170 | a far-off organ and blinking stars |
+  | 15 Everything in Its Right Place | `lab.mid` | 176 | the title song grown into a finale, with sounds from the other levels |
+
+- **Parts:** a word in each MIDI track's name picks its sound: **Lead** (or Melody), **Bass**, **Sub** (deep bass),
+  **Pulse** (short and thin), **Reed**, **Saw** (synth), **Fuzz** (electric guitar), **Guitar** (twangy), **Goo**,
+  **Deep** (underwater), **Flute**, **Glass**, **Bell**, **Organ** or **Far** (distant organ). How each one sounds is
+  set in `PARTS` in `js/core/audio.js`.
+  - **Drums** (MIDI channel 10, or a track named Drums): kick on notes up to 36, snare/clap on 37-40,
+    toms on 41, 43, 45 and 47, bongos and congas on 60-64, and hi-hat/cymbal on the rest (46 and 49 ring longer)
+  - Tracks with other names: the first plays as the lead and the rest as bass.
+- **Tempo:** set by the file's first tempo marking. The game also speeds a level's song up the longer you take.
 - **Length:** the song loops at the end of its last bar.
 - **Loudness:** note velocity 100 is the normal volume.
 

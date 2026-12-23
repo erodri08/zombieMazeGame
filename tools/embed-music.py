@@ -8,7 +8,9 @@ the copies in music-data.js instead. Run this after adding or editing a song:
     python3 tools/embed-music.py
 
 Each song is named after its file: assets/music/title.mid is the "title" song.
-The game uses: title, dungeon, final, shark and heal.
+The game uses title and heal, one per hunter (shark, snake, bloodman, alien), and
+one per level, named after its theme (see LEVELS in js/core/config.js): grass,
+sand, mud and so on.
 It only uses Python's standard library.
 """
 import base64

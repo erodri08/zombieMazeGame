@@ -99,15 +99,19 @@ class PlayScene {
     Sound.playSong(this.songName());
   }
 
+  get chased() { return !!this.hunter && !this.hunter.leaving; }
+
   songName() {
     if (this.run.hasCure) return 'heal';
-    if (this.hunter && !this.hunter.leaving) return 'shark';
-    return this.level.cfg.final ? 'final' : 'dungeon';
+    if (this.chased) return this.hunter.kind; // each hunter has its own chase music
+    return this.level.cfg.theme; // each level's song is named after its theme
   }
 
+  /** Songs speed up the longer you take. Chase music doesn't: it's timed to the chase. */
   musicTempo() {
+    if (this.chased) return 1;
     const ramp = Math.min(1, this.frame / TEMPO_RAMP_FRAMES) * TEMPO_RAMP_MAX;
-    return 1 + this.run.index * TEMPO_PER_LEVEL + ramp;
+    return 1 + ramp;
   }
 
   /** The theme of the zone you're standing in (always the level's theme, except in the final level). */
