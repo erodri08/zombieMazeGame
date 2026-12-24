@@ -6,7 +6,7 @@
 //
 //    FallingRock  a growing shadow, then a rock (themed; on fire in Volcanic, a block in the castle)
 //    Quicksand    the sand darkens and swirls, then swallows (dark mud in the jungle)
-//    BlackHole    the same in space: a hole opens under you
+//    BlackHole    the same in space: a hole opens in the floor
 //    Strike       sparks gather, then lightning hits and lights the area
 //    Fire         flares up and burns for a few seconds; touching it hurts
 //
@@ -204,7 +204,7 @@ class BlackHole extends Quicksand {
  */
 class Asteroid {
   /** (cx, cy): world pixels at the middle of the view; aimed at `p`, give or take `spread` px in all. */
-  constructor(cx, cy, p, theme, spread = 50) {
+  constructor(cx, cy, p, theme, spread = 160) {
     const side = Math.floor(Math.random() * 4);
     const w = VIEW_W / 2 + 16, h = (VIEW_H - HUD_H) / 2 + 16;
     const along = Math.random() * 1.6 - 0.8;

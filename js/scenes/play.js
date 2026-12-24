@@ -51,6 +51,7 @@ class PlayScene {
 
     this.hazards = [];
     this.hazardTimer = L.cfg.hazardEvery || 0;
+    this.hazardsLeft = 0; // still to come in this burst
     this.doorsOpened = false; // the debug switch DOORS OPEN has been applied
     this.fires = [];
     this.nearFire = false; // in a section with fires
@@ -709,7 +710,11 @@ class PlayScene {
     const L = this.level, p = this.player;
     const kinds = fallKinds(this.zoneTheme);
     if (kinds.length && L.cfg.hazardEvery > 0 && --this.hazardTimer <= 0) {
-      this.hazardTimer = Math.round(L.cfg.hazardEvery * (0.6 + Math.random() * 0.8));
+      if (this.hazardsLeft === 0) {
+        const r = Math.random();
+        this.hazardsLeft = r < HAZARD_TRIPLE ? 3 : r < HAZARD_TRIPLE + HAZARD_PAIR ? 2 : 1;
+      }
+      this.hazardTimer = Math.round(--this.hazardsLeft > 0 ? HAZARD_GAP * (1 + Math.random()) : L.cfg.hazardEvery * (0.6 + Math.random() * 0.8));
       // No lightning while the floor charges up or is live (or about to be).
       const surging = this.surge.phase !== 'idle' || this.surge.t < 90;
       const fall = kinds[Math.floor(Math.random() * kinds.length)];
@@ -761,21 +766,25 @@ class PlayScene {
     this.asteroids = this.asteroids.filter((a) => !a.done);
   }
 
-  /** Drop something on a lit floor tile near the player (often right on them). */
+  /**
+   * Drop something right on the player (HAZARD_DIRECT) or around them: pick how many steps
+   * away at random, then any spot that far along the corridors.
+   */
   spawnHazard(kind) {
-    const L = this.level, p = this.player;
-    const ok = (tx, ty) => !L.blocksZombie(tx, ty) && fallKinds(L.themeNameAt(tx, ty)).includes(kind) &&
-      !this.hazards.some((h) => h.tx === tx && h.ty === ty);
-    const spots = [];
-    for (let dy = -3; dy <= 3; dy++) {
-      for (let dx = -3; dx <= 3; dx++) {
-        const tx = p.tx + dx, ty = p.ty + dy;
-        if (ok(tx, ty) && this.lighting.isLit(tx, ty)) spots.push({ tx, ty });
+    const L = this.level, p = this.player, steps = L.distanceField(p.tx, p.ty);
+    const rings = [];
+    for (let ty = p.ty - HAZARD_REACH; ty <= p.ty + HAZARD_REACH; ty++) {
+      for (let tx = p.tx - HAZARD_REACH; tx <= p.tx + HAZARD_REACH; tx++) {
+        const d = L.inBounds(tx, ty) ? steps[ty * L.w + tx] : -1;
+        if (d < 0 || d > HAZARD_REACH || L.blocksZombie(tx, ty) || !fallKinds(L.themeNameAt(tx, ty)).includes(kind)) continue;
+        if (!this.hazards.some((h) => h.tx === tx && h.ty === ty)) (rings[d] = rings[d] || []).push({ tx, ty });
       }
     }
-    if (!spots.length) return;
-    const target = Math.random() < 0.5 && ok(p.tx, p.ty) ? { tx: p.tx, ty: p.ty } : spots[Math.floor(Math.random() * spots.length)];
-    this.hazards.push(new HAZARD_TYPES[kind](target.tx, target.ty, L.themeNameAt(target.tx, target.ty)));
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    const ring = rings[0] && Math.random() < HAZARD_DIRECT ? rings[0] : pick(rings.slice(1).filter(Boolean));
+    if (!ring) return;
+    const { tx, ty } = pick(ring);
+    this.hazards.push(new HAZARD_TYPES[kind](tx, ty, L.themeNameAt(tx, ty)));
   }
 
   /**

@@ -188,7 +188,7 @@ function briefingLines(index) {
         : [s.themeIcon.sand, 'DARKENING SAND IS QUICKSAND. STEP OFF IT FAST!', t.accent]);
     }
     if (falls.includes('asteroid')) lines.push([s.rocks.space, 'DODGE ASTEROIDS. METEOR SHOWERS BRING MANY MORE!', '#ffb070']);
-    if (falls.includes('blackhole')) lines.push([s.themeIcon.space, 'BLACK HOLES OPEN UNDER YOU. STEP AWAY FAST!', '#c77dff']);
+    if (falls.includes('blackhole')) lines.push([s.themeIcon.space, 'BLACK HOLES OPEN AROUND YOU. STEP AWAY FAST!', '#c77dff']);
     if (falls.includes('rock')) {
       const what = theme === 'fire' ? 'A FIREBALL' : theme === 'ice' ? 'ICE' : theme === 'sunset' ? 'A COCONUT' : theme === 'castle' ? 'A BLOCK' : 'A ROCK';
       lines.push([s.rocks[theme], `A SHADOW ON THE GROUND? ${what} IS FALLING!`, t.accent]);

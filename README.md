@@ -75,11 +75,11 @@ stay large after that. You wear a different outfit in each one.
 | 7 | Morassburg | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
 | 8 | Nordvale | ice | falling ice; zombies throw ice (1/4 heart, every ~2 s; see below) |
 | 9 | Pyrrhos | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
-| 10 | Darkovia | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
+| 10 | Darkovia | haunted castle | ghosts that sometimes drift through walls; falling grey blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
 | 11 | Lumina | neon city | falling rocks; zombies throw rocks; a train (see below) |
 | 12 | Aeria | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
 | 13 | Voltheim | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
-| 14 | Lunaris Space Station | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open under you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
+| 14 | Lunaris Space Station | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open around you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
 | 15 | World United Council | all of them | see below |
 
 **The train** (level 11) crosses the map in alternate directions. Its front costs a heart, but walk into
@@ -112,7 +112,8 @@ including the ending.
 - Zombies cost a heart on contact. In later levels they chase you if they see you up close.
 - Zombies that **throw things** do it when they can see you from 2 to 5 tiles away. Any closer and they stop
   throwing and come for you.
-- A **shadow with a "!"** means something is about to land there. Move!
+- A **shadow with a "!"** means something is about to land there. Move! Rocks, quicksand, lightning and black
+  holes come one or two at a time (rarely three), at random distances around you: 1 in 4 right on you, the rest up to 6 steps away.
 - **Hearts** are scattered through every level (more from level 5 on). Grab one at full health for a
   bonus heart beyond the usual five.
 - **Cornered?** Turn invisible. Zombies lose track of you: they stand still with a "?" over their heads

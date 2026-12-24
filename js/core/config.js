@@ -40,6 +40,11 @@ const PICKUP_RANGE  = 11;   // px between centres to grab an item
 const CONTACT_RANGE = 10;   // px between centres for a zombie to touch you
 
 // Hazards
+const HAZARD_REACH   = 6;     // rocks, quicksand, lightning and black holes land up to this many steps from you
+const HAZARD_DIRECT  = 0.25;  // how often one lands right where you're standing (otherwise 1 step away or more)
+const HAZARD_PAIR    = 0.35;  // how often two come together...
+const HAZARD_TRIPLE  = 0.08;  // ...or, rarely, three (otherwise it's just one)...
+const HAZARD_GAP     = 25;    // ...at least this many frames apart (up to twice that)
 // Hunters: the shark (water), bloodman (castle), snake (jungle) and alien saucer (space).
 const HUNTER_FIRST       = 2400; // one first shows up after 40 seconds...
 const HUNTER_FIRST_FINAL = 1200; // ...(20 seconds in a section of the final level)...
@@ -179,7 +184,7 @@ const THEMES = {
     label: 'CASTLE', floor: '#1a0c10', speck: '#2a1218', wall: '#48101a', hi: '#981a28', lo: '#28070e',
     mortar: '#0a0406', accent: '#e8283a', wallStyle: 'castle', floorStyle: 'flag', fall: 'rock', block: true, hunter: 'bloodman',
     ghost: true, haunted: true,
-    rock: ['#160c10', '#0a0406', '#b83444'],
+    rock: ['#5a4a52', '#2c2026', '#ff5a68'], // grey, to show up on the dark floor
     zombie: { skin: '#ffffff', dark: '#ccd6e0', shirt: '#eef2ff', pants: '#c8d0e4', hair: '#dce2f0' },
   },
   fire: {
@@ -232,7 +237,7 @@ const THEMES = {
 //    braid        0..1, chance to knock out a dead end (more loops = easier)
 //    light        flashlight radius in tiles
 //    aggro        how many tiles away a zombie notices you (0 = never)
-//    hazardEvery  frames between falling hazards (0 = none)
+//    hazardEvery  frames between bursts of falling hazards (0 = none)
 //    jets         wind jets to place      doors   locked sections (switches)
 //    secret       a walled-off area with a key and a heart, reached only by
 //                 'jets', 'portals' or 'train' (which also lays the track)
