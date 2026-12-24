@@ -324,10 +324,20 @@ class GameOverScene {
 }
 
 // ---------------------------------------------------------------- results ----
+/** The on-screen keyboard for initials on phones and tablets: every key as { key, x, y, w, h }. */
+const NAME_KEYS = (() => {
+  const W = 32, H = 25, X = (VIEW_W - 10 * W) / 2, Y = 114;
+  const row = (keys, r, x) => keys.map((key) => {
+    const w = key.length > 1 ? 1.5 * W : W, at = { key, x, y: Y + r * H, w, h: H };
+    x += w;
+    return at;
+  });
+  return [...row([...'QWERTYUIOP'], 0, X), ...row([...'ASDFGHJKL'], 1, X + W / 2), ...row(['BACK', ...'ZXCVBNM', 'OK'], 2, X)];
+})();
+
 class ResultsScene {
   static ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ.-';
   static LETTER_X = VIEW_W / 2 - 40;
-  static LETTER_Y = 100;
   static DONE_Y = 150;
   static MENU_Y = 142;
 
@@ -340,7 +350,7 @@ class ResultsScene {
     this.rank = run.debug ? -1 : LevelScores.rankFor(run.index, this.ms);
     this.entering = this.rank >= 0;
     this.highlight = -1;
-    this.letters = ['A', 'A', 'A'];
+    this.letters = [...LevelScores.lastName()];
     this.cursor = 0;
     this.menu = { index: 0 };
     const last = run.index === LEVELS.length - 1;
@@ -348,6 +358,9 @@ class ResultsScene {
     Sound.setTempo(1);
     Sound.playSong('heal');
   }
+
+  /** Touch screens get a keyboard, so the letters move up to make room. */
+  get letterY() { return Input.touch ? 82 : 100; }
 
   update() {
     this.frame++;
@@ -371,11 +384,7 @@ class ResultsScene {
     const typed = Input.typedLetters();
     if (typed.length) {
       // Typing letters directly. (Skip the movement keys that share these letters.)
-      for (const ch of typed) {
-        this.letters[this.cursor] = ch;
-        this.cursor = Math.min(2, this.cursor + 1);
-      }
-      Sound.sfx('move');
+      for (const ch of typed) this.typeLetter(ch);
     } else {
       if (Input.pressed('up')) cycle(1);
       if (Input.pressed('down')) cycle(-1);
@@ -384,21 +393,29 @@ class ResultsScene {
     }
 
     // Mouse: click the top half of a letter to go forward, bottom half to go back.
+    // Touch: tap a letter to change that one, and use the keyboard.
     const p = Input.pointer, click = Input.clicked();
     const letterAt = (x, y) => this.letters.findIndex((_, i) => {
       const lx = ResultsScene.LETTER_X + i * 28;
-      return x >= lx - 4 && x < lx + 19 && y >= ResultsScene.LETTER_Y - 4 && y < ResultsScene.LETTER_Y + 25;
+      return x >= lx - 4 && x < lx + 19 && y >= this.letterY - 4 && y < this.letterY + 28;
     });
-    const onDone = (x, y) => menuRowAt(['DONE'], ResultsScene.DONE_Y, x, y) === 0;
+    const onDone = (x, y) => !Input.touch && menuRowAt(['DONE'], ResultsScene.DONE_Y, x, y) === 0;
     if (letterAt(p.x, p.y) >= 0 || onDone(p.x, p.y)) Input.wantPointerCursor();
     let done = !typed.length && Input.pressed('confirm'); // E and Z are letters here, not "OK"
     if (click) {
       const i = letterAt(click.x, click.y);
       if (i >= 0) {
         this.cursor = i;
-        cycle(click.y < ResultsScene.LETTER_Y + 10 ? 1 : -1);
+        if (Input.touch) Sound.sfx('move');
+        else cycle(click.y < this.letterY + 10 ? 1 : -1);
       } else if (onDone(click.x, click.y)) {
         done = true;
+      } else if (Input.touch) {
+        const hit = NAME_KEYS.find((k) => inRect(k, click));
+        if (hit) this.tapped = { key: hit.key, t: this.frame };
+        if (hit && hit.key === 'OK') done = true;
+        else if (hit && hit.key === 'BACK') { this.cursor = Math.max(0, this.cursor - 1); Sound.sfx('move'); }
+        else if (hit) this.typeLetter(hit.key);
       }
     }
     if (done) {
@@ -408,10 +425,30 @@ class ResultsScene {
     }
   }
 
+  /** Put a letter in the highlighted place and move on to the next. */
+  typeLetter(ch) {
+    this.letters[this.cursor] = ch;
+    this.cursor = Math.min(2, this.cursor + 1);
+    Sound.sfx('move');
+  }
+
+  drawKeyboard(ctx) {
+    for (const { key, x, y, w, h } of NAME_KEYS) {
+      const lit = this.tapped && this.tapped.key === key && this.frame - this.tapped.t < 10;
+      ctx.fillStyle = key === 'OK' ? UI.green : lit ? UI.yellow : UI.grey;
+      ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+      ctx.fillStyle = lit ? UI.yellow : UI.dark;
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+      const scale = key.length > 1 ? 1 : 2;
+      PixelFont.draw(ctx, key, x + w / 2, y + (scale > 1 ? 6 : 9), { color: lit ? UI.black : key === 'OK' ? UI.green : UI.white, align: 'center', scale });
+    }
+  }
+
   draw(ctx) {
     const run = this.run, cfg = run.cfg, t = THEMES[cfg.theme];
+    const keyboard = this.entering && Input.touch && this.frame >= 50;
     drawThemeBackdrop(ctx, cfg.theme);
-    Hud.panel(ctx, 24, 6, VIEW_W - 48, 180, t.accent);
+    Hud.panel(ctx, 24, 6, VIEW_W - 48, keyboard ? 192 : 180, t.accent);
     const title = cfg.final ? 'YOU SAVED EVERYONE!' : 'LEVEL COMPLETE!';
     PixelFont.draw(ctx, title, VIEW_W / 2, 14, { color: cfg.final ? UI.green : t.accent, align: 'center', scale: 2, shadow: UI.dark });
     PixelFont.draw(ctx, `LEVEL ${run.index + 1} - ${cfg.name}`, VIEW_W / 2, 34, { color: UI.grey, align: 'center' });
@@ -419,22 +456,24 @@ class ResultsScene {
     let note = run.continues ? `CONTINUES USED: ${run.continues} (+30 SEC EACH)` : 'NO CONTINUES. NICE!';
     if (run.debug) note = 'DEBUG MODE - TIME NOT RECORDED';
     PixelFont.draw(ctx, note, VIEW_W / 2, 57, { color: run.debug ? UI.blue : UI.grey, align: 'center' });
-    if (cfg.final) this.drawCrowd(ctx);
+    if (cfg.final && !keyboard) this.drawCrowd(ctx);
     if (this.frame < 50) return;
 
     if (this.entering) {
-      PixelFont.draw(ctx, `NEW BEST TIME! RANK ${this.rank + 1}`, VIEW_W / 2, 74, { color: UI.yellow, align: 'center' });
-      PixelFont.draw(ctx, 'ENTER YOUR INITIALS', VIEW_W / 2, 86, { color: UI.light, align: 'center' });
+      const title = `NEW BEST TIME! RANK ${this.rank + 1}`;
+      PixelFont.draw(ctx, keyboard ? `${title}. YOUR INITIALS?` : title, VIEW_W / 2, keyboard ? 69 : 74, { color: UI.yellow, align: 'center' });
+      if (!keyboard) PixelFont.draw(ctx, 'ENTER YOUR INITIALS', VIEW_W / 2, 86, { color: UI.light, align: 'center' });
       this.letters.forEach((ch, i) => {
         const x = ResultsScene.LETTER_X + i * 28;
         const sel = i === this.cursor;
-        PixelFont.draw(ctx, ch, x, ResultsScene.LETTER_Y, { color: sel ? UI.yellow : UI.white, scale: 3 });
+        PixelFont.draw(ctx, ch, x, this.letterY, { color: sel ? UI.yellow : UI.white, scale: 3 });
         if (sel && (this.frame >> 3) % 2 === 0) {
           ctx.fillStyle = UI.yellow;
-          ctx.fillRect(x, ResultsScene.LETTER_Y + 24, 15, 2);
+          ctx.fillRect(x, this.letterY + 24, 15, 2);
         }
       });
-      PixelFont.draw(ctx, Input.say('↑↓ LETTER  ←→ MOVE  ENTER OK', 'TAP THE TOP OR BOTTOM OF A LETTER'), VIEW_W / 2, 134, { color: UI.grey, align: 'center' });
+      if (keyboard) { this.drawKeyboard(ctx); return; }
+      PixelFont.draw(ctx, '↑↓ LETTER  ←→ MOVE  ENTER OK', VIEW_W / 2, 134, { color: UI.grey, align: 'center' });
       drawMenu(ctx, ['DONE'], 0, ResultsScene.DONE_Y, this.frame);
       return;
     }

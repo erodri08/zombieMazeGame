@@ -58,11 +58,12 @@ const Touch = (() => {
       const radius = r.width / 2;
       const held = new Set();
       if (dist > radius * 0.18) {
-        // Within ~67° of an axis counts as that direction, so diagonals overlap.
-        if (dx > dist * 0.38) held.add('right');
-        if (dx < -dist * 0.38) held.add('left');
-        if (dy > dist * 0.38) held.add('down');
-        if (dy < -dist * 0.38) held.add('up');
+        // Within 60° of an axis counts as that direction. Only the 30° between two of them is a
+        // diagonal, so a thumb that's a bit off still goes straight.
+        if (dx > dist * 0.5) held.add('right');
+        if (dx < -dist * 0.5) held.add('left');
+        if (dy > dist * 0.5) held.add('down');
+        if (dy < -dist * 0.5) held.add('up');
       }
       set(held);
       // The knob follows your thumb (kept inside the ring).

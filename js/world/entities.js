@@ -54,19 +54,29 @@ class Player {
     if (!ix && !iy && this.path) return this.followPath(level);
     this.moving = ix !== 0 || iy !== 0;
 
-    if (ix) this.facing = ix > 0 ? 'right' : 'left';
-    else if (iy) this.facing = iy > 0 ? 'down' : 'up';
-
-    const total = PLAYER_SPEED * this.speedScale * (ix && iy ? Math.SQRT1_2 : 1);
-    // Corner assist only kicks in for single-direction input, so diagonal
-    // input still slides along walls the way you'd expect.
+    const total = PLAYER_SPEED * this.speedScale;
     // High (debug) speeds move in several small steps, so walls still work.
     const steps = Math.ceil(total / PLAYER_SPEED - 0.001), speed = total / steps;
-    for (let i = 0; i < steps; i++) {
-      if (ix) this.moveAxis(level, ix * speed, 0, iy === 0);
-      if (iy) this.moveAxis(level, 0, iy * speed, ix === 0);
-    }
+    for (let i = 0; i < steps; i++) this.walk(level, ix, iy, speed);
     if (this.moving) this.walkTime++;
+  }
+
+  /**
+   * One step towards (ix, iy). Held diagonally against a wall (easily done with a thumb on
+   * the touch pad), you go along it at full speed, and turn as soon as there's an opening.
+   */
+  walk(level, ix, iy, speed) {
+    if (ix && iy) {
+      const openX = !this.collides(level, this.x + ix * speed, this.y);
+      const openY = !this.collides(level, this.x, this.y + iy * speed);
+      if (openX && openY) speed *= Math.SQRT1_2;
+      else if (openX) iy = 0;
+      else if (openY) ix = 0;
+    }
+    this.facing = facingFor(ix, iy, this.facing);
+    // Corner assist is only for one direction at a time, so diagonals slide along walls.
+    if (ix) this.moveAxis(level, ix * speed, 0, iy === 0);
+    if (iy) this.moveAxis(level, 0, iy * speed, ix === 0);
   }
 
   /**

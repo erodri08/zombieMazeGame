@@ -4,13 +4,8 @@ Play the game at: https://erodri08.github.io/zombieMazeGame/
 
 **Created by Ethan Rodrigues**
 
-A retro, 8-bit style maze game. A disease has turned the world into zombies, and only you are immune.
-Fight through fifteen themed mazes, from a quiet garden to a neon city and deep space, collect the
-fourteen pieces of the cure, put them together in an abandoned lab and heal everyone.
+A retro, 8-bit style maze game. A disease has turned the world into zombies, and only you are immune. Fight through fifteen themed mazes, collect the fourteen pieces of the cure, put them together and heal everyone.
 
-It runs in any modern browser, with nothing to install or build. Every sprite is pixel art defined in
-code, the font is a hand-made 5x7 bitmap font, and all sound is synthesised chiptune. The music is
-stored as ordinary MIDI files you can edit (see [Changing the music](#changing-the-music)).
 
 ---
 
@@ -18,7 +13,7 @@ stored as ordinary MIDI files you can edit (see [Changing the music](#changing-t
 
 **Easiest:** double-click `index.html`.
 
-**Or** serve the folder (handy while editing, and needed by some browsers' privacy settings):
+**Or** in the project folder: 
 
 ```bash
 python3 -m http.server 8765
@@ -49,7 +44,8 @@ work: d-pad or left stick to move, A to confirm, X to turn invisible, Start to p
 Hold the phone sideways (upright shows a reminder to turn it). Menus are all tap-to-choose. While
 you play, see-through controls sit over the corners of the screen:
 
-- **Movement pad** (bottom left): drag your thumb toward any arrow; diagonals work too.
+- **Movement pad** (bottom left): drag your thumb toward any arrow; diagonals work too, and pushing
+  diagonally against a wall slides you along it at full speed.
 - **USE** does what E does (switches, the train, the lab), **HIDE** turns you invisible, and **II** pauses.
 
 On small screens the game stretches to fill the display; on big screens it scales in whole steps
@@ -121,6 +117,7 @@ including the ending.
   39 seconds on the final level (see the meter in the top-left).
 - Zombies you can't see directly still show faintly in parts of the maze you've walked through
   (except in space).
+- The minimap, meters and messages are slightly see-through, so you can spot keys behind them.
 - The **minimap** fills in only where you've actually walked. **Arrows** at the edge of the screen
   point to the open exit, an open door, or the nearest zombie still to heal.
 - Out of hearts? **Continue** picks up right where you fell, for a 30-second time penalty.
@@ -128,7 +125,8 @@ including the ending.
 ### Best times
 
 Each level has its own top-5 table of best times (saved in your own browser), shown when you finish the level. Enter your
-initials if you made the board.
+initials if you made the board (phones and tablets get an on-screen keyboard); the last ones you used are
+filled in for you.
 
 ### Settings and pausing
 

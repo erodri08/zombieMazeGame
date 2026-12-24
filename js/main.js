@@ -62,10 +62,18 @@
 
   let last = performance.now();
   let acc = 0;
+  /**
+   * Browsers (tablets above all) report frame times a little early or late, which would run two
+   * steps in one frame and none in the next: jerky, uneven movement. So a frame that's within a
+   * millisecond of a common length (120, 60 or 30 a second) counts as exactly that.
+   */
+  function steady(ms) {
+    return [STEP_MS / 2, STEP_MS, STEP_MS * 2].find((usual) => Math.abs(ms - usual) <= 1) || ms;
+  }
   function frame(now) {
-    acc += Math.min(250, now - last); // don't spiral after a background tab
+    acc += Math.min(250, steady(now - last)); // don't spiral after a background tab
     last = now;
-    while (acc >= STEP_MS) {
+    while (acc >= STEP_MS - 0.001) {
       step();
       acc -= STEP_MS;
     }

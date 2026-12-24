@@ -45,6 +45,7 @@ const Progress = (() => {
 const LevelScores = (() => {
   // Kept by theme, so times stay with their level if the order changes.
   const KEY = 'zombieMaze.levelScores.v2';
+  const NAME_KEY = 'zombieMaze.name';
   const MAX = 5;
   const data = loadJson(KEY, {});
 
@@ -66,8 +67,15 @@ const LevelScores = (() => {
     l.sort((a, b) => a.ms - b.ms);
     const top = (data[LEVELS[index].theme] = l.slice(0, MAX));
     saveJson(KEY, data);
+    saveJson(NAME_KEY, { name });
     return top.findIndex((s) => s.name === name && s.ms === ms);
   }
 
-  return { list, rankFor, add, best: (index) => list(index)[0] || null, MAX };
+  /** The initials entered last time, to start from. */
+  function lastName() {
+    const { name } = loadJson(NAME_KEY, {});
+    return /^[A-Z.-]{3}$/.test(name) ? name : 'AAA';
+  }
+
+  return { list, rankFor, add, lastName, best: (index) => list(index)[0] || null, MAX };
 })();

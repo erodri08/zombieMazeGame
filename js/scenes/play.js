@@ -942,7 +942,7 @@ class PlayScene {
   }
 
   drawHud(ctx) {
-    const L = this.level, p = this.player;
+    const L = this.level;
     const obj = this.objective();
     Hud.statusBar(ctx, {
       hearts: this.run.hearts,
@@ -953,6 +953,12 @@ class PlayScene {
       frame: this.frame,
     });
     this.drawPauseButton(ctx);
+    Hud.seeThrough(ctx, (g) => this.drawOverlays(g));
+  }
+
+  /** Everything that sits over the maze: the minimap, meters, warnings and messages. */
+  drawOverlays(ctx) {
+    const L = this.level, p = this.player;
     if (Settings.get('map')) {
       const toCatch = this.run.hasCure ? this.zombies.filter((z) => z.isZombie) : [];
       Hud.minimap(ctx, L, p, this.minimapItems(), this.frame, toCatch);
@@ -1167,8 +1173,8 @@ class PlayScene {
     if (t < 20 && t % 4 < 2) return;
     const w = PixelFont.measure(text) + 16;
     const x = Math.round((VIEW_W - w) / 2), y = VIEW_H - 24;
-    Hud.panel(ctx, x, y, w, 19, color);
-    PixelFont.draw(ctx, text, VIEW_W / 2, y + 6, { color, align: 'center' });
+    Hud.panel(ctx, x, y, w, 19, color, 0.5);
+    PixelFont.draw(ctx, text, VIEW_W / 2, y + 6, { color, align: 'center', outline: UI.black });
   }
 
   drawPause(ctx) {

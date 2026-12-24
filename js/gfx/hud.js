@@ -5,10 +5,29 @@
 // =============================================================================
 const Hud = (() => {
 
-  /** A boxed window with a double border, like an old RPG text box. */
-  function panel(ctx, x, y, w, h, border = UI.light) {
+  const OVERLAY_ALPHA = 0.75;
+  let layer = null;
+  /** Draw something over the maze, but see-through, so keys behind it still show. `paint` gets the context to draw on. */
+  function seeThrough(ctx, paint) {
+    if (!layer) {
+      layer = document.createElement('canvas');
+      layer.width = VIEW_W;
+      layer.height = VIEW_H;
+    }
+    const g = layer.getContext('2d');
+    g.clearRect(0, 0, VIEW_W, VIEW_H);
+    paint(g);
+    ctx.globalAlpha = OVERLAY_ALPHA;
+    ctx.drawImage(layer, 0, 0);
+    ctx.globalAlpha = 1;
+  }
+
+  /** A boxed window with a double border, like an old RPG text box. `solid`: how dark its background is. */
+  function panel(ctx, x, y, w, h, border = UI.light, solid = 1) {
+    ctx.globalAlpha = solid;
     ctx.fillStyle = UI.black;
     ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1;
     ctx.fillStyle = border;
     ctx.fillRect(x + 1, y + 1, w - 2, 1);
     ctx.fillRect(x + 1, y + h - 2, w - 2, 1);
@@ -62,7 +81,7 @@ const Hud = (() => {
   function minimap(ctx, level, player, items, frame, zombies = []) {
     const x0 = VIEW_W - level.w - 5;
     const y0 = HUD_H + 4;
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.45;
     ctx.fillStyle = UI.black;
     ctx.fillRect(x0 - 2, y0 - 2, level.w + 4, level.h + 4);
     ctx.globalAlpha = 1;
@@ -140,5 +159,5 @@ const Hud = (() => {
     ctx.fillRect(x, y + 10, Math.round(barW * fill), 3);
   }
 
-  return { panel, statusBar, minimap, pointer, invisMeter, formatTime };
+  return { seeThrough, panel, statusBar, minimap, pointer, invisMeter, formatTime };
 })();

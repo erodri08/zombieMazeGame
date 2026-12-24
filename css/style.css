@@ -67,6 +67,10 @@ body {
   --edge-r: max(14px, env(safe-area-inset-right));
   --edge-b: max(12px, env(safe-area-inset-bottom));
 }
+/* Tablets: bigger controls, a little further in, where your thumbs are. */
+@media (min-width: 900px) and (min-height: 600px) {
+  #touch { --pad: 200px; --btn: 88px; --edge: 28px; --edge-r: 28px; --edge-b: 40px; }
+}
 body.touch #touch.show { display: block; }
 
 .touch-pad,
