@@ -112,7 +112,7 @@ class PieceScene {
       caption(''),
     ];
     Sound.setTempo(1);
-    Sound.playSong('title');
+    Sound.playSong('heal');
   }
 
   /** Which piece this is, from 1. */

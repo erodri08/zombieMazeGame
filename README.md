@@ -179,7 +179,7 @@ zombieMazeGame/
 │       ├── title.mid           Title screen and menus.
 │       ├── grass.mid, sand.mid ...  One per level, named after its theme (it speeds up the longer you take).
 │       ├── shark.mid, snake.mid, bloodman.mid, alien.mid  While that hunter is chasing you.
-│       └── heal.mid            After you have the cure, and on the results screen.
+│       └── heal.mid            Cutscenes, the results screen, and once you have the cure.
 │
 ├── css/
 │   └── style.css               Centres and scales the canvas, the optional CRT scanline overlay, the
@@ -255,7 +255,7 @@ Each song is a standard MIDI file (`.mid` or `.midi`) in `assets/music/`. Open i
 MuseScore, Logic, the free online [Signal](https://signal.vercel.app/edit) editor and so on), change it,
 and save it back under the same name.
 
-- **Which song plays where:** `title.mid` (menus and story), `heal.mid` (once you have the cure), one chase song for
+- **Which song plays where:** `title.mid` (menus and the opening story), `heal.mid` (cutscenes, results, and once you have the cure), one chase song for
   each hunter (`shark.mid`, `snake.mid`, `bloodman.mid`, `alien.mid`: two creeping notes that close in), and one song
   per level, named after the level's theme. Each level's song is a little faster than the last:
 
@@ -275,7 +275,7 @@ and save it back under the same name.
   | 12 Lucy in the Sky | `wind.mid` | 164 | a breezy woodwind waltz |
   | 13 Xtal | `electric.mid` | 168 | ambient electronic synths over quick, broken drums |
   | 14 Solo Dolo | `space.mid` | 170 | a far-off organ and blinking stars |
-  | 15 Everything in Its Right Place | `lab.mid` | 176 | the title song grown into a finale, with sounds from the other levels |
+  | 15 Everything in Its Right Place | `lab.mid` | 176 | the title and cure songs woven into one long build, with sounds from the other levels fading in and out |
 
 - **Parts:** a word in each MIDI track's name picks its sound: **Lead** (or Melody), **Bass**, **Sub** (deep bass),
   **Pulse** (short and thin), **Reed**, **Saw** (synth), **Fuzz** (electric guitar), **Guitar** (twangy), **Goo**,
