@@ -1200,10 +1200,13 @@ const Sprites = (() => {
     saucer.icon.getContext('2d').drawImage(saucer.right, 0, 0, saucer.right.width, SAUCER.length, 0, 2, TILE, 8);
 
     // The scientists, before and after.
-    const coat = { skin: SKIN.tan, hair: HAIR.grey, shirt: '#f0f2f6' };
-    sheet.doctors = PEOPLE.map((p) => Object.assign({}, coat, { body: p.body, skin: p.skin, hair: p.hair }))
-      .map((p) => build((p.body === 'long' ? HUMAN_LONG_HAIR_TOP : ZOMBIE_TOP).concat(ZOMBIE_LEGS[0]), humanPalette(p)));
-    sheet.doctorZombie = build(ZOMBIE_TOP.concat(ZOMBIE_LEGS[0]), zombiePalette({ skin: '#90b090', dark: '#607a60', shirt: '#d8dcd8', pants: '#4a5a7a', hair: '#5a4a3a' }));
+    sheet.doctors = {};
+    for (const [theme, { pal, head, body }] of Object.entries(DOCTORS.LOOKS)) {
+      const rows = head.concat(body), human = Object.assign({ R: '#202030', D: '#b04848' }, pal);
+      sheet.doctors[theme] = { before: build(rows, human), after: build(rows, Object.assign({}, human, DOCTORS.ZOMBIE_LOOK)) };
+    }
+    sheet.cash = build(DOCTORS.CASH.rows, DOCTORS.CASH.pal);
+    sheet.helmet = build(DOCTORS.HELMET.rows, DOCTORS.HELMET.pal);
 
     // A vial for each piece of the cure, by theme.
     sheet.pieces = {};

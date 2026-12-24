@@ -225,6 +225,7 @@ zombieMazeGame/
 │   ├── gfx/                    Drawing.
 │   │   ├── font.js             The hand-made 5x7 pixel font: draws text and wraps it to a width.
 │   │   ├── costumes.js         The player's outfit for each level, as text grids.
+│   │   ├── doctors.js          The cutscene scientists and what each one wears, as text grids.
 │   │   ├── sprites.js          All the other pixel art, written as text grids and turned into images at
 │   │   │                       start: themed zombies, ghosts, people, shark, bloodman, snake, alien, train, walls and floors for
 │   │   │                       every theme, hazards, decorations and icons.
