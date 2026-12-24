@@ -6,7 +6,7 @@ Play the game at: https://erodri08.github.io/zombieMazeGame/
 
 A retro, 8-bit style maze game. A disease has turned the world into zombies, and only you are immune.
 Fight through fifteen themed mazes, from a quiet garden to a neon city and deep space, collect the
-fourteen pieces of the cure, put them together in a hidden lab and heal everyone.
+fourteen pieces of the cure, put them together in an abandoned lab and heal everyone.
 
 It runs in any modern browser, with nothing to install or build. Every sprite is pixel art defined in
 code, the font is a hand-made 5x7 bitmap font, and all sound is synthesised chiptune. The music is
@@ -66,21 +66,21 @@ stay large after that. You wear a different outfit in each one.
 
 | # | Level | Theme | Special danger |
 |---|-------|-------|----------------|
-| 1 | Garden | grass | zombies only |
-| 2 | Desert Eagle | sand | quicksand: the ground darkens, then swallows a heart |
-| 3 | Dirt Off Your Shoulder | mud | falling mud-brown rocks |
-| 4 | Childlike Things | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less (the SUN bar shows how much daylight is left) |
-| 5 | Rock Music | cave | falling rocks |
-| 6 | Drowned World | underwater | a zombie shark hunts you for 15 s every 2 minutes |
-| 7 | Jungle | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
-| 8 | Frosti | ice | falling ice; zombies throw ice (1/4 heart, every ~2 s; see below) |
-| 9 | Baby Im Burnin | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
-| 10 | Vamp Anthem | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
-| 11 | Flashing Lights | neon city | falling rocks; zombies throw rocks; a train (see below) |
-| 12 | Lucy in the Sky | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
-| 13 | Xtal | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
-| 14 | Solo Dolo | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open under you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
-| 15 | Everything in Its Right Place | all of them | see below |
+| 1 | Greenhold | grass | zombies only |
+| 2 | Solana | sand | quicksand: the ground darkens, then swallows a heart |
+| 3 | Bogden | mud | falling mud-brown rocks |
+| 4 | San Seacova | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less (the SUN bar shows how much daylight is left) |
+| 5 | Granheim | cave | falling rocks |
+| 6 | Maredia | underwater | a zombie shark hunts you for 15 s every 2 minutes |
+| 7 | Morassburg | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
+| 8 | Nordvale | ice | falling ice; zombies throw ice (1/4 heart, every ~2 s; see below) |
+| 9 | Pyrrhos | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
+| 10 | Darkovia | haunted castle | ghosts that sometimes drift through walls; falling black blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
+| 11 | Lumina | neon city | falling rocks; zombies throw rocks; a train (see below) |
+| 12 | Aeria | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
+| 13 | Voltheim | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
+| 14 | Lunaris Space Station | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open under you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
+| 15 | World United Council | all of them | see below |
 
 **The train** (level 11) crosses the map in alternate directions. Its front costs a heart, but walk into
 its side and you're aboard. It goes through tunnels to a hidden station with a key and a heart that
@@ -100,7 +100,9 @@ cross sections, and touching one heals it. Heal everyone to win.
 ### The story
 
 After each of levels 1–14 a short cutscene shows the scientist who worked there, their note, and the
-piece of the cure they left behind. The words are all in `js/core/story.js`. Esc skips a cutscene.
+piece of the cure they left behind. Each of those levels is named after its scientist's nation; the last is
+the offices of the World United Council, where the cure machine is. The words are all in `js/core/story.js`
+(notes too long for one page carry on to the next). Esc skips a cutscene.
 
 **Story** on the title screen replays the opening and any cutscene you've unlocked by beating its level,
 including the ending.
@@ -261,21 +263,21 @@ and save it back under the same name.
 
   | Level | File | Beats per minute | Sound |
   | --- | --- | --- | --- |
-  | 1 Garden | `grass.mid` | 72 | slow and a little unsure, but comfortable |
-  | 2 Desert Eagle | `sand.mid` | 88 | an old western: galloping, twangy guitar and a lonely whistle |
-  | 3 Dirt Off Your Shoulder | `mud.mid` | 96 | gooey notes that ooze up from below, with popping bubbles |
-  | 4 Childlike Things | `sunset.mid` | 118 | childish, fun sing-song |
-  | 5 Rock Music | `stone.mid` | 120 | ringing crystals and clanging metal over a low guitar riff |
-  | 6 Drowned World | `water.mid` | 122 | muffled, distant and somber, with a sonar ping |
-  | 7 ?? | `jungle.mid` | 126 | bongos, a low chant and a bone flute |
-  | 8 Frosti | `ice.mid` | 130 | thin, glassy and bare |
-  | 9 Baby Im Burnin | `fire.mid` | 142 | rough, blazing disco with electric guitars |
-  | 10 Vamp Anthem | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, over heavy drums |
-  | 11 Flashing Lights | `city.mid` | 162 | futuristic racing synths |
-  | 12 Lucy in the Sky | `wind.mid` | 164 | a breezy woodwind waltz |
-  | 13 Xtal | `electric.mid` | 168 | ambient electronic synths over quick, broken drums |
-  | 14 Solo Dolo | `space.mid` | 170 | classical, like the film *2001*: Richard Strauss's sunrise fanfare, then Johann Strauss's *Blue Danube* waltz (both public domain) |
-  | 15 Everything in Its Right Place | `lab.mid` | 176 | two and a half minutes: the title and cure songs link a journey through a motif from every earlier level, then play together at the climax |
+  | 1 Greenhold | `grass.mid` | 72 | slow and a little unsure, but comfortable |
+  | 2 Solana | `sand.mid` | 88 | an old western: galloping, twangy guitar and a lonely whistle |
+  | 3 Bogden | `mud.mid` | 96 | gooey notes that ooze up from below, with popping bubbles |
+  | 4 San Seacova | `sunset.mid` | 118 | childish, fun sing-song |
+  | 5 Granheim | `stone.mid` | 120 | ringing crystals and clanging metal over a low guitar riff |
+  | 6 Maredia | `water.mid` | 122 | muffled, distant and somber, with a sonar ping |
+  | 7 Morassburg | `jungle.mid` | 126 | bongos, a low chant and a bone flute |
+  | 8 Nordvale | `ice.mid` | 130 | thin, glassy and bare |
+  | 9 Pyrrhos | `fire.mid` | 142 | rough, blazing disco with electric guitars |
+  | 10 Darkovia | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, over heavy drums |
+  | 11 Lumina | `city.mid` | 162 | futuristic racing synths |
+  | 12 Aeria | `wind.mid` | 164 | a breezy woodwind waltz |
+  | 13 Voltheim | `electric.mid` | 168 | ambient electronic synths over quick, broken drums |
+  | 14 Lunaris Space Station | `space.mid` | 170 | classical, like the film *2001*: Richard Strauss's sunrise fanfare, then Johann Strauss's *Blue Danube* waltz (both public domain) |
+  | 15 World United Council | `lab.mid` | 176 | two and a half minutes: the title and cure songs link a journey through a motif from every earlier level, then play together at the climax |
 
 - **Parts:** a word in each MIDI track's name picks its sound: **Lead** (or Melody), **Bass**, **Sub** (deep bass),
   **Pulse** (short and thin), **Reed**, **Saw** (synth), **Fuzz** (electric guitar), **Guitar** (twangy), **Goo**,

@@ -76,6 +76,19 @@ function drawContinue(ctx, frame, done, y = 203) {
 /** A sheet of note paper with a heading, typed text and a signature. */
 const PAPER = { x: 26, y: 8, w: VIEW_W - 52, h: 188 };
 const NOTE_TEXT_W = PAPER.w - 32;
+const NOTE_LINES = 14; // that fit on one sheet
+
+/** Split a note into sheets, keeping its paragraphs whole. */
+function notePages(text) {
+  const pages = [];
+  for (const para of text.split('\n\n')) {
+    const joined = pages.length ? `${pages.at(-1)}\n\n${para}` : para;
+    if (pages.length && PixelFont.wrap(joined, NOTE_TEXT_W).length <= NOTE_LINES) pages[pages.length - 1] = joined;
+    else pages.push(para);
+  }
+  return pages;
+}
+
 function drawNote(ctx, heading, typed, from) {
   const { x, y, w, h } = PAPER;
   ctx.fillStyle = '#6a5a3a';
@@ -108,7 +121,7 @@ class PieceScene {
     this.pages = [
       caption(`${n.nation}. DAY ${n.day} OF THE OUTBREAK.\n${n.doctor} HAS FOUND A PIECE OF THE CURE.`),
       caption(`${n.nation}. TODAY.\nALL THAT IS LEFT IS A NOTE AND A SMALL GLASS VIAL.`),
-      new Typewriter(n.text, NOTE_TEXT_W),
+      ...notePages(n.text).map((text) => new Typewriter(text, NOTE_TEXT_W)),
       caption(''),
     ];
     Sound.setTempo(1);
@@ -117,6 +130,8 @@ class PieceScene {
 
   /** Which piece this is, from 1. */
   get number() { return this.run.index + 1; }
+  /** The last page shows the piece; the note's sheets are between the pictures and that. */
+  get onPiece() { return this.page === this.pages.length - 1; }
   finish() { this.game.setScene(afterCutscene(this)); }
 
   update() {
@@ -130,16 +145,18 @@ class PieceScene {
     if (!typed.done) { typed.finish(); return; }
     if (++this.page === this.pages.length) { this.page--; this.finish(); return; }
     this.frame = 0;
-    if (this.page === 3) Sound.sfx('cure');
+    if (this.onPiece) Sound.sfx('cure');
   }
 
   draw(ctx) {
     ctx.fillStyle = UI.black;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     const n = this.note, typed = this.pages[this.page];
-    if (this.page === 2) drawNote(ctx, `${n.doctor}, ${n.nation} - DAY ${n.day}`, typed, `- ${n.doctor}`);
-    else if (this.page === 3) this.drawPiece(ctx);
-    else {
+    if (this.onPiece) this.drawPiece(ctx);
+    else if (this.page >= 2) {
+      const sheet = this.page - 1, sheets = this.pages.length - 3;
+      drawNote(ctx, `${n.doctor}, ${n.nation} - DAY ${n.day}`, typed, sheet < sheets ? `PAGE ${sheet} OF ${sheets}` : `- ${n.doctor}`);
+    } else {
       drawStill(ctx, this.theme, (x, y) => (this.page === 0 ? this.paintBefore(ctx, x, y) : this.paintAfter(ctx, x, y)), this.page ? 0.45 : 0);
       typed.draw(ctx, 30, 140, 13, { color: UI.light });
     }
