@@ -14,7 +14,6 @@ const Input = (() => {
     ShiftLeft: 'invis', ShiftRight: 'invis', KeyX: 'invis',
     KeyM: 'map',
     KeyN: 'mute',
-    KeyC: 'crt',
   };
   // Standard gamepad layout: A, B, X, Select, Start, D-pad.
   const PAD_BUTTONS = { 0: 'confirm', 1: 'back', 2: 'invis', 9: 'pause', 8: 'map', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
@@ -82,7 +81,8 @@ const Input = (() => {
   });
   window.addEventListener('keyup', (e) => heldCodes.delete(e.code));
   window.addEventListener('blur', () => heldCodes.clear());
-  window.addEventListener('pointerdown', () => listeners.forEach((fn) => fn()));
+  // Browsers count a mouse press as input, but a tap only once the finger lifts.
+  for (const type of ['pointerdown', 'pointerup']) window.addEventListener(type, () => listeners.forEach((fn) => fn()));
 
   function pollPad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];

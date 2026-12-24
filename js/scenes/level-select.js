@@ -11,7 +11,6 @@ function levelDangers(cfg) {
   if (falls.includes('rock')) list.push({ fire: 'FIREBALLS', ice: 'FALLING ICE', sunset: 'FALLING COCONUTS', castle: 'FALLING BLOCKS' }[cfg.theme] || 'FALLING ROCKS');
   if (falls.includes('asteroid')) list.push('ASTEROIDS');
   if (t.meteors) list.push('METEOR SHOWERS');
-  if (cfg.sunset) list.push('FADING LIGHT');
   if (t.haunted) list.push('HAUNTINGS');
   if (falls.includes('blackhole')) list.push('BLACK HOLES');
   if (t.hunter) list.push({ shark: 'ZOMBIE SHARK', snake: 'GIANT SNAKE', alien: 'ALIENS', bloodman: 'THE BLOODMAN' }[t.hunter]);

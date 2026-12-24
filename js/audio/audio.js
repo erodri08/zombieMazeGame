@@ -2,20 +2,22 @@
 // Chiptune sound, synthesised with WebAudio square, triangle and noise
 // channels. Sound effects are written in code below; songs are MIDI files in
 // assets/music/, read by midi.js and played on the same chiptune channels.
-// Browsers block audio until the first key press, so call Sound.unlock()
-// from an input handler.
+// Sound.start() plays straight away if the browser allows it. Most keep a page silent
+// until you press or tap something, so Sound.unlock() must be called on input too.
 const Sound = (() => {
   let ctx = null;
   let master = null;
   let musicBus = null;
   let muted = false;
   let noiseBuffer = null;
+  let unlocked = false;
 
   function unlock() {
-    if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume();
-      return;
-    }
+    unlocked = true;
+    if (ctx && ctx.state !== 'running') ctx.resume();
+  }
+
+  function start() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
@@ -28,7 +30,6 @@ const Sound = (() => {
     noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    if (pendingSong) playSong(pendingSong);
   }
 
   function setMuted(value) {
@@ -121,6 +122,7 @@ const Sound = (() => {
 
   function sfx(name) {
     if (!ctx || muted) return;
+    if (!unlocked && ctx.state !== 'running') return; // or they'd all pile up and play at the first key press
     const fn = EFFECTS[name];
     if (fn) fn();
   }
@@ -144,8 +146,11 @@ const Sound = (() => {
     }
     SONGS[name] = Midi.parse(Midi.fromBase64(MUSIC_FILES[name]));
   }
-  Promise.all(Object.keys(MUSIC_FILES).map((n) => loadSong(n).catch((e) => console.warn(`Song "${n}" failed to load:`, e))))
-    .then(() => { if (pendingSong && !song) playSong(pendingSong); });
+  for (const name of Object.keys(MUSIC_FILES)) {
+    loadSong(name)
+      .then(() => { if (name === pendingSong) playSong(name); })
+      .catch((e) => console.warn(`Song "${name}" failed to load:`, e));
+  }
 
   // How each part sounds (a track's name picks one: see midi.js). Velocity 100 plays at `vol`.
   // Like an old console, they're simple waves: triangle, square, saw and thin "pulse" waves.
@@ -306,5 +311,5 @@ const Sound = (() => {
     pendingSong = null;
   }
 
-  return { unlock, sfx, playSong, stopSong, setMuted, setTempo };
+  return { start, unlock, sfx, playSong, stopSong, setMuted, setTempo };
 })();

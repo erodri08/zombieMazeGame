@@ -34,7 +34,6 @@ then open <http://localhost:8765>.
 | Esc / P | Pause (or click the II button in the status bar) |
 | M | Toggle minimap |
 | N | Toggle sound |
-| C | Toggle CRT scanline filter |
 
 Every menu and setting can also be clicked with the mouse, and switches can be clicked too. Gamepads
 work: d-pad or left stick to move, A to confirm, X to turn invisible, Start to pause.
@@ -65,7 +64,7 @@ stay large after that. You wear a different outfit in each one.
 | 1 | Greenhold | grass | zombies only |
 | 2 | Solana | sand | quicksand: the ground darkens, then swallows a heart |
 | 3 | Bogden | mud | falling mud-brown rocks |
-| 4 | San Seacova | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less (the SUN bar shows how much daylight is left) |
+| 4 | San Seacova | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less |
 | 5 | Granheim | cave | falling rocks |
 | 6 | Maredia | underwater | a zombie shark hunts you for 15 s every 2 minutes |
 | 7 | Morassburg | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
@@ -130,7 +129,7 @@ filled in for you.
 
 ### Settings and pausing
 
-- **Settings** on the title screen holds sound and the CRT filter, both remembered between visits.
+- **Settings** on the title screen turns sound on or off, which is remembered between visits.
   The **pause menu** has those plus the minimap, which starts ON in every level (M hides it).
 - **Restart game** (in Settings) takes you back to level 1 after asking if you're sure. Best times are kept.
 - Pause with Esc / P or the small **II button** in the status bar. Every option is clickable, and
@@ -183,8 +182,8 @@ zombieMazeGame/
 │       └── heal.mid            Cutscenes, the results screen, and once you have the cure.
 │
 ├── css/
-│   └── style.css               Centres and scales the canvas, the optional CRT scanline overlay, the
-│                               touch controls and the "turn your phone sideways" reminder.
+│   └── style.css               Centres the canvas, and styles the touch controls and the
+│                               "turn your phone sideways" reminder.
 │
 ├── js/
 │   ├── main.js                 Starts everything: scales the canvas to the screen, runs the game at a
@@ -202,7 +201,7 @@ zombieMazeGame/
 │   │   ├── util.js             Small shared helpers, including the seeded random numbers.
 │   │   ├── storage.js          Saving to the browser: unlocked levels, whether the story was seen,
 │   │   │                       and each level's top-5 best times.
-│   │   ├── settings.js         The minimap, sound and CRT toggles, and the debug-mode switches.
+│   │   ├── settings.js         The minimap and sound toggles, and the debug-mode switches.
 │   │   ├── input.js            Keyboard, mouse/touch, gamepad and the touch controls, turned into
 │   │   │                       actions such as "up", "confirm" or "pause". Also picks keyboard or
 │   │   │                       touch wording for on-screen hints.

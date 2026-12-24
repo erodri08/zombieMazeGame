@@ -94,13 +94,6 @@ class PlayView {
       Hud.invisMeter(ctx, p, this.frame);
       y = HUD_H + 22;
     }
-    if (L.cfg.sunset) { // how much daylight is left
-      PixelFont.draw(ctx, 'SUN', 4, y, { color: '#ffc070', outline: UI.black });
-      ctx.fillStyle = UI.black;
-      ctx.fillRect(25, y + 1, 42, 6);
-      ctx.fillStyle = this.dusk < 0.5 ? '#ffc070' : this.dusk < 0.8 ? '#ff8a8a' : '#a890e8';
-      ctx.fillRect(26, y + 2, Math.round(40 * (1 - this.dusk)), 4);
-    }
     if (this.haunting.on && (this.frame >> 3) % 2) {
       PixelFont.draw(ctx, `HAUNTED! ${Math.ceil(this.haunting.left / 60)}`, 4, y, { color: UI.red, outline: UI.black });
     }

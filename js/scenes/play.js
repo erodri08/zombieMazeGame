@@ -161,7 +161,6 @@ class PlayScene extends PlayView {
     this.handleShooting();
     this.updateHunter();
     this.updateHaunting();
-    this.updateSunset();
 
     this.handleZombieContact();
     this.handlePickups();
@@ -602,12 +601,6 @@ class PlayScene extends PlayView {
 
   /** Beach: how far the sun has set, 0 to 1. (Always 0 on other levels, and in the final level.) */
   get dusk() { return this.level.cfg.sunset ? Math.min(1, this.run.frames / SUNSET_FRAMES) : 0; }
-
-  updateSunset() {
-    if (!this.level.cfg.sunset) return;
-    if (this.run.frames === SUNSET_FRAMES >> 1) this.say('THE SUN IS GETTING LOW. HURRY!', '#ffb070', 200);
-    if (this.run.frames === SUNSET_FRAMES) this.say('THE SUN HAS SET', '#c8a8ff', 200);
-  }
 
   /** Each portal pair opens for PORTAL_ON frames, then shuts for PORTAL_OFF, on its own timing. */
   portalTime(portal) { return (this.frame + portal.phase) % (PORTAL_ON + PORTAL_OFF); }

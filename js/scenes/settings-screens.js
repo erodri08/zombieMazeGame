@@ -53,7 +53,7 @@ class SettingsScene {
     if (this.restarted) note('GAME RESTARTED. GOOD LUCK!', 132, UI.green);
     note('DEBUG: TEST ANY LEVEL WITH FULL LIGHT,', 146);
     note('NO DAMAGE, CLICK TO WALK OR EXTRA SPEED.', 157);
-    note('SHORTCUTS: M MAP   N SOUND   C CRT', 174);
+    note('SHORTCUTS: M MAP   N SOUND', 174);
   }
 }
 

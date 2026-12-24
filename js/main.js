@@ -20,7 +20,6 @@
     const scale = fits >= 3 ? Math.floor(fits) : fits;
     frameEl.style.width = `${VIEW_W * scale}px`;
     frameEl.style.height = `${VIEW_H * scale}px`;
-    frameEl.style.setProperty('--px', `${scale}px`);
   }
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', () => setTimeout(fit, 100));
@@ -29,12 +28,12 @@
   Sprites.init();
   Input.attach(canvas);
   Touch.init();
+  Sound.start();
   Input.onAnyInput(() => Sound.unlock());
 
   // Apply settings now and whenever they change.
   Settings.onChange((key, value) => {
     if (key === 'sound') Sound.setMuted(!value);
-    if (key === 'crt') frameEl.classList.toggle('crt', value);
   });
 
   const game = {
@@ -49,7 +48,6 @@
     Input.beginFrame();
     // Keyboard shortcuts work on every screen.
     if (Input.pressed('mute')) Settings.toggle('sound');
-    if (Input.pressed('crt')) Settings.toggle('crt');
     if (Input.pressed('map')) Settings.toggle('map');
     game.scene.update();
     Input.endFrame();

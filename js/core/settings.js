@@ -1,6 +1,6 @@
 'use strict';
 // Player settings, shared by the Settings screen, the pause menu and the
-// keyboard shortcuts (M, N, C). Sound and CRT are remembered between visits.
+// keyboard shortcuts (M, N). Sound is remembered between visits.
 // The minimap isn't: it switches back on at the start of every level.
 const Settings = (() => {
   const KEY = 'zombieMaze.settings.v1';
@@ -10,10 +10,9 @@ const Settings = (() => {
   const OPTIONS = [
     { key: 'map',   label: 'MINIMAP', levelOnly: true },
     { key: 'sound', label: 'SOUND' },
-    { key: 'crt',   label: 'CRT FILTER' },
   ];
 
-  const values = { map: true, sound: true, crt: true, ...loadJson(KEY, {}) };
+  const values = { map: true, sound: true, ...loadJson(KEY, {}) };
   const listeners = [];
 
   function set(key, value) {
