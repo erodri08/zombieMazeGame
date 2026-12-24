@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy every song in assets/music/ into js/core/music-data.js.
+"""Copy every song in assets/music/ into js/audio/music-data.js.
 
 The game normally loads the .mid files directly, but a page opened straight
 from disk (double-clicking index.html) isn't allowed to read files, so it plays
@@ -9,7 +9,7 @@ the copies in music-data.js instead. Run this after adding or editing a song:
 
 Each song is named after its file: assets/music/title.mid is the "title" song.
 The game uses title and heal, one per hunter (shark, snake, bloodman, alien), and
-one per level, named after its theme (see LEVELS in js/core/config.js): grass,
+one per level, named after its theme (see LEVELS in js/data/levels.js): grass,
 sand, mud and so on.
 It only uses Python's standard library.
 """
@@ -18,7 +18,7 @@ import os
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 MUSIC = os.path.join(ROOT, 'assets', 'music')
-OUT = os.path.join(ROOT, 'js', 'core', 'music-data.js')
+OUT = os.path.join(ROOT, 'js', 'audio', 'music-data.js')
 
 songs = sorted(f for f in os.listdir(MUSIC) if f.lower().endswith(('.mid', '.midi')))
 lines = [

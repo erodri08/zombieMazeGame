@@ -1,19 +1,12 @@
 'use strict';
-// =============================================================================
-//  UI drawing helpers: retro window panels, the status bar, the minimap and
-//  the "this way!" arrows that point at off-screen objectives.
-// =============================================================================
+// UI drawing helpers: retro window panels, the status bar, the minimap and
+// the "this way!" arrows that point at off-screen objectives.
 const Hud = (() => {
 
   const OVERLAY_ALPHA = 0.75;
-  let layer = null;
+  const layer = makeCanvas(VIEW_W, VIEW_H);
   /** Draw something over the maze, but see-through, so keys behind it still show. `paint` gets the context to draw on. */
   function seeThrough(ctx, paint) {
-    if (!layer) {
-      layer = document.createElement('canvas');
-      layer.width = VIEW_W;
-      layer.height = VIEW_H;
-    }
     const g = layer.getContext('2d');
     g.clearRect(0, 0, VIEW_W, VIEW_H);
     paint(g);
@@ -70,7 +63,7 @@ const Hud = (() => {
 
     const ox = 11 + slots * 9;
     if (objectiveIcon) ctx.drawImage(objectiveIcon, ox, 4);
-    PixelFont.draw(ctx, objective, objectiveIcon ? ox + 11 : ox, 5, { color: objectiveColor || UI.white });
+    PixelFont.draw(ctx, objective, objectiveIcon ? ox + 11 : ox, 5, { color: objectiveColor });
 
     PixelFont.draw(ctx, stage, VIEW_W - 64, 5, { color: UI.grey, align: 'right' });
     ctx.drawImage(Sprites.sheet.themeIcon[theme], VIEW_W - 58, 4);
@@ -78,7 +71,7 @@ const Hud = (() => {
   }
 
   /** One pixel per tile. Shows only where you've walked (and the walls beside it). */
-  function minimap(ctx, level, player, items, frame, zombies = []) {
+  function minimap(ctx, level, player, items, frame, zombies) {
     const x0 = VIEW_W - level.w - 5;
     const y0 = HUD_H + 4;
     ctx.globalAlpha = 0.45;

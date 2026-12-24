@@ -1,12 +1,10 @@
 'use strict';
-// =============================================================================
-//  The last room of the game: the lab, where the fourteen pieces become the cure.
-//  Zombies come for you as soon as you walk in, so shut the door (its switch is
-//  just inside), load the pieces into the machine, start it and wait. It only
-//  runs with the door shut.
+// The last room of the game: the lab, where the fourteen pieces become the cure.
+// Zombies come for you as soon as you walk in, so shut the door (its switch is
+// just inside), load the pieces into the machine, start it and wait. It only
+// runs with the door shut.
 //
-//  state: 'empty' -> 'loading' -> 'loaded' -> 'mixing' -> 'done'
-// =============================================================================
+// state: 'empty' -> 'loading' -> 'loaded' -> 'mixing' -> 'done'
 /** Where piece `i` sits on the machine sprite: a rack of seven (four over three) each side of the tank. */
 function machineSocket(i) {
   const k = i % 7;

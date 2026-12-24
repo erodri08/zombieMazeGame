@@ -1,10 +1,8 @@
 'use strict';
-// =============================================================================
-//  The city train. It runs back and forth along the level's track (see
-//  Level.layTrack), passing through any tunnels, with a pause between trips.
-//  Being hit by the front hurts. Walking into its side puts you aboard, in the
-//  last carriage, until you hop off or the line ends.
-// =============================================================================
+// The city train. It runs back and forth along the level's track (see
+// Level.layTrack), passing through any tunnels, with a pause between trips.
+// Being hit by the front hurts. Walking into its side puts you aboard, in the
+// last carriage, until you hop off or the line ends.
 class Train {
   constructor(track) {
     this.track = track;

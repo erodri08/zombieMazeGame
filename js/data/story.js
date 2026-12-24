@@ -1,9 +1,8 @@
 'use strict';
-// =============================================================================
-//  The story: the opening text, the note and piece of the cure found at the end
-//  of each level (keyed by the level's theme), the instructions on the table in
-//  the final lab, and the ending. Edit the words here; blank lines are "\n\n".
-// =============================================================================
+// The story: the opening text, the note and piece of the cure found at the end
+// of each level (keyed by the level's theme), the instructions on the table in
+// the final lab, and the ending. Edit the words here; blank lines are "\n\n".
+
 const STORY = 'A DISEASE HAS SPREAD RAPIDLY ACROSS THE WORLD, TURNING PEOPLE INTO ZOMBIES. ' +
   'YOU ARE THE ONLY ONE WHO IS IMMUNE.\n\n' +
   'BEFORE THE DISEASE FULLY SPREAD, THERE WERE RUMOURS OF SCIENTISTS WORKING ON A CURE, ' +
@@ -11,9 +10,9 @@ const STORY = 'A DISEASE HAS SPREAD RAPIDLY ACROSS THE WORLD, TURNING PEOPLE INT
   'ALONE, YOU TRAVEL THE WORLD IN SEARCH OF THE CURE.';
 
 // Fourteen scientists, fourteen nations, fourteen pieces, and nobody would share.
-// The levels are named after the nations (LEVELS in config.js). A long note runs onto
+// The levels are named after the nations (see levels.js). A long note runs onto
 // more pages, splitting between paragraphs.
-//   colour: of the piece's vial (what each scientist looks like is in gfx/doctors.js)
+//   colour: of the piece's vial (what each scientist looks like is in art/doctors.js)
 const NOTES = {
   grass: { doctor: 'DR. ROSA FERN', nation: 'GREENHOLD', day: 3, piece: 'ROOT EXTRACT', colour: '#7ae05a',
     text: 'I FEAR THIS NEW VIRUS WILL BECOME FAR MORE SEVERE IN THE COMING WEEKS. MANY OF MY COLLEAGUES DISMISS MY PREDICTIONS. THEY WILL ONLY AGREE WITH ME ONCE IT IS TOO LATE.\n\n' +

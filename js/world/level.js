@@ -1,14 +1,12 @@
 'use strict';
-// =============================================================================
-//  Level: the tile grid for one attempt at a level, plus everything placed in
-//  it (gates, keys, hearts, zombie spawns, doors and switches, wind jets,
-//  portals, the train line, the lab room, safe mats, floor decorations) and
-//  which tiles the player has walked on.
+// Level: the tile grid for one attempt at a level, plus everything placed in
+// it (gates, keys, hearts, zombie spawns, doors and switches, wind jets,
+// portals, the train line, the lab room, safe mats, floor decorations) and
+// which tiles the player has walked on.
 //
-//  Every tile belongs to a zone. Normal levels have one zone; the final level
-//  has one per theme, and each zone's tiles, zombies and hazards follow its
-//  theme.
-// =============================================================================
+// Every tile belongs to a zone. Normal levels have one zone; the final level
+// has one per theme, and each zone's tiles, zombies and hazards follow its
+// theme.
 class Level {
   constructor(index) {
     const cfg = LEVELS[index];
@@ -205,12 +203,10 @@ class Level {
       connectCells(this.grid, this.w, this.cols, this.rows, from, rng, [o.y * this.w + o.x]);
       walled.push(o);
     }
-    options.length = 0;
-    options.push(...walled);
     const jet = awayFrom
-      ? options.reduce((best, o) => (Math.abs(o.fx - awayFrom.tx) + Math.abs(o.fy - awayFrom.ty) >
+      ? walled.reduce((best, o) => (Math.abs(o.fx - awayFrom.tx) + Math.abs(o.fy - awayFrom.ty) >
           Math.abs(best.fx - awayFrom.tx) + Math.abs(best.fy - awayFrom.ty) ? o : best))
-      : rng.pick(options);
+      : rng.pick(walled);
     jet.phase = rng.int(JET_ON + JET_OFF);
     return jet;
   }
@@ -220,11 +216,11 @@ class Level {
     const L = FINAL_LAYOUT;
     const zones = L.zones.map((z, i) => {
       const cols = z.cols || L.blockCols, rows = z.rows || L.blockRows;
-      return Object.assign({}, z, {
-        index: i, cols, rows,
+      return {
+        ...z, index: i, cols, rows,
         x0: z.bx * (L.blockCols + L.gap),
         y0: z.by * (L.blockRows + L.gap) + Math.floor((L.blockRows - rows) / 2),
-      });
+      };
     });
     const cols = Math.max(...zones.map((z) => z.x0 + z.cols));
     const rows = Math.max(...zones.map((z) => z.y0 + z.rows));
@@ -400,13 +396,13 @@ class Level {
     const lab = cfg.final ? this.zones.length - 1 : -1;
     const deadEnds = open.filter((c) => c.deadEnd && c.d >= 6 && c.zone !== lab);
     const anyFar = open.filter((c) => c.d >= 6 && c.zone !== lab);
-    // The walled-off area (WINDSWEPT) gets one of the keys and one of the hearts.
+    // The walled-off area gets one of the keys and one of the hearts.
     const hidden = secretCells.length ? 1 : 0;
     const hiddenPick = () => spreadPick(secretCells, hidden, reserved, rng);
 
     this.cure = null; // the final level's machine makes it (see lab.js)
     const asItem = (c) => ({ x: c.x, y: c.y, taken: false });
-    const keyCount = (cfg.keys || 0) - hidden;
+    const keyCount = cfg.keys - hidden;
     let keyCells;
     if (cfg.final) {
       // One key in each zone before the lab.
@@ -510,7 +506,7 @@ class Level {
   }
 
   /**
-   * ZAPPED: insulated mats scattered so that every floor tile is at most
+   * Electric: insulated mats scattered so that every floor tile is at most
    * SAFE_SPACING steps from one. Standing on one protects you from the surge.
    */
   placeSafeTiles(rng) {
@@ -575,10 +571,11 @@ class Level {
     if (this.exit && this.exit.x === tx && this.exit.y === ty) return this.exit;
     return null;
   }
-  doorAt(tx, ty) { return this.doors.find((d) => d.x === tx && d.y === ty) || null; }
-  switchAt(tx, ty) { return this.doors.find((d) => d.switch && d.switch.x === tx && d.switch.y === ty) || null; }
-  jetAt(tx, ty) { return this.jets ? this.jets.find((j) => j.x === tx && j.y === ty) || null : null; }
-  jetFrom(tx, ty) { return this.jets ? this.jets.find((j) => j.fx === tx && j.fy === ty) || null : null; }
+  doorAt(tx, ty) { return this.doors.find((d) => d.x === tx && d.y === ty); }
+  switchAt(tx, ty) { return this.doors.find((d) => d.switch && d.switch.x === tx && d.switch.y === ty); }
+  jetAt(tx, ty) { return this.jets.find((j) => j.x === tx && j.y === ty); }
+  /** The jet that blows you if you stand on this tile. */
+  jetFrom(tx, ty) { return this.jets.find((j) => j.fx === tx && j.fy === ty); }
   /** The portal pair with an end on this tile, and where it leads: {portal, to}, or null. */
   portalAt(tx, ty) {
     for (const portal of this.portals) {
@@ -603,7 +600,7 @@ class Level {
     return out;
   }
 
-  /** Is this floor electrified by the surge? (ZAPPED, and the final level's electric section.) */
+  /** Is this floor electrified by the surge? (Voltheim, and the final level's electric section.) */
   surgeAt(tx, ty) { return !!this.cfg.surge && this.themeNameAt(tx, ty) === 'electric'; }
   safeAt(tx, ty) { return !!this.safe && this.inBounds(tx, ty) && this.safe[ty * this.w + tx] === 1; }
 

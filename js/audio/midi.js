@@ -1,19 +1,17 @@
 'use strict';
-// =============================================================================
-//  A small reader for standard MIDI files (.mid), used for the game's music
-//  in assets/music/. It turns a file into a list of notes the chiptune synth
-//  in audio.js can play:
+// A small reader for standard MIDI files (.mid), used for the game's music
+// in assets/music/. It turns a file into a list of notes the chiptune synth
+// in audio.js can play:
 //
 //    { ppq, bpm, loopTicks, notes: [{ tick, length, note, velocity, part }] }
 //
-//  Each track's name picks its sound: "Flute", "Bass 2" and so on (see
-//  NAMED_PARTS below, and PARTS in audio.js for how each one sounds). MIDI
-//  channel 10 is always drums. Tracks with any other name: the first is the
-//  lead, and the rest play as bass.
+// Each track's name picks its sound: "Flute", "Bass 2" and so on (see
+// NAMED_PARTS below, and PARTS in audio.js for how each one sounds). MIDI
+// channel 10 is always drums. Tracks with any other name: the first is the
+// lead, and the rest play as bass.
 //
-//  The song loops after its last bar (rounded up to a whole bar), and plays at
-//  its first tempo marking. Tempo changes later in the file are ignored.
-// =============================================================================
+// The song loops after its last bar (rounded up to a whole bar), and plays at
+// its first tempo marking. Tempo changes later in the file are ignored.
 const Midi = (() => {
   // A track plays the first of these found in its name.
   const NAMED_PARTS = ['drum', 'sub', 'bass', 'lead', 'melody', 'pulse', 'reed', 'saw', 'fuzz', 'guitar', 'goo', 'deep', 'flute', 'glass', 'metal', 'bell', 'far', 'organ'];

@@ -22,35 +22,57 @@
 
   <!-- Plain scripts (not modules) so the game runs straight from the file system.
        They share globals, so order matters: each file only uses ones loaded above it. -->
-  <!-- core: settings, saving, sound and input -->
-  <script src="js/core/config.js"></script>
-  <script src="js/core/story.js"></script>
+  <!-- data: tuning numbers, themes, levels and the story -->
+  <script src="js/data/config.js"></script>
+  <script src="js/data/themes.js"></script>
+  <script src="js/data/levels.js"></script>
+  <script src="js/data/story.js"></script>
+  <!-- core: helpers, saving, settings and input -->
+  <script src="js/core/util.js"></script>
   <script src="js/core/storage.js"></script>
-  <script src="js/core/midi.js"></script>
-  <script src="js/core/music-data.js"></script>
-  <script src="js/core/audio.js"></script>
+  <script src="js/core/settings.js"></script>
   <script src="js/core/input.js"></script>
   <script src="js/core/touch.js"></script>
-  <script src="js/core/settings.js"></script>
-  <!-- world: maze generation, levels and everything in them -->
-  <script src="js/world/maze.js"></script>
-  <script src="js/world/level.js"></script>
-  <script src="js/world/entities.js"></script>
-  <script src="js/world/hazards.js"></script>
-  <script src="js/world/train.js"></script>
-  <script src="js/world/lab.js"></script>
+  <!-- audio -->
+  <script src="js/audio/midi.js"></script>
+  <script src="js/audio/music-data.js"></script>
+  <script src="js/audio/audio.js"></script>
+  <!-- art: sprites as text -->
+  <script src="js/art/people.js"></script>
+  <script src="js/art/costumes.js"></script>
+  <script src="js/art/doctors.js"></script>
+  <script src="js/art/hunters.js"></script>
+  <script src="js/art/items.js"></script>
+  <script src="js/art/decor.js"></script>
   <!-- gfx: drawing -->
   <script src="js/gfx/font.js"></script>
-  <script src="js/gfx/costumes.js"></script>
-  <script src="js/gfx/doctors.js"></script>
+  <script src="js/gfx/tiles.js"></script>
   <script src="js/gfx/sprites.js"></script>
   <script src="js/gfx/lighting.js"></script>
   <script src="js/gfx/hud.js"></script>
+  <!-- world: mazes and everything in them -->
+  <script src="js/world/maze.js"></script>
+  <script src="js/world/level.js"></script>
+  <script src="js/world/player.js"></script>
+  <script src="js/world/zombies.js"></script>
+  <script src="js/world/hunters.js"></script>
+  <script src="js/world/effects.js"></script>
+  <script src="js/world/hazards.js"></script>
+  <script src="js/world/weather.js"></script>
+  <script src="js/world/ambience.js"></script>
+  <script src="js/world/train.js"></script>
+  <script src="js/world/lab.js"></script>
   <!-- scenes: the screens of the game -->
+  <script src="js/scenes/menu.js"></script>
+  <script src="js/scenes/title.js"></script>
+  <script src="js/scenes/story-screens.js"></script>
+  <script src="js/scenes/settings-screens.js"></script>
+  <script src="js/scenes/level-select.js"></script>
+  <script src="js/scenes/briefing.js"></script>
+  <script src="js/scenes/play-view.js"></script>
   <script src="js/scenes/play.js"></script>
-  <script src="js/scenes/menus.js"></script>
-  <script src="js/scenes/levels.js"></script>
-  <script src="js/scenes/cutscene.js"></script>
+  <script src="js/scenes/results.js"></script>
+  <script src="js/scenes/cutscenes.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

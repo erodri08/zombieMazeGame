@@ -1,12 +1,9 @@
 'use strict';
-// =============================================================================
-//  Player settings, shared by the Settings screen, the pause menu and the
-//  keyboard shortcuts (M, N, C). Sound and CRT are remembered between visits.
-//  The minimap isn't: it switches back on at the start of every level.
-// =============================================================================
+// Player settings, shared by the Settings screen, the pause menu and the
+// keyboard shortcuts (M, N, C). Sound and CRT are remembered between visits.
+// The minimap isn't: it switches back on at the start of every level.
 const Settings = (() => {
   const KEY = 'zombieMaze.settings.v1';
-  const SAVED = ['sound', 'crt'];
 
   // Menu order and labels. `levelOnly` options appear in the pause menu but
   // not on the title's Settings screen.
@@ -16,23 +13,13 @@ const Settings = (() => {
     { key: 'crt',   label: 'CRT FILTER' },
   ];
 
-  const values = { map: true, sound: true, crt: true };
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-    for (const k of SAVED) if (typeof saved[k] === 'boolean') values[k] = saved[k];
-  } catch { /* storage blocked: use defaults */ }
-
+  const values = { map: true, sound: true, crt: true, ...loadJson(KEY, {}) };
   const listeners = [];
-
-  function save() {
-    const out = {};
-    for (const k of SAVED) out[k] = values[k];
-    try { localStorage.setItem(KEY, JSON.stringify(out)); } catch { /* ignore */ }
-  }
 
   function set(key, value) {
     values[key] = value;
-    save();
+    const { map, ...saved } = values;
+    saveJson(KEY, saved);
     listeners.forEach((fn) => fn(key, value));
   }
 
@@ -54,11 +41,9 @@ const Settings = (() => {
   };
 })();
 
-// =============================================================================
-//  Debug mode (Settings > DEBUG): a testing aid. While it's on, every level is
-//  unlocked, and levels are played with these switches. Times from a debug run
-//  aren't saved and don't unlock anything. Going back to the title ends it.
-// =============================================================================
+// Debug mode (Settings > DEBUG): a testing aid. While it's on, every level is
+// unlocked, and levels are played with these switches. Times from a debug run
+// aren't saved and don't unlock anything. Going back to the title ends it.
 const Debug = (() => {
   const OPTIONS = [
     { key: 'fullLight', label: 'FULL LIGHT' },    // light the whole maze instead of just the flashlight

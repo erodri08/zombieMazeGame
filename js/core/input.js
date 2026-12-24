@@ -1,9 +1,7 @@
 'use strict';
-// =============================================================================
-//  Input: keyboard, gamepad and the on-screen touch controls, mapped to
-//  abstract actions. Scenes only ever ask "is ACTION held?" or "was ACTION
-//  pressed this frame?".
-// =============================================================================
+// Input: keyboard, gamepad and the on-screen touch controls, mapped to
+// abstract actions. Scenes only ever ask "is ACTION held?" or "was ACTION
+// pressed this frame?".
 const Input = (() => {
   const KEYMAP = {
     ArrowUp: 'up', KeyW: 'up',

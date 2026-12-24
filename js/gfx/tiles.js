@@ -1,0 +1,581 @@
+'use strict';
+// Tiles drawn with code: floors and walls for every theme, gates, doors, switches, wind vents,
+// the train and its track, and the lab furniture. All of them are made once, at start-up.
+
+const Tiles = (() => {
+  /** A new picture: its canvas, its context, and a quick way to fill a rectangle on it. */
+  function blank(width = TILE, height = TILE) {
+    const c = makeCanvas(width, height), g = c.getContext('2d');
+    return { c, g, px: (x, y, w = 1, h = 1) => g.fillRect(x, y, w, h) };
+  }
+
+  function floorTile(t, seed) {
+    const { c, g, px } = blank();
+    const rng = new Rng(seed);
+    g.fillStyle = t.floor;
+    px(0, 0, TILE, TILE);
+    if (t.floorStyle === 'plain') return c; // electric: bare floor, so only the safe mats stand out
+    g.fillStyle = t.speck;
+    for (let i = 0; i < 6; i++) px(rng.int(TILE), rng.int(TILE));
+
+    switch (t.floorStyle) {
+      case 'grass': // short blades
+        for (let i = 0; i < 4; i++) px(rng.int(TILE), rng.int(TILE - 2), 1, 2);
+        break;
+      case 'ripple': { // wind-blown sand / gentle waves
+        for (const y0 of [3 + rng.int(3), 10 + rng.int(3)]) {
+          const off = rng.int(6);
+          for (let x = 0; x < TILE; x++) if ((x + off) % 6 < 3) px(x, y0 + ((x + off) % 6 === 1 ? -1 : 0));
+        }
+        break;
+      }
+      case 'puddle': // soft, uneven mud: a few low smudges rather than dark holes
+        g.fillStyle = t.lo;
+        for (let i = 0; i < 3; i++) px(rng.int(TILE - 4), rng.int(TILE - 1), 2 + rng.int(3), 1);
+        g.fillStyle = t.speck;
+        for (let i = 0; i < 2; i++) px(rng.int(TILE - 3), rng.int(TILE), 3, 1);
+        break;
+      case 'flag': // flagstones
+        g.fillStyle = t.mortar;
+        px(0, 7, TILE, 1);
+        px(3 + rng.int(10), 0, 1, 7);
+        px(3 + rng.int(10), 8, 1, 8);
+        break;
+      case 'cave': // bare rock: pebbles and hairline cracks
+        for (let i = 0; i < 3; i++) {
+          const x = rng.int(13), y = rng.int(13);
+          g.fillStyle = t.speck;
+          px(x, y, 3, 2);
+          g.fillStyle = t.mortar;
+          px(x, y + 2, 3, 1);
+        }
+        if (rng.chance(0.6)) {
+          let x = rng.int(8), y = 4 + rng.int(8);
+          for (let k = 0; k < 7; k++) { px(x, y); x++; y += rng.int(3) - 1; }
+        }
+        break;
+      case 'asphalt': { // wet tarmac with neon reflections
+        g.fillStyle = t.mortar;
+        px(rng.int(10), rng.int(TILE), 5, 1);
+        const glow = ['#5a2a5a', '#2a4a62', '#4a3070'][rng.int(3)];
+        g.fillStyle = glow;
+        const x = 2 + rng.int(9), y = 2 + rng.int(10);
+        px(x, y, 4, 1); px(x + 1, y + 2, 3, 1);
+        break;
+      }
+      case 'stars': // glass floor over deep space
+        g.fillStyle = '#101638';
+        px(0, 0, TILE, 1); px(0, 0, 1, TILE);
+        for (const colour of ['#8aa4ff', '#ffffff', '#5a6ab0']) {
+          g.fillStyle = colour;
+          if (rng.chance(0.7)) px(1 + rng.int(14), 1 + rng.int(14));
+        }
+        break;
+      case 'shine': // polished ice streaks
+        g.fillStyle = t.speck;
+        for (let i = 0; i < 2; i++) {
+          const x = rng.int(12), y = 2 + rng.int(12);
+          for (let k = 0; k < 4; k++) px(x + k, y - k);
+        }
+        break;
+      case 'molten': { // red-hot ground: cooler crust, with lava showing through
+        g.fillStyle = t.mortar;
+        for (let i = 0; i < 4; i++) px(rng.int(TILE - 4), rng.int(TILE - 1), 2 + rng.int(3), 1 + rng.int(2));
+        let x = rng.int(TILE), y = rng.int(TILE);
+        for (let k = 0; k < 11; k++) { // a glowing vein
+          g.fillStyle = k % 4 === 1 ? '#ffb03a' : '#f07a1c';
+          px(x, y);
+          x = (x + 1) % TILE;
+          y = (y + rng.int(3) - 1 + TILE) % TILE;
+        }
+        break;
+      }
+      case 'tile': { // old lab tiles: grimy, cracked, with bits missing
+        g.fillStyle = t.speck;
+        px(0, 0, TILE, 1); px(0, 8, TILE, 1); px(0, 0, 1, TILE); px(8, 0, 1, TILE);
+        g.fillStyle = '#5a6458'; // grime
+        for (let i = 0; i < 3; i++) px(rng.int(11), rng.int(TILE), 2 + rng.int(4), 1);
+        g.fillStyle = t.mortar;
+        if (seed === 23) { px(9, 9, 7, 6); px(8, 11, 1, 3); g.fillStyle = '#38443a'; px(10, 11, 4, 3); } // a missing tile
+        else if (seed !== 11) {
+          let x = 1 + rng.int(5), y = 3 + rng.int(4);
+          for (let k = 0; k < 9; k++) { px(x, y); if (rng.chance(0.7)) x++; if (rng.chance(0.7)) y++; }
+        }
+        break;
+      }
+    }
+    return c;
+  }
+
+  /**
+   * Some walls are one 64x64 picture cut into 4x4 tiles, which wraps at the
+   * edges, so stones and cracks run on from tile to tile.
+   */
+  const BIG = 4 * TILE;
+  const WALL_PICTURES = { stones: stoneWall, snowballs: snowWall, obsidian: obsidianWall, derelict: labWall };
+
+  /** Shortest distance from a to b on something that wraps every BIG pixels. */
+  const wrapped = (a, b) => ((a - b + BIG * 1.5) % BIG) - BIG / 2;
+
+  /** Paint a 64x64 picture pixel by pixel: `colourAt(x, y)`. */
+  function paintBig(colourAt) {
+    const { c, g, px } = blank(BIG, BIG);
+    for (let y = 0; y < BIG; y++) for (let x = 0; x < BIG; x++) { g.fillStyle = colourAt(x, y); px(x, y, 1, 1); }
+    return c;
+  }
+
+  /** Uneven, rounded stones, wider than tall, some with moss on top. */
+  function stoneWall(t) {
+    const rng = new Rng(7);
+    const squash = 1.3;
+    const stones = [];
+    for (const r of [6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2]) {
+      for (let tries = 0; tries < 500; tries++) {
+        const x = rng.int(BIG * 2) / 2, y = rng.int(BIG * 2) / 2;
+        if (stones.some((s) => Math.hypot(wrapped(x, s.x), wrapped(y, s.y) * squash) < r + s.r + 0.2)) continue;
+        stones.push({ x, y, r, bump: rng.float() * 6, mossy: rng.chance(0.4), shade: rng.int(3) });
+      }
+    }
+    const browns = [t.wall, '#7c5634', '#5e4026'];
+    return paintBig((x, y) => {
+      for (const s of stones) {
+        const dx = wrapped(x + 0.5, s.x), dy = wrapped(y + 0.5, s.y) * squash;
+        if (Math.hypot(dx, dy) > s.r * (1 + 0.12 * Math.sin(Math.atan2(dy, dx) * 3 + s.bump))) continue;
+        const light = -(dx * 0.6 + dy) / s.r;
+        if (s.mossy && light > 0.45 + 0.25 * Math.sin(x * 1.7 + s.bump)) return light > 0.8 ? '#6c8a3a' : '#4c6a2a';
+        if (light > 0.6) return t.hi;
+        if (light < -0.6) return t.lo;
+        return browns[s.shade];
+      }
+      return rng.chance(0.18) ? '#34481e' : t.mortar;
+    });
+  }
+
+  /** A bank of snowballs of many sizes, piled over each other with no gaps. */
+  function snowWall(t) {
+    const rng = new Rng(12);
+    const balls = []; // the first ones are on top
+    for (let tries = 0; tries < 4000; tries++) {
+      const b = { x: rng.int(BIG * 2) / 2, y: rng.int(BIG * 2) / 2, r: [6.5, 5.5, 5, 4][Math.floor(tries / 1000)] };
+      if (balls.every((o) => Math.hypot(wrapped(b.x, o.x), wrapped(b.y, o.y)) > (b.r + o.r) * 0.74)) balls.push(b);
+    }
+    return paintBig((x, y) => {
+      const at = balls.map((b) => {
+        const dx = wrapped(x + 0.5, b.x), dy = wrapped(y + 0.5, b.y);
+        return { b, dx, dy, d: Math.hypot(dx, dy) / b.r };
+      });
+      // The top ball here, or the nearest one where none quite reaches.
+      const { b, dx, dy, d } = at.find((n) => n.d <= 1) || at.reduce((m, n) => (n.d < m.d ? n : m));
+      if (d > 1 - 0.8 / b.r) return dx + dy > 0 ? '#9dbdd8' : '#c4d8e8'; // a soft rim all the way round
+      const lit = Math.hypot(dx + b.r * 0.3, dy + b.r * 0.35) / b.r; // lit from the top left
+      return lit < 0.6 ? t.hi : lit < 0.98 ? t.wall : '#cfe0ee';
+    });
+  }
+
+  /** Black volcanic glass in sharp facets, with lava glowing in some of the cracks. */
+  function obsidianWall(t) {
+    const rng = new Rng(21);
+    const facets = [];
+    for (let tries = 0; tries < 900; tries++) {
+      const f = { x: rng.int(BIG), y: rng.int(BIG), id: facets.length, shade: rng.int(3) };
+      if (facets.every((o) => Math.hypot(wrapped(f.x, o.x), wrapped(f.y, o.y)) > 8)) facets.push(f);
+    }
+    const glass = [t.wall, '#2a2236', '#15101c'];
+    return paintBig((x, y) => {
+      let a = null, b = null; // the nearest two facets
+      for (const f of facets) {
+        const dx = wrapped(x, f.x), dy = wrapped(y, f.y), n = { f, dx, dy, d: Math.hypot(dx, dy) };
+        if (!a || n.d < a.d) { b = a; a = n; } else if (!b || n.d < b.d) b = n;
+      }
+      // How far this pixel is from the crack between them.
+      const edge = (b.d * b.d - a.d * a.d) / (2 * Math.hypot(a.dx - b.dx, a.dy - b.dy));
+      if ((a.f.id + b.f.id) % 5 < 2) { // some cracks have lava in them
+        if (edge < 0.5) return '#ffb040';
+        if (edge < 1.1) return '#e8481a';
+        if (edge < 2) return '#5a1a18';
+      } else if (edge < 0.6) return t.lo;
+      if (edge < 1.6 && a.dx + a.dy < 0) return t.hi; // light catching the rim
+      return a.f.shade === 1 && (a.dx - a.dy + 72) % 9 < 1 ? t.hi : glass[a.f.shade];
+    });
+  }
+
+  /** The abandoned lab: old wall tiles, some cracked or fallen off, with grime running down. */
+  function labWall(t) {
+    const { c, g, px } = blank(BIG, BIG);
+    const rng = new Rng(9);
+    for (let y = 0; y < BIG; y += 8) {
+      for (let x = 0; x < BIG; x += 8) {
+        const state = rng.float();
+        g.fillStyle = t.lo;
+        px(x, y, 8, 8);
+        if (state < 0.1) { // fallen off: bare plaster behind
+          g.fillStyle = t.mortar; px(x, y, 7, 7);
+          g.fillStyle = '#5c6c5c'; px(x + 1, y + 2, 6, 5);
+          g.fillStyle = t.wall; px(x, y + 5, 2, 2); // a corner still hanging on
+          continue;
+        }
+        g.fillStyle = state < 0.35 ? '#bccfb8' : t.wall;
+        px(x, y, 7, 7);
+        g.fillStyle = t.hi;
+        px(x, y, 7, 1); px(x, y, 1, 7);
+        if (state > 0.8) { // cracked
+          g.fillStyle = '#6c806c';
+          let cx = x + 1 + rng.int(3);
+          for (let k = 0; k < 7; k++) { px(cx, y + k); cx = Math.min(x + 6, cx + rng.int(2)); }
+        }
+      }
+    }
+    for (let i = 0; i < 16; i++) { // drips of grime
+      const x = rng.int(BIG), y = rng.int(BIG), len = 5 + rng.int(9);
+      g.fillStyle = rng.chance(0.5) ? 'rgba(92,100,60,0.55)' : 'rgba(110,84,52,0.5)';
+      for (let k = 0; k < len; k++) px(x, (y + k) % BIG);
+      px((x + 1) % BIG, y, 1, 3);
+    }
+    return c;
+  }
+
+  const WALL_SEEDS = [5, 17, 29, 43];
+
+  /** Wall variant `v`: 0-3, or 0-15 when the theme has a 64x64 `picture`. */
+  function wallTile(t, withFace, v, picture) {
+    const seed = WALL_SEEDS[v & 3];
+    const { c, g, px } = blank();
+    const rng = new Rng(seed);
+
+    if (picture) g.drawImage(picture, -(v & 3) * TILE, -(v >> 2) * TILE);
+    else switch (t.wallStyle) {
+      case 'hedge': // leafy bush
+        g.fillStyle = t.wall;
+        px(0, 0, TILE, TILE);
+        for (let i = 0; i < 26; i++) {
+          g.fillStyle = rng.chance(0.5) ? t.hi : t.lo;
+          px(rng.int(TILE), rng.int(TILE), rng.chance(0.5) ? 2 : 1, 1);
+        }
+        g.fillStyle = t.hi;
+        for (let x = 0; x < TILE; x += 4) px(x + 1, 0, 2, 1);
+        break;
+      case 'planks': { // a beach-hut fence: upright boards in pastel paint
+        const boards = [['#f7b6cc', '#a9d6f4', '#f7b6cc', '#cdb9ee'], ['#a9d6f4', '#f7b6cc', '#fbe6b8', '#a9d6f4'],
+          ['#cdb9ee', '#a9d6f4', '#f7b6cc', '#b8e8d0'], ['#f7b6cc', '#fbe6b8', '#a9d6f4', '#f7b6cc']][v & 3];
+        boards.forEach((colour, i) => {
+          g.fillStyle = colour;
+          px(i * 4, 0, 4, TILE);
+          g.fillStyle = 'rgba(255,255,255,0.55)';
+          px(i * 4, 0, 1, TILE); px(i * 4, 0, 3, 1);
+          g.fillStyle = 'rgba(90,70,130,0.45)';
+          px(i * 4 + 3, 0, 1, TILE);
+          px(i * 4 + 1, 4); px(i * 4 + 1, 9); // nails
+          g.fillStyle = 'rgba(90,70,130,0.18)';
+          px(i * 4 + 2, rng.int(8), 1, 3 + rng.int(4)); // grain
+        });
+        break;
+      }
+      case 'castle': // big dark blocks with blood-red edges
+        g.fillStyle = t.mortar;
+        px(0, 0, TILE, TILE);
+        for (const [bx, by, bw] of [[0, 0, 9], [10, 0, 6], [0, 6, 4], [5, 6, 11], [0, 12, 9], [10, 12, 6]]) {
+          const bh = by === 12 ? 4 : 5;
+          g.fillStyle = rng.chance(0.3) ? '#300a12' : t.wall;
+          px(bx, by, bw, bh);
+          g.fillStyle = t.hi;
+          px(bx, by, bw, 1);
+          g.fillStyle = t.lo;
+          px(bx, by + bh - 1, bw, 1);
+        }
+        if (v === 2) { // a lit arched window
+          g.fillStyle = t.mortar; px(5, 1, 6, 9); px(4, 3, 8, 7);
+          g.fillStyle = '#e8701c'; px(6, 2, 4, 7); px(5, 4, 6, 5);
+          g.fillStyle = '#ffc840'; px(6, 5, 4, 3);
+          g.fillStyle = t.mortar; px(7, 2, 1, 7); px(5, 6, 6, 1);
+        } else if (v === 3) { // dead ivy
+          for (let i = 0; i < 11; i++) {
+            g.fillStyle = ['#7a121e', '#b81e2c', '#1c060a'][rng.int(3)];
+            px(rng.int(14), rng.int(10), 2, 1 + rng.int(2));
+          }
+        }
+        break;
+      case 'cave': // rough, lumpy rock
+        g.fillStyle = t.wall;
+        px(0, 0, TILE, TILE);
+        for (let i = 0; i < 7; i++) {
+          const x = rng.int(13), y = rng.int(13), w = 3 + rng.int(4), h = 2 + rng.int(3);
+          g.fillStyle = t.lo;
+          px(x, y + 1, w, h);
+          g.fillStyle = rng.chance(0.5) ? t.hi : t.wall;
+          px(x, y, w - 1, 1);
+          px(x, y, 1, h);
+        }
+        g.fillStyle = t.mortar;
+        for (let i = 0; i < 4; i++) px(rng.int(TILE), rng.int(TILE), 1, 2 + rng.int(2));
+        break;
+      case 'neon': { // a tower block at night: lit windows and glowing signs
+        g.fillStyle = t.lo;
+        px(0, 0, TILE, TILE);
+        g.fillStyle = t.wall;
+        px(0, 0, TILE, 1); px(0, 0, 1, TILE);
+        const lights = ['#171026', '#171026', '#171026', '#8a4ae0', '#ff5ac8', '#5ad8f0', '#ffd8f0'];
+        for (let y = 2; y < 14; y += 4) {
+          for (let x = 2; x < 14; x += 4) {
+            g.fillStyle = lights[rng.int(lights.length)];
+            px(x, y, 2, 2);
+          }
+        }
+        if (seed === 29) { // one tile in four carries an upright sign
+          g.fillStyle = '#120c1e';
+          px(4, 1, 8, 13);
+          g.fillStyle = '#ff5ac8';
+          px(4, 1, 8, 1); px(4, 13, 8, 1); px(4, 1, 1, 13); px(11, 1, 1, 13);
+          g.fillStyle = '#7af0ff';
+          px(6, 3, 4, 1); px(7, 3, 1, 3); px(6, 7, 4, 1); px(8, 6, 1, 3); px(6, 10, 1, 2); px(9, 10, 1, 2); px(6, 11, 4, 1);
+        }
+        break;
+      }
+      case 'block': // big cut blocks
+        g.fillStyle = t.mortar;
+        px(0, 0, TILE, TILE);
+        for (const [bx, by] of [[0, 0], [8, 0], [4, 8], [-4, 8], [12, 8]]) {
+          g.fillStyle = t.wall;
+          px(bx, by, 7, 7);
+          g.fillStyle = t.hi;
+          px(bx, by, 7, 1); px(bx, by, 1, 7);
+          g.fillStyle = t.lo;
+          px(bx + 1, by + 6, 6, 1); px(bx + 6, by + 1, 1, 6);
+        }
+        break;
+      case 'panel': // metal / lab panels
+        g.fillStyle = t.wall;
+        px(0, 0, TILE, TILE);
+        g.fillStyle = t.lo;
+        px(0, 15, TILE, 1); px(15, 0, 1, TILE); px(0, 7, TILE, 1);
+        g.fillStyle = t.hi;
+        px(0, 0, TILE, 1); px(0, 0, 1, TILE); px(0, 8, TILE, 1);
+        px(3, 3); px(12, 3); px(3, 11); px(12, 11);
+        break;
+      case 'hull': // space station: rounded plates with portholes, vents and lamps
+        g.fillStyle = t.mortar;
+        px(0, 0, TILE, TILE);
+        g.fillStyle = t.wall;
+        px(1, 0, 14, TILE); px(0, 1, TILE, 14);
+        g.fillStyle = t.hi;
+        px(2, 1, 12, 1); px(1, 2, 1, 9);
+        if (v === 0) { // porthole
+          g.fillStyle = '#9ab0d8'; px(5, 3, 6, 8); px(4, 4, 8, 6);
+          g.fillStyle = '#04060f'; px(6, 4, 4, 6); px(5, 5, 6, 4);
+          g.fillStyle = '#6ae0ff'; px(6, 5, 2, 1); px(6, 6);
+          g.fillStyle = '#ffffff'; px(9, 8);
+        } else if (v === 1) { // vent
+          g.fillStyle = t.lo;
+          for (let y = 3; y < 11; y += 2) px(4, y, 8, 1);
+        } else if (v === 2) { // lamps
+          g.fillStyle = t.lo; px(3, 5, 10, 3);
+          g.fillStyle = '#6ae0ff'; px(4, 6, 3, 1);
+          g.fillStyle = '#ff7ae0'; px(9, 6, 3, 1);
+        } else { // riveted plate
+          g.fillStyle = t.lo; px(8, 2, 1, 13);
+          g.fillStyle = '#9ab0d8'; px(4, 4); px(12, 4); px(4, 9); px(12, 9);
+        }
+        break;
+      default: // running-bond bricks: 4px courses, 8px bricks
+        g.fillStyle = t.mortar;
+        px(0, 0, TILE, TILE);
+        for (let row = 0; row < 4; row++) {
+          const y = row * 4;
+          const offset = row % 2 === 0 ? 0 : 4;
+          for (let bx = -8; bx < TILE; bx += 8) {
+            const x = bx + offset;
+            const x0 = Math.max(0, x), x1 = Math.min(TILE, x + 7);
+            if (x1 <= x0) continue;
+            g.fillStyle = t.wall;
+            px(x0, y, x1 - x0, 3);
+            g.fillStyle = t.hi;
+            px(x0, y, x1 - x0, 1);
+          }
+        }
+    }
+    if (withFace) {
+      // Darker front face where a wall meets the floor below: fake depth.
+      if (picture) { // keep the stones and cracks, in shadow
+        g.globalAlpha = 0.5;
+        g.fillStyle = t.lo;
+        px(0, TILE - 5, TILE, 5);
+        g.globalAlpha = 1;
+        return c;
+      }
+      g.fillStyle = t.lo;
+      px(0, TILE - 5, TILE, 5);
+      g.fillStyle = t.wallStyle === 'neon' ? t.hi : t.mortar; // neon strip along the shopfronts
+      px(0, TILE - 5, TILE, 1);
+      g.fillStyle = t.mortar;
+      if (t.wallStyle === 'cave') {
+        for (let x = 0; x < TILE; x += 3) px(x + rng.int(2), TILE - 4 + rng.int(3), 1, 2);
+      } else {
+        px(5, TILE - 4, 1, 4);
+        px(12, TILE - 4, 1, 4);
+      }
+    }
+    return c;
+  }
+
+  function gateTile(floor) {
+    const { c, g, px } = blank();
+    g.drawImage(floor, 0, 0);
+    for (let x = 1; x < TILE; x += 4) { // iron bars
+      g.fillStyle = '#9aa0b4';
+      px(x, 0, 2, TILE);
+      g.fillStyle = '#4a4e5e';
+      px(x + 1, 0, 1, TILE);
+    }
+    g.fillStyle = '#6a7080';
+    px(0, 2, TILE, 2);
+    px(0, 12, TILE, 2);
+    g.fillStyle = UI.black; // padlock
+    px(5, 5, 6, 7);
+    g.fillStyle = UI.yellow;
+    px(6, 8, 4, 3);
+    g.fillStyle = '#b8860b';
+    px(6, 6, 1, 2);
+    px(9, 6, 1, 2);
+    px(7, 5, 2, 1);
+    g.fillStyle = UI.black;
+    px(7, 9, 2, 1);
+    return c;
+  }
+
+  /** Crackling electric barrier (two frames so it flickers). */
+  function doorTile(floor, frame) {
+    const { c, g, px } = blank();
+    g.drawImage(floor, 0, 0);
+    g.fillStyle = '#3a3a3a';
+    px(0, 0, TILE, 2);
+    px(0, 14, TILE, 2);
+    g.fillStyle = '#f0ff40';
+    for (let x = 1 + frame * 2; x < TILE; x += 4) {
+      for (let y = 2; y < 14; y++) px(x + ((y + frame) % 4 < 2 ? 0 : 1), y, 1, 1);
+    }
+    g.fillStyle = '#ffffff';
+    px(7, 4 + frame * 4, 2, 2);
+    return c;
+  }
+
+  /** A switch box mounted on a wall (overlay). */
+  function switchOverlay(on) {
+    const { c, g, px } = blank();
+    g.fillStyle = '#20202a';
+    px(3, 2, 10, 11);
+    g.fillStyle = '#8a8a96';
+    px(4, 3, 8, 9);
+    g.fillStyle = '#3a3a44';
+    px(7, 4, 2, 7);
+    g.fillStyle = '#d0d0d8'; // lever handle
+    px(6, on ? 9 : 4, 4, 2);
+    g.fillStyle = on ? '#6ad04c' : '#e04040'; // status light
+    px(10, 4, 1, 1);
+    return c;
+  }
+
+  /** A wind vent on the side of a wall facing direction d (overlay). */
+  function jetOverlay(d) {
+    const { c, g, px } = blank();
+    const horiz = d.x !== 0;
+    const x = horiz ? (d.x > 0 ? 11 : 1) : 2, y = horiz ? 2 : (d.y > 0 ? 9 : 1);
+    const w = horiz ? 4 : 12, h = horiz ? 12 : 6;
+    g.fillStyle = '#262626';
+    px(x, y, w, h);
+    g.fillStyle = '#c4c4c4';
+    if (horiz) for (let k = 1; k < h; k += 3) px(x, y + k, w, 1);
+    else for (let k = 1; k < w; k += 3) px(x + k, y, 1, h);
+    return c;
+  }
+
+  /** The mouth of a train tunnel, set into a wall (`dir`: which side it opens on). */
+  function tunnelTile(wall, dir) {
+    const { c, g, px } = blank();
+    g.drawImage(wall, 0, 0);
+    g.fillStyle = '#ff5ac8';
+    px(dir > 0 ? 4 : 0, 0, 12, TILE);
+    g.fillStyle = '#05040a';
+    px(dir > 0 ? 6 : 0, 2, 10, TILE - 4);
+    return c;
+  }
+
+  /** Rails, drawn over the floor of the train's corridor. */
+  function railTile() {
+    const { c, g, px } = blank();
+    g.fillStyle = '#1a1722';
+    for (let x = 1; x < TILE; x += 5) px(x, 2, 2, 12);
+    g.fillStyle = '#8a86a0';
+    px(0, 4, TILE, 1);
+    px(0, 11, TILE, 1);
+    return c;
+  }
+
+  /** The whole train, facing right: a pointed nose, `cars` cars and a neon stripe. */
+  function trainSprite(cars) {
+    const carW = 32, w = cars * carW, h = 16;
+    const { c, g, px } = blank(w, h);
+    for (let i = 0; i < cars; i++) {
+      const x = i * carW, nose = i === cars - 1;
+      g.fillStyle = UI.black;
+      px(x, 1, carW - (nose ? 4 : 1), 14);
+      if (nose) { px(x + carW - 4, 3, 2, 11); px(x + carW - 2, 6, 2, 7); }
+      g.fillStyle = '#c8c4dc';
+      px(x + 1, 2, carW - (nose ? 6 : 3), 12);
+      if (nose) { px(x + carW - 5, 4, 2, 9); px(x + carW - 3, 7, 2, 5); }
+      g.fillStyle = '#8a86a4';
+      px(x + 1, 12, carW - (nose ? 5 : 3), 2);
+      g.fillStyle = '#ff3ab0';
+      px(x + 1, 10, carW - (nose ? 4 : 3), 1);
+      g.fillStyle = '#14202e'; // windows
+      for (let k = 0; k < (nose ? 2 : 3); k++) px(x + 3 + k * 9, 4, 7, 5);
+      g.fillStyle = '#7af0ff';
+      for (let k = 0; k < (nose ? 2 : 3); k++) px(x + 3 + k * 9, 4, 7, 1);
+      if (nose) { g.fillStyle = '#7af0ff'; px(x + 22, 4, 5, 4); g.fillStyle = '#fff4b0'; px(x + carW - 3, 9, 2, 2); }
+      if (i > 0) { g.fillStyle = '#2a2836'; px(x - 1, 5, 2, 7); }
+    }
+    return c;
+  }
+
+  /** The cure machine in the final lab (48x36): racks for the pieces, a glass tank and a tray. */
+  function machineSprite() {
+    const { c, g, px } = blank(48, 36);
+    const box = (x, y, w, h, fill) => { g.fillStyle = UI.black; px(x - 1, y - 1, w + 2, h + 2); g.fillStyle = fill; px(x, y, w, h); };
+    box(1, 13, 46, 21, '#8a96a8');
+    g.fillStyle = '#c8d2de'; px(1, 13, 46, 2);
+    g.fillStyle = '#5a6678'; px(1, 30, 46, 4);
+    box(15, 2, 18, 20, '#1c2c38'); // the tank
+    g.fillStyle = '#c8d2de'; px(13, 1, 22, 2); px(13, 21, 22, 2);
+    box(37, 17, 7, 6, '#101820'); // screen
+    box(19, 26, 10, 5, '#2a3440'); // tray
+    g.fillStyle = '#e04040'; px(39, 26, 3, 3); // button
+    return c;
+  }
+
+  /** The table in the final lab, with the note on it (32x20). */
+  function tableSprite() {
+    const { c, g, px } = blank(32, 20);
+    g.fillStyle = UI.black; px(0, 2, 32, 17);
+    g.fillStyle = '#a07448'; px(1, 3, 30, 9);
+    g.fillStyle = '#7a5430'; px(1, 12, 30, 2); px(2, 14, 3, 4); px(27, 14, 3, 4);
+    g.fillStyle = '#f4ecd0'; px(11, 3, 9, 8); // the note
+    g.fillStyle = '#6a6a8a'; for (let k = 0; k < 3; k++) px(12, 5 + k * 2, k === 2 ? 4 : 7, 1);
+    g.fillStyle = '#e04040'; px(24, 5, 4, 4); // a mug
+    return c;
+  }
+
+  function tilesFor(t) {
+    const floors = [11, 23, 37, 41].map((seed) => floorTile(t, seed));
+    const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
+    const variants = [...Array(picture ? 16 : 4).keys()];
+    const walls = variants.map((v) => wallTile(t, false, v, picture));
+    const faces = variants.map((v) => wallTile(t, true, v, picture));
+    return {
+      floors, walls, faces,
+      /** Which wall variant goes at (tx, ty). */
+      wallAt: picture ? (tx, ty) => (tx & 3) + 4 * (ty & 3) : (tx, ty) => (tx * 7 + ty * 13) & 3,
+      gate: gateTile(floors[0]),
+      door: [doorTile(floors[0], 0), doorTile(floors[0], 1)],
+    };
+  }
+
+  return { tilesFor, tunnelTile, switchOverlay, jetOverlay, railTile, trainSprite, machineSprite, tableSprite };
+})();

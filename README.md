@@ -97,7 +97,7 @@ cross sections, and touching one heals it. Heal everyone to win.
 
 After each of levels 1–14 a short cutscene shows the scientist who worked there, their note, and the
 piece of the cure they left behind. Each of those levels is named after its scientist's nation; the last is
-the offices of the World United Council, where the cure machine is. The words are all in `js/core/story.js`
+the offices of the World United Council, where the cure machine is. The words are all in `js/data/story.js`
 (notes too long for one page carry on to the next). Esc skips a cutscene.
 
 **Story** on the title screen replays the opening and any cutscene you've unlocked by beating its level,
@@ -187,67 +187,83 @@ zombieMazeGame/
 │                               touch controls and the "turn your phone sideways" reminder.
 │
 ├── js/
+│   ├── main.js                 Starts everything: scales the canvas to the screen, runs the game at a
+│   │                           fixed 60 updates a second, switches scenes, and shows the touch
+│   │                           controls only while a level is being played.
+│   │
+│   ├── data/                   The numbers and words to change when tinkering.
+│   │   ├── config.js           Speeds, hearts, timings, damage, and the menu colours.
+│   │   ├── themes.js           Each theme's colours, tile style and hazards.
+│   │   ├── levels.js           The 15 levels (size, seed, keys, zombies) and the final level's sections.
+│   │   └── story.js            All the story text: the opening, each scientist's note and piece of
+│   │                           the cure, the machine's instructions and the ending.
+│   │
 │   ├── core/                   Groundwork the rest of the game builds on.
-│   │   ├── config.js           Every tuning number in one place: speeds, hearts, timings, the 15
-│   │   │                       levels (size, seed, keys, zombies), the colour themes and their
-│   │   │                       hazards, and the final level's section layout.
-│   │   ├── story.js            All the story text: the opening, each scientist's note and piece of
-│   │   │                       the cure, the machine's instructions and the ending.
+│   │   ├── util.js             Small shared helpers, including the seeded random numbers.
 │   │   ├── storage.js          Saving to the browser: unlocked levels, whether the story was seen,
 │   │   │                       and each level's top-5 best times.
-│   │   ├── midi.js             Reads MIDI files: turns a song into notes for the chiptune synth.
-│   │   ├── music-data.js       GENERATED copies of the songs, used only when the game is opened
-│   │   │                       straight from disk. Rebuild with tools/embed-music.py.
-│   │   ├── audio.js            The chiptune synth (WebAudio): every sound effect, written in code,
-│   │   │                       and the music player, including the tempo speed-up.
+│   │   ├── settings.js         The minimap, sound and CRT toggles, and the debug-mode switches.
 │   │   ├── input.js            Keyboard, mouse/touch, gamepad and the touch controls, turned into
 │   │   │                       actions such as "up", "confirm" or "pause". Also picks keyboard or
 │   │   │                       touch wording for on-screen hints.
-│   │   ├── touch.js            The see-through on-screen movement pad and USE / HIDE / pause
-│   │   │                       buttons shown on phones and tablets during a level.
-│   │   └── settings.js         The minimap, sound and CRT toggles, and the debug-mode switches
-│   │                           (full light, damage, click to walk, player speed).
+│   │   └── touch.js            The see-through on-screen movement pad and USE / HIDE / pause
+│   │                           buttons shown on phones and tablets during a level.
 │   │
-│   ├── world/                  The mazes and everything in them.
-│   │   ├── maze.js             Seeded random numbers and the maze generator (so every player gets
-│   │   │                       the same mazes), including shaped mazes for the final level.
-│   │   ├── level.js            Builds one level from its config: tile grid, themed zones, keys,
-│   │   │                       hearts, exit, doors and switches, wind jets, portals, the train line,
-│   │   │                       the lab room, safe mats, decor, plus path-finding and line-of-sight checks.
-│   │   ├── entities.js         Things that move: the player (including debug click-to-walk),
-│   │   │                       zombies, the shark, bloodman, snake and alien, things zombies throw, and particles.
-│   │   ├── train.js            The city train.
-│   │   ├── lab.js              The final lab: the note, the cure machine and its steps.
-│   │   └── hazards.js          Level dangers (falling rocks, quicksand, black holes, asteroids,
-│   │                           lightning, fires, rainstorms, hauntings) and the drifting background particles that give each theme its mood.
+│   ├── audio/                  Sound and music.
+│   │   ├── midi.js             Reads MIDI files: turns a song into notes for the chiptune synth.
+│   │   ├── music-data.js       GENERATED copies of the songs, used only when the game is opened
+│   │   │                       straight from disk. Rebuild with tools/embed-music.py.
+│   │   └── audio.js            The chiptune synth (WebAudio): every sound effect, written in code,
+│   │                           and the music player, including the tempo speed-up.
+│   │
+│   ├── art/                    The pixel art, drawn as grids of text.
+│   │   ├── people.js           Zombies, the people you heal, and walking legs.
+│   │   ├── costumes.js         The player's outfit for each level.
+│   │   ├── doctors.js          The cutscene scientists and what each one wears.
+│   │   ├── hunters.js          The shark, snake, bloodman and alien saucer.
+│   │   ├── items.js            Keys, hearts, the cure, falling things and status bar icons.
+│   │   └── decor.js            Floor decorations and an icon for each theme.
 │   │
 │   ├── gfx/                    Drawing.
 │   │   ├── font.js             The hand-made 5x7 pixel font: draws text and wraps it to a width.
-│   │   ├── costumes.js         The player's outfit for each level, as text grids.
-│   │   ├── doctors.js          The cutscene scientists and what each one wears, as text grids.
-│   │   ├── sprites.js          All the other pixel art, written as text grids and turned into images at
-│   │   │                       start: themed zombies, ghosts, people, shark, bloodman, snake, alien, train, walls and floors for
-│   │   │                       every theme, hazards, decorations and icons.
+│   │   ├── tiles.js            Floors, walls, doors, switches, the train and lab furniture, drawn by code.
+│   │   ├── sprites.js          Turns the text art into images when the game starts.
 │   │   ├── lighting.js         The flashlight: which tiles you can see, shadows from walls, extra
 │   │   │                       light from fires and lightning, and the dithered darkness.
 │   │   └── hud.js              On-screen info: hearts, keys and timer bar, minimap, edge arrows and
 │   │                           the invisibility meter.
 │   │
-│   ├── scenes/                 Each screen of the game is a "scene" with update() and draw().
-│   │   ├── play.js             The game itself: one attempt at a level, movement, hazards, damage,
-│   │   │                       pickups, the shark/bloodman/snake/alien, sunset, portals, switches, the pause menu and drawing the maze.
-│   │   ├── menus.js            The title screen (pixel fade-in, theme parade), story, settings, debug.
-│   │   ├── cutscene.js         The still-picture cutscenes and notes after each level, the note in
-│   │   │                       the lab, and the ending.
-│   │   └── levels.js           Level select, the How to Play briefing before each level, Game Over,
-│   │                           and the results screen with initials entry and best times.
+│   ├── world/                  The mazes and everything in them.
+│   │   ├── maze.js             The maze generator, including shaped mazes for the final level.
+│   │   ├── level.js            Builds one level from its config: tile grid, themed zones, keys,
+│   │   │                       hearts, exit, doors and switches, wind jets, portals, the train line,
+│   │   │                       the lab room, safe mats, decor, plus path-finding and line-of-sight checks.
+│   │   ├── player.js           Walking, invisibility and wind flights (and debug click-to-walk).
+│   │   ├── zombies.js          Zombies and ghosts, and the things some of them throw.
+│   │   ├── hunters.js          How the shark, bloodman, snake and alien chase you.
+│   │   ├── hazards.js          Falling rocks, quicksand, black holes, lightning, fires and asteroids.
+│   │   ├── weather.js          Rainstorms, meteor showers and hauntings.
+│   │   ├── ambience.js         Drifting background particles that give each theme its mood.
+│   │   ├── effects.js          Bursts of particles and floating words.
+│   │   ├── train.js            The city train.
+│   │   └── lab.js              The final lab: the note, the cure machine and its steps.
 │   │
-│   └── main.js                 Starts everything: scales the canvas to the screen, runs the game at a
-│                               fixed 60 updates a second, switches scenes, and shows the touch
-│                               controls only while a level is being played.
+│   └── scenes/                 Each screen of the game is a "scene" with update() and draw().
+│       ├── menu.js             Shared by the menus: lists, buttons, backgrounds and typed-out text.
+│       ├── title.js            The title screen (pixel fade-in, theme parade).
+│       ├── story-screens.js    The opening story, and the menu that replays cutscenes.
+│       ├── settings-screens.js Settings, and the debug switches.
+│       ├── level-select.js     Choosing a level.
+│       ├── briefing.js         How to Play, shown before each level.
+│       ├── play.js             The game itself, one attempt at a level: pickups, damage, hazards,
+│       │                       hunters, portals, switches and the pause menu.
+│       ├── play-view.js        Draws what play.js is doing: the maze, items, overlays and hints.
+│       ├── results.js          Game Over, and the results screen with initials and best times.
+│       └── cutscenes.js        The still-picture cutscenes and notes after each level, the note in
+│                               the lab, and the ending.
 │
 └── tools/                      Helper scripts; the game itself never runs these.
-    ├── embed-music.py          Copies the songs into js/core/music-data.js after you edit them.
+    ├── embed-music.py          Copies the songs into js/audio/music-data.js after you edit them.
     └── make-icons.py           Redraws the icons in assets/icons/.
 ```
 
@@ -282,7 +298,7 @@ and save it back under the same name.
 - **Parts:** a word in each MIDI track's name picks its sound: **Lead** (or Melody), **Bass**, **Sub** (deep bass),
   **Pulse** (short and thin), **Reed**, **Saw** (synth), **Fuzz** (electric guitar), **Guitar** (twangy), **Goo**,
   **Deep** (underwater), **Flute**, **Glass**, **Metal** (clanging), **Bell**, **Organ** or **Far** (distant organ). How each one sounds is
-  set in `PARTS` in `js/core/audio.js`.
+  set in `PARTS` in `js/audio/audio.js`.
   - **Drums** (MIDI channel 10, or a track named Drums): kick on notes up to 36, snare/clap on 37-40,
     toms on 41, 43, 45 and 47, bongos and congas on 60-64, and hi-hat/cymbal on the rest (46 and 49 ring longer)
   - Tracks with other names: the first plays as the lead and the rest as bass.
@@ -293,20 +309,20 @@ and save it back under the same name.
 **After editing, run** `python3 tools/embed-music.py`. On GitHub Pages or a local server the game
 reads the `.mid` files directly, so your change is heard straight away. A page opened by
 double-clicking `index.html` isn't allowed to read files, so it plays the copies in
-`js/core/music-data.js`, which this command updates.
+`js/audio/music-data.js`, which this command updates.
 
-Sound effects (pickups, hits, wind and so on) are still written in code in `js/core/audio.js`,
+Sound effects (pickups, hits, wind and so on) are still written in code in `js/audio/audio.js`,
 because they rely on pitch slides and noise that MIDI can't express well.
 
 ### Notes for tinkering
 
-- **Levels are generated from a fixed seed** in `LEVELS` (`js/core/config.js`), so everyone plays the
+- **Levels are generated from a fixed seed** in `LEVELS` (`js/data/levels.js`), so everyone plays the
   same mazes and every one is guaranteed solvable. Change `seed`, `cols`, `rows` or `braid` to get
   a new layout. A higher `braid` means more loops and fewer dead ends, so the level is easier.
-- Each level picks a theme from `THEMES`, which sets its colours, zombies and hazards
+- Each level picks a theme from `THEMES` (`js/data/themes.js`), which sets its colours, zombies and hazards
   (`fall`, `shoot`, `hunter`, `rain`, `fires`, `jets`, `portals`, `meteors`, `ghost`, `haunted`, `noMemory`). The final level's sections are in `FINAL_LAYOUT`.
-- Difficulty is all in `config.js`: zombie speed, how far zombies can see you (`aggro`),
-  flashlight radius (`light`), hazard frequency (`hazardEvery`), keys, and hearts.
+- Difficulty: each level's zombies, how far they can see you (`aggro`), flashlight radius (`light`),
+  hazard frequency (`hazardEvery`) and keys are in `levels.js`. Speeds, damage and hearts are in `config.js`.
 - The game runs at a fixed 60 updates per second, whatever the monitor's refresh rate.
 - Progress and best times live in the browser's `localStorage`.
 - Open `index.html?unlock` to play any level without beating the ones before it.

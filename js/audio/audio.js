@@ -1,11 +1,9 @@
 'use strict';
-// =============================================================================
-//  Chiptune sound, synthesised with WebAudio square, triangle and noise
-//  channels. Sound effects are written in code below; songs are MIDI files in
-//  assets/music/, read by midi.js and played on the same chiptune channels.
-//  Browsers block audio until the first key press, so call Sound.unlock()
-//  from an input handler.
-// =============================================================================
+// Chiptune sound, synthesised with WebAudio square, triangle and noise
+// channels. Sound effects are written in code below; songs are MIDI files in
+// assets/music/, read by midi.js and played on the same chiptune channels.
+// Browsers block audio until the first key press, so call Sound.unlock()
+// from an input handler.
 const Sound = (() => {
   let ctx = null;
   let master = null;
@@ -83,7 +81,7 @@ const Sound = (() => {
     heart:   () => arp([72, 76, 79, 84], 0.05, { type: 'triangle', vol: 0.25 }),
     gate:    () => arp([60, 64, 67, 72, 76], 0.08, { vol: 0.12 }),
     cure:    () => arp([60, 64, 67, 72, 67, 72, 76, 79, 84], 0.07, { vol: 0.12 }),
-    heal:    () => { arp([79, 84, 91], 0.05, { type: 'triangle', vol: 0.25 }); },
+    heal:    () => arp([79, 84, 91], 0.05, { type: 'triangle', vol: 0.25 }),
     hurt:    () => { tone(220, 0.25, { slide: -160, vol: 0.18 }); noise(0.15, { vol: 0.15 }); },
     rock:    () => { noise(0.35, { vol: 0.35, filter: 500 }); tone(90, 0.2, { type: 'triangle', slide: -50, vol: 0.3 }); },
     death:   () => arp([67, 63, 60, 55, 51, 48], 0.12, { vol: 0.14 }),
@@ -133,7 +131,6 @@ const Sound = (() => {
   // Pages, a local server) load the files directly; a page opened straight
   // from disk can't, so it uses the copies embedded in music-data.js instead.
   // Run tools/embed-music.py after editing to refresh those copies.
-  const SONG_NAMES = Object.keys(typeof MUSIC_FILES === 'object' ? MUSIC_FILES : {});
   const SONGS = {};
 
   async function loadSong(name) {
@@ -147,10 +144,8 @@ const Sound = (() => {
     }
     SONGS[name] = Midi.parse(Midi.fromBase64(MUSIC_FILES[name]));
   }
-  if (typeof fetch === 'function') {
-    Promise.all(SONG_NAMES.map((n) => loadSong(n).catch((e) => console.warn(`Song "${n}" failed to load:`, e))))
-      .then(() => { if (pendingSong && !song) playSong(pendingSong); });
-  }
+  Promise.all(Object.keys(MUSIC_FILES).map((n) => loadSong(n).catch((e) => console.warn(`Song "${n}" failed to load:`, e))))
+    .then(() => { if (pendingSong && !song) playSong(pendingSong); });
 
   // How each part sounds (a track's name picks one: see midi.js). Velocity 100 plays at `vol`.
   // Like an old console, they're simple waves: triangle, square, saw and thin "pulse" waves.
@@ -311,5 +306,5 @@ const Sound = (() => {
     pendingSong = null;
   }
 
-  return { unlock, sfx, playSong, stopSong, setMuted, setTempo, get muted() { return muted; } };
+  return { unlock, sfx, playSong, stopSong, setMuted, setTempo };
 })();

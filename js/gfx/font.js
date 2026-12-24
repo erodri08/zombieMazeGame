@@ -1,9 +1,7 @@
 'use strict';
-// =============================================================================
-//  5x7 bitmap font. Each glyph is 7 rows of 5 bits (MSB = leftmost pixel).
-//  Glyphs are rasterised once per colour and cached, so drawing text is just
-//  a handful of drawImage calls.
-// =============================================================================
+// 5x7 bitmap font. Each glyph is 7 rows of 5 bits (MSB = leftmost pixel).
+// Glyphs are rasterised once per colour and cached, so drawing text is just
+// a handful of drawImage calls.
 const PixelFont = (() => {
   const GLYPHS = {
     'A': [0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
@@ -56,18 +54,11 @@ const PixelFont = (() => {
     ')': [0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08],
     '<': [0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02],
     '>': [0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08],
-    '=': [0, 0, 0x1F, 0, 0x1F, 0, 0],
-    '#': [0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A],
-    '_': [0, 0, 0, 0, 0, 0, 0x1F],
-    '*': [0, 0x04, 0x15, 0x0E, 0x15, 0x04, 0],
-    '%': [0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03],
     '→': [0, 0x04, 0x02, 0x1F, 0x02, 0x04, 0],
     '←': [0, 0x04, 0x08, 0x1F, 0x08, 0x04, 0],
     '↑': [0x04, 0x0E, 0x15, 0x04, 0x04, 0x04, 0x04],
     '↓': [0x04, 0x04, 0x04, 0x04, 0x15, 0x0E, 0x04],
-    "'": [0x04, 0x04, 0x08, 0, 0, 0, 0],
     '♥': [0, 0x0A, 0x1F, 0x1F, 0x0E, 0x04, 0],
-    '©': [0x0E, 0x11, 0x17, 0x19, 0x17, 0x11, 0x0E],
   };
 
   const GLYPH_W = 5;
@@ -81,9 +72,7 @@ const PixelFont = (() => {
     let canvas = cache.get(key);
     if (canvas) return canvas;
     const rows = GLYPHS[ch] || GLYPHS['?'];
-    canvas = document.createElement('canvas');
-    canvas.width = GLYPH_W;
-    canvas.height = GLYPH_H;
+    canvas = makeCanvas(GLYPH_W, GLYPH_H);
     const g = canvas.getContext('2d');
     g.fillStyle = color;
     for (let y = 0; y < GLYPH_H; y++) {
@@ -131,8 +120,8 @@ const PixelFont = (() => {
   }
 
   /** Split text into lines no wider than maxWidth px. '\n' forces a break. */
-  function wrap(text, maxWidth, scale = 1) {
-    const maxChars = Math.max(1, Math.floor((maxWidth / scale + 1) / ADVANCE));
+  function wrap(text, maxWidth) {
+    const maxChars = Math.floor((maxWidth + 1) / ADVANCE);
     const lines = [];
     for (const para of String(text).toUpperCase().split('\n')) {
       let line = '';
@@ -146,5 +135,5 @@ const PixelFont = (() => {
     return lines;
   }
 
-  return { draw, measure, wrap, HEIGHT: GLYPH_H, ADVANCE };
+  return { draw, measure, wrap };
 })();

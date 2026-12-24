@@ -1,8 +1,6 @@
 'use strict';
-// =============================================================================
-//  Saved progress (which levels are unlocked) and a best-times table for each
-//  level, kept in the browser's localStorage.
-// =============================================================================
+// Saved progress (which levels are unlocked) and a best-times table for each
+// level, kept in the browser's localStorage.
 function loadJson(key, fallback) {
   try {
     const value = JSON.parse(localStorage.getItem(key));
@@ -50,8 +48,7 @@ const LevelScores = (() => {
   const data = loadJson(KEY, {});
 
   function list(index) {
-    const l = data[LEVELS[index].theme];
-    return Array.isArray(l) ? l.filter((s) => typeof s.ms === 'number') : [];
+    return data[LEVELS[index].theme] || [];
   }
 
   /** Where a time would land (0-based), or -1 if it doesn't make the table. */
@@ -62,10 +59,8 @@ const LevelScores = (() => {
 
   /** Adds the time and returns its rank. */
   function add(index, name, ms) {
-    const l = list(index);
-    l.push({ name, ms });
-    l.sort((a, b) => a.ms - b.ms);
-    const top = (data[LEVELS[index].theme] = l.slice(0, MAX));
+    const top = [...list(index), { name, ms }].sort((a, b) => a.ms - b.ms).slice(0, MAX);
+    data[LEVELS[index].theme] = top;
     saveJson(KEY, data);
     saveJson(NAME_KEY, { name });
     return top.findIndex((s) => s.name === name && s.ms === ms);
@@ -73,8 +68,7 @@ const LevelScores = (() => {
 
   /** The initials entered last time, to start from. */
   function lastName() {
-    const { name } = loadJson(NAME_KEY, {});
-    return /^[A-Z.-]{3}$/.test(name) ? name : 'AAA';
+    return loadJson(NAME_KEY, {}).name || 'AAA';
   }
 
   return { list, rankFor, add, lastName, best: (index) => list(index)[0] || null, MAX };

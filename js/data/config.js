@@ -1,0 +1,119 @@
+'use strict';
+// The tuning numbers: speeds, timings, damage and so on, plus the shared UI colours.
+
+// Internal (native) resolution. The canvas is scaled up with crisp pixels.
+const VIEW_W = 384;
+const VIEW_H = 216;
+const TILE   = 16;
+const HUD_H  = 16;          // top status bar; the world is drawn below it
+
+const STEP_MS = 1000 / 60;  // fixed simulation step
+
+// Player
+const PLAYER_SPEED       = 1.2;   // px per frame
+const PLAYER_HALF        = 5;     // hitbox half-size (sprite is 16x16)
+const MAX_HEARTS         = 5;     // normal cap; heart pickups can go past it
+const HEART_LIMIT        = 9;     // absolute cap so the status bar never overflows
+const START_HEARTS       = 5;
+const CONTINUE_HEARTS    = 3;
+const CONTINUE_PENALTY_MS = 30000;
+const INVULN_FRAMES      = 120;   // after losing a whole heart
+const SMALL_HIT_INVULN   = 45;    // after a quarter-heart hit (ice, zaps): only stops more of those
+const CORNER_ASSIST_PX   = 8;     // how far the game nudges you around corners
+
+// Invisibility: zombies lose track of you and stand still, confused.
+const INVIS_FRAMES       = 180;   // 3 seconds
+const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again...
+const INVIS_COOLDOWN_STEP = 90;   // ...and 1.5 seconds less for each level after the first
+const FLEE_TILES         = 7;     // with the cure, zombies this close run from you
+
+// Each level's song is written a little faster than the last, and
+// speeds up the longer you spend in the level.
+const TEMPO_RAMP_MAX    = 0.25;  // up to +25% within a level...
+const TEMPO_RAMP_FRAMES = 7200;  // ...reached after 2 minutes
+
+const PICKUP_RANGE  = 11;   // px between centres to grab an item
+const CONTACT_RANGE = 10;   // px between centres for a zombie to touch you
+
+// Hazards
+const HAZARD_REACH   = 6;     // rocks, quicksand, lightning and black holes land up to this many steps from you
+const HAZARD_DIRECT  = 0.25;  // how often one lands right where you're standing (otherwise 1 step away or more)
+const HAZARD_PAIR    = 0.35;  // how often two come together...
+const HAZARD_TRIPLE  = 0.08;  // ...or, rarely, three (otherwise it's just one)...
+const HAZARD_GAP     = 25;    // ...at least this many frames apart (up to twice that)
+// Hunters: the shark (water), bloodman (castle), snake (jungle) and alien saucer (space).
+const HUNTER_FIRST       = 2400; // one first shows up after 40 seconds...
+const HUNTER_FIRST_FINAL = 1200; // ...(20 seconds in a section of the final level)...
+const HUNTER_EVERY       = 7200; // ...then comes back 2 minutes after it leaves
+const HUNTER_CHASE       = 900;  // and chases you for 15 seconds, unless it has its own `chase`
+const HUNTERS = {
+  shark: { speed: 0.95, name: 'SHARK', toast: 'A ZOMBIE SHARK! SWIM FOR IT!' },
+  snake: { speed: 1.0,  name: 'SNAKE', toast: 'A GIANT SNAKE! RUN!' },
+  alien: { speed: 1.0,  name: 'ALIEN', toast: 'ALIEN ATTACK! RUN!' },
+  bloodman: { speed: 0.97, chase: 540, name: 'BLOODMAN', toast: 'THE BLOODMAN HAS FOUND YOU! RUN!' },
+};
+const DOOR_SPARK_EVERY = 30;  // frames between sparks while you push on an electric door
+const SHOT_DAMAGE    = 0.25;  // a quarter heart
+const SHOT_MIN_TILES = 2;     // closer than this they stop throwing and just come for you
+// What zombies throw when they can see you, by the theme's `shoot`: from how far
+// (tiles), frames between throws, and how fast it flies (px per frame).
+const SHOTS = {
+  ice:      { range: 5, reload: 120, speed: 2 },
+  zap:      { range: 5, reload: 120, speed: 2.6 },
+  fireball: { range: 5, reload: 120, speed: 2.2 },
+  stone:    { range: 6, reload: 240, speed: 2.4 }, // wind zombies: farther, but less often
+  rubble:   { range: 5, reload: 120, speed: 2.2 }, // city zombies
+};
+const FIRE_EVERY     = 300;   // frames between new fires (volcano)
+const FIRE_MAX       = 6;
+const FIRE_WELCOME   = 3;     // fires that flare up as you enter the final level's fire section
+const FIRE_FRAMES    = 480;   // a fire burns for 8 seconds
+const JET_FLIGHT     = 40;    // frames spent flying over a hedge
+const JET_ON         = 600;   // wind jets blow for 10 seconds...
+const JET_OFF        = 600;   // ...then stop for 10 (each jet keeps its own timing)
+const SURGE_EVERY    = 3600;  // electric: the floor is electrified once a minute...
+const SURGE_WARN     = 180;   // ...after 3 seconds of warning...
+const SURGE_FRAMES   = 60;    // ...for 1 second. Only the safe mats are safe.
+const SAFE_SPACING   = 3;     // every floor tile is at most this many steps from a mat
+const RAIN_EVERY     = 2700;  // jungle: a rainstorm starts every 45 seconds...
+const RAIN_FRAMES    = 900;   // ...and lasts 15
+const RAIN_SLOW      = 0.6;   // your speed in the rain
+const PORTAL_ON      = 480;   // space: portals open for 8 seconds...
+const PORTAL_OFF     = 240;   // ...then close for 4 (each pair keeps its own timing)
+const METEOR_EVERY   = 2700;  // space: a meteor shower ends every 45 seconds...
+const METEOR_FRAMES  = 720;   // ...after lasting 12
+const METEOR_GAP     = 40;    // frames between asteroids during a shower
+const GHOST_CHANCE   = 0.06;  // castle: how often a ghost goes through a wall rather than along the corridor
+const HAUNT_FIRST       = 1200; // castle: the first haunting comes after 20 seconds...
+const HAUNT_FIRST_FINAL = 420;  // ...(7 seconds in the final level's castle)...
+const HAUNT_EVERY       = 2700; // ...then 45 seconds after the last one ended...
+const HAUNT_FRAMES      = 360;  // ...and your flashlight is out for 6 seconds
+const HAUNT_LIGHT       = 2.6;  // how far you can see without it (tiles)
+const SUNSET_FRAMES  = 10800; // beach: the sun takes 3 minutes to set...
+const SUNSET_LIGHT   = 3.5;   // ...leaving you only this much light (tiles)
+const ASTEROID_WARN  = 50;    // frames of warning before an asteroid sweeps in
+const ASTEROID_SPEED = 1.9;
+const TRAIN_SPEED    = 1.6;   // city: px per frame
+const TRAIN_CARS     = 3;
+const TRAIN_WAIT     = 300;   // frames between trips across the map
+const TRAIN_WARN     = 100;   // the signals flash this long before it arrives
+
+// The final lab
+const PIECES         = 14;    // pieces of the cure, one from each level before the last
+const LOAD_FRAMES    = 14;    // frames to load each piece into the machine
+const MIX_FRAMES     = 900;   // the machine needs 15 seconds with the door shut
+
+// Palette shared by UI elements.
+const UI = {
+  black:  '#0b0b12',
+  dark:   '#1d1d2b',
+  grey:   '#6b6b80',
+  light:  '#c2c2d1',
+  white:  '#f4f4e8',
+  red:    '#e04040',
+  green:  '#6ad04c',
+  yellow: '#ffd23f',
+  blue:   '#5fa8ff',
+  purple: '#c77dff',
+  electric: '#f0ff40',
+};

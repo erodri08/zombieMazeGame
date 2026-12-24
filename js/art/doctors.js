@@ -1,12 +1,10 @@
 'use strict';
-// =============================================================================
-//  The fourteen scientists in the cutscenes, as pixel art (see sprites.js for how
-//  the text becomes pictures), keyed by their level's theme. Each is drawn twice
-//  in the same clothes: as they were, and as a zombie (ZOMBIE_LOOK).
+// The fourteen scientists in the cutscenes, as pixel art (see gfx/sprites.js for how
+// the text becomes pictures), keyed by their level's theme. Each is drawn twice
+// in the same clothes: as they were, and as a zombie (ZOMBIE_LOOK).
 //    pal    their colours. In every picture: G skin, h hair, R eyes, D mouth,
 //           T jacket, t its lapels, U shirt, N trousers, B shoes
 //    head   7 rows      body   9 rows, down to the shoes
-// =============================================================================
 const DOCTORS = (() => {
   const SHORT_HAIR = [
     '................',

@@ -13,7 +13,7 @@ import os
 import struct
 import zlib
 
-# The head of the garden zombie (top rows of ZOMBIE_TOP in js/gfx/sprites.js),
+# The head of the garden zombie (top rows of ZOMBIE_TOP in js/art/people.js),
 # with a black outline so it reads on light and dark browser tabs.
 HEAD = [
     '..........',
@@ -27,7 +27,7 @@ HEAD = [
     '..kkkkkk..',
     '..........',
 ]
-COLOURS = {  # the grass theme's zombie palette in js/core/config.js
+COLOURS = {  # the grass theme's zombie palette in js/data/themes.js
     'G': (0x6a, 0xb0, 0x4c),  # skin
     'g': (0x47, 0x7a, 0x30),  # skin shadow
     'h': (0x2e, 0x4a, 0x22),  # hair

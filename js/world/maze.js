@@ -1,31 +1,5 @@
 'use strict';
-// =============================================================================
-//  Seeded random numbers + maze generation.
-// =============================================================================
-
-/** Small, fast, seedable PRNG (mulberry32). */
-class Rng {
-  constructor(seed) {
-    this.state = seed >>> 0;
-  }
-  float() {
-    let t = (this.state = (this.state + 0x6D2B79F5) >>> 0);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  }
-  int(n) { return Math.floor(this.float() * n); }
-  range(a, b) { return a + this.float() * (b - a); }
-  chance(p) { return this.float() < p; }
-  pick(list) { return list[this.int(list.length)]; }
-  shuffle(list) {
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = this.int(i + 1);
-      [list[i], list[j]] = [list[j], list[i]];
-    }
-    return list;
-  }
-}
+// Maze generation, on a grid of floor and wall tiles.
 
 const FLOOR = 0;
 const WALL = 1;

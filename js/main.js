@@ -1,8 +1,6 @@
 'use strict';
-// =============================================================================
-//  Boot + main loop. The simulation runs at a fixed 60 steps per second no
-//  matter the monitor's refresh rate; rendering happens once per frame.
-// =============================================================================
+// Boot + main loop. The simulation runs at a fixed 60 steps per second no
+// matter the monitor's refresh rate; rendering happens once per frame.
 (() => {
   const canvas = document.getElementById('screen');
   const ctx = canvas.getContext('2d');

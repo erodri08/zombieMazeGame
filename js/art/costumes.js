@@ -1,14 +1,12 @@
 'use strict';
-// =============================================================================
-//  What the player wears on each level, as pixel art (see sprites.js for how
-//  the text becomes pictures). COSTUMES is keyed by theme. Each entry lists only
-//  what differs from the normal outfit (BASE):
+// What the player wears on each level, as pixel art (see gfx/sprites.js for how
+// the text becomes pictures). COSTUMES is keyed by theme. Each entry lists only
+// what differs from the normal outfit (BASE):
 //    pal                    colours that change
 //    front / back / side    the head, 7 rows
 //    body / sideBody        the torso, 5 rows (`backPal` swaps keys seen from behind,
 //                           or `backBody` draws the back separately)
 //    bareLegs, tallBoots    leg tweaks
-// =============================================================================
 const COSTUMES = (() => {
   const BASE = {
     pal: {
@@ -600,10 +598,6 @@ const COSTUMES = (() => {
     },
   };
 
-  for (const o of Object.values(OUTFITS)) {
-    const pal = Object.assign({}, BASE.pal, o.pal);
-    for (const [k, v] of Object.entries(BASE)) if (!(k in o)) o[k] = v;
-    o.pal = pal;
-  }
-  return OUTFITS;
+  return Object.fromEntries(Object.entries(OUTFITS).map(([theme, o]) =>
+    [theme, { ...BASE, ...o, pal: { ...BASE.pal, ...o.pal } }]));
 })();

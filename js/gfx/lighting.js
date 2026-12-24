@@ -1,21 +1,17 @@
 'use strict';
-// =============================================================================
-//  Flashlight + fog of war, done the old-school way: light is calculated per
-//  tile (with line of sight, so walls cast shadows) and darkness is drawn as
-//  ordered-dither patterns rather than smooth gradients.
+// Flashlight + fog of war, done the old-school way: light is calculated per
+// tile (with line of sight, so walls cast shadows) and darkness is drawn as
+// ordered-dither patterns rather than smooth gradients.
 //
-//  Shade levels: 0 = fully lit, 1-2 = dithered edge of the beam,
+// Shade levels: 0 = fully lit, 1-2 = dithered edge of the beam,
 //                3 = remembered (somewhere you've walked, but not lit now),
 //                4 = dark. Seeing a place with the flashlight doesn't make it
 //                remembered; only walking there does (see Level.visit).
-// =============================================================================
 class Lighting {
   constructor() {
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     const pattern = (threshold) => {
-      const c = document.createElement('canvas');
-      c.width = TILE;
-      c.height = TILE;
+      const c = makeCanvas(TILE, TILE);
       const g = c.getContext('2d');
       g.fillStyle = UI.black;
       for (let y = 0; y < TILE; y++) {
@@ -26,11 +22,12 @@ class Lighting {
       return c;
     };
     this.patterns = [null, pattern(5), pattern(9), pattern(12)];
-    this.shade = new Uint8Array(0);
+    // The window of tiles it covers: one spare on every side, so screen shake never reveals unlit ones.
     this.x0 = 0;
     this.y0 = 0;
-    this.cols = 0;
-    this.rows = 0;
+    this.cols = Math.ceil(VIEW_W / TILE) + 3;
+    this.rows = Math.ceil((VIEW_H - HUD_H) / TILE) + 3;
+    this.shade = new Uint8Array(this.cols * this.rows).fill(4);
   }
 
   /**
@@ -39,14 +36,9 @@ class Lighting {
    * `forget` hides the remembered places (during a haunting).
    * `fullBright` (debug mode's FULL LIGHT) lights and reveals the whole level.
    */
-  compute(level, player, camX, camY, radius, fullBright = false, lights = [], forget = false) {
-    // One spare tile on every side so screen shake never reveals unlit tiles.
+  compute(level, player, camX, camY, radius, fullBright, lights, forget) {
     this.x0 = Math.floor(camX / TILE) - 1;
     this.y0 = Math.floor(camY / TILE) - 1;
-    this.cols = Math.ceil(VIEW_W / TILE) + 3;
-    this.rows = Math.ceil((VIEW_H - HUD_H) / TILE) + 3;
-    if (this.shade.length !== this.cols * this.rows) this.shade = new Uint8Array(this.cols * this.rows);
-
     const ptx = player.tx, pty = player.ty;
     const shadeFor = (tx, ty) => {
       const d = Math.hypot(tileCentre(tx) - player.x, tileCentre(ty) - player.y) / TILE;

@@ -1,11 +1,9 @@
 'use strict';
-// =============================================================================
-//  On-screen touch controls for phones and tablets: a movement pad in the
-//  bottom-left corner and USE / HIDE / pause buttons in the bottom-right.
-//  They're outlines over the game, so you can still see the maze through
-//  them, and they only appear on touch devices while a level is being played.
-//  Everything they do goes through Input as ordinary actions.
-// =============================================================================
+// On-screen touch controls for phones and tablets: a movement pad in the
+// bottom-left corner and USE / HIDE / pause buttons in the bottom-right.
+// They're outlines over the game, so you can still see the maze through
+// them, and they only appear on touch devices while a level is being played.
+// Everything they do goes through Input as ordinary actions.
 const Touch = (() => {
   const SVG_NS = 'http://www.w3.org/2000/svg';
   let root = null;
