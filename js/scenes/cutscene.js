@@ -402,7 +402,7 @@ class StoryMenuScene {
       ctx.globalAlpha = sel ? 0.8 : 0.45; // the level's own floor behind its picture
       for (let k = 0; k < 4; k++) ctx.drawImage(s.tiles[theme].floors[k], 0, 0, 15, 15, b.x + 1 + (k % 2) * 15, b.y + 1 + (k >> 1) * 15, 15, 15);
       ctx.globalAlpha = 1;
-      const img = i === 0 ? s.zombies.grass.right[sel ? (this.frame >> 4) % 2 : 0] : s.pieces[theme] || s.cure;
+      const img = i === 0 ? s.zombies.grass.right[sel ? walkFrame(this.frame / 12) : 0] : s.pieces[theme] || s.cure;
       ctx.drawImage(img, b.x + 8, b.y + 8 + (sel && i ? Math.round(Math.sin(this.frame / 12)) : 0));
     }
 

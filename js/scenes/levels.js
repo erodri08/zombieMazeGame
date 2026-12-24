@@ -102,13 +102,12 @@ class LevelSelectScene {
     // A little scene: the player facing this level's zombies and its hazard.
     const stageY = 66;
     for (let i = -3; i <= 2; i++) ctx.drawImage(s.tiles[theme].floors[(i + 3) % 4], cx + i * TILE, stageY + 8);
-    const walk = (this.frame >> 4) % 2;
     ctx.drawImage(s.players[theme].right[0], cx - 44, stageY);
     if (cfg.final) {
-      ['grass', 'ice', 'fire', 'electric'].forEach((z, i) => ctx.drawImage(s.zombies[z].left[(walk + i) % 2], cx - 22 + i * 12, stageY));
+      ['grass', 'ice', 'fire', 'electric'].forEach((z, i) => ctx.drawImage(s.zombies[z].left[walkFrame(this.frame / 12 + i)], cx - 22 + i * 12, stageY));
     } else {
-      ctx.drawImage(s.zombies[theme].left[walk], cx - 14, stageY);
-      ctx.drawImage(s.zombies[theme].left[1 - walk], cx + 4, stageY);
+      ctx.drawImage(s.zombies[theme].left[walkFrame(this.frame / 12)], cx - 14, stageY);
+      ctx.drawImage(s.zombies[theme].left[walkFrame(this.frame / 12 + 2)], cx + 4, stageY);
     }
     this.drawHazard(ctx, cfg, cx + 26, stageY);
 
@@ -149,7 +148,7 @@ class LevelSelectScene {
     const s = Sprites.sheet, t = THEMES[cfg.theme];
     if (cfg.final) ctx.drawImage(s.cure, x, y + Math.round(Math.sin(this.frame / 12) * 2));
     else if (t.hunter) {
-      const img = s.hunters[t.hunter].left; // may be wider than a tile
+      const img = s.hunters[t.hunter].left[0]; // may be wider than a tile
       ctx.drawImage(img, x - 2, y + Math.max(0, 14 - img.height));
     } else if (cfg.secret === 'train') ctx.drawImage(s.train.left, 0, 0, 34, 16, x - 2, y + 2, 34, 16);
     else if (t.fires) ctx.drawImage(s.fire[(this.frame >> 3) % 2], x, y - 2);

@@ -8,6 +8,11 @@
 const tileCentre = (t) => t * TILE + TILE / 2;
 const toTile = (px) => Math.floor(px / TILE);
 
+/** Which picture of a walk to show at step `n`: stand, one foot, stand, the other. */
+const walkFrame = (n) => [0, 1, 0, 2][Math.floor(n) & 3];
+/** The direction something moving by (dx, dy) faces, or `was` if it isn't moving. */
+const facingFor = (dx, dy, was) => (dx ? (dx > 0 ? 'right' : 'left') : dy ? (dy > 0 ? 'down' : 'up') : was);
+
 // ------------------------------------------------------------------ player ----
 class Player {
   constructor(x, y, facing) {
@@ -165,8 +170,7 @@ class Player {
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(sx - 4, sy + 3, 8, 2);
     }
-    const cycle = [0, 1, 0, 2];
-    const frame = this.moving || this.flight ? cycle[(this.walkTime >> 3) % 4] : 0;
+    const frame = this.moving || this.flight ? walkFrame(this.walkTime / 8) : 0;
     const set = Sprites.sheet.players[this.costume];
     if (this.hidden) {
       // Ghostly shimmer; flickers faster in the last second as a warning.
@@ -179,6 +183,8 @@ class Player {
 }
 
 // ------------------------------------------------------------------ zombie ----
+const ZOMBIE_STEP = 7; // pixels it shuffles between one picture of its walk and the next
+
 class Zombie {
   /**
    * Zombies move tile-to-tile like arcade ghosts: walk to the centre of the
@@ -203,8 +209,9 @@ class Zombie {
     this.aggroRange = level.cfg.aggro;
     this.dir = null;
     this.alerted = false;
-    this.faceLeft = Math.random() < 0.5;
+    this.facing = ['down', 'left', 'right'][Math.floor(Math.random() * 3)];
     this.walkTime = Math.floor(Math.random() * 32);
+    this.walked = this.walkTime; // pixels: its feet keep pace with the ground
     this.state = 'zombie'; // 'zombie' -> 'human' -> 'gone'
     this.timer = 0;
     this.person = index % Sprites.sheet.humans.length;
@@ -236,7 +243,8 @@ class Zombie {
     } else {
       this.x += Math.sign(dx) * Math.min(Math.abs(dx), speed);
       this.y += Math.sign(dy) * Math.min(Math.abs(dy), speed);
-      if (dx !== 0) this.faceLeft = dx < 0;
+      this.facing = facingFor(dx, dy, this.facing);
+      this.walked += speed;
     }
     this.walkTime++;
   }
@@ -296,16 +304,14 @@ class Zombie {
   }
 
   draw(ctx, camX, camY) {
-    const frame = (this.walkTime >> 4) % 2;
-    const side = this.faceLeft ? 'left' : 'right';
     let img;
     let hop = 0;
     if (this.state === 'human') {
-      img = Sprites.sheet.humans[this.person][side][0];
+      img = Sprites.sheet.humans[this.person][this.facing === 'left' ? 'left' : 'right'][0];
       hop = Math.abs(Math.sin(this.timer * 0.25)) * 4;
       ctx.globalAlpha = Math.min(1, this.timer / 30);
     } else {
-      img = Sprites.sheet.zombies[this.theme][side][frame];
+      img = Sprites.sheet.zombies[this.theme][this.facing][this.confused ? 0 : walkFrame(this.walked / ZOMBIE_STEP)];
       // Shooters glow just before they fire.
       if (this.shoots && this.reload < 20 && (this.reload >> 1) % 2) ctx.globalAlpha = 0.6;
       if (this.ghost) { // see-through and floating, fainter still inside a wall
@@ -334,6 +340,19 @@ function minBy(list, score) {
   return best;
 }
 
+/**
+ * Draw a picture in one-pixel slices, each pushed sideways by bend(k), where k runs from 0 to 1
+ * along it. `upright`: bend it along its height, not its width.
+ */
+function drawBent(ctx, img, x, y, upright, bend) {
+  const { width: w, height: h } = img, n = upright ? h : w;
+  for (let i = 0; i < n; i++) {
+    const off = Math.round(bend(i / (n - 1)));
+    if (upright) ctx.drawImage(img, 0, i, w, 1, x + off, y + i, w, 1);
+    else ctx.drawImage(img, i, 0, 1, h, x + i, y + off, 1, h);
+  }
+}
+
 // ----------------------------------------------------------------- hunters ----
 /** The zombie shark, the bloodman, the giant snake or the alien saucer (`kind`: a key of HUNTERS). */
 class Hunter {
@@ -349,7 +368,7 @@ class Hunter {
     this.timer = HUNTERS[kind].chase || HUNTER_CHASE;
     this.leaving = false;
     this.alpha = 0;
-    this.faceLeft = false;
+    this.facing = 'right';
     this.t = 0;
     this.trail = []; // where it has been lately: the snake's body follows this
   }
@@ -387,7 +406,7 @@ class Hunter {
     } else {
       this.x += Math.sign(dx) * Math.min(Math.abs(dx), speed);
       this.y += Math.sign(dy) * Math.min(Math.abs(dy), speed);
-      if (dx !== 0) this.faceLeft = dx < 0;
+      this.facing = facingFor(dx, dy, this.facing);
     }
   }
 
@@ -398,34 +417,41 @@ class Hunter {
 
   draw(ctx, camX, camY) {
     const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
-    const img = Sprites.sheet.hunters[this.kind][this.faceLeft ? 'left' : 'right'];
+    const frames = Sprites.sheet.hunters[this.kind][this.facing], img = frames[0];
+    const upright = this.facing === 'up' || this.facing === 'down';
     ctx.globalAlpha = Math.max(0, this.alpha);
     if (this.kind === 'snake') {
       // The body, tail first and thickening towards the head: a dark outline, then the skin.
       for (const outline of [true, false]) {
         for (let i = this.trail.length - 1; i >= 4; i -= 2) {
           const p = this.trail[i], r = Math.max(2, 5 - Math.floor(i / 18)) - (outline ? 0 : 1);
-          const x = Math.round(p.x - camX), y = Math.round(p.y - camY + Math.sin((this.t - i) / 5));
+          // It slithers from side to side, across whichever way that bit is heading.
+          const sway = Math.sin((this.t - i) / 5) * 1.5, across = p.x === this.trail[i - 1].x;
+          const x = Math.round(p.x - camX + (across ? sway : 0)), y = Math.round(p.y - camY + (across ? 0 : sway));
           ctx.fillStyle = outline ? UI.black : Math.floor((this.t - i) / 6) % 2 ? '#6ab02c' : '#4a8420';
           ctx.fillRect(x - r, y - r, r * 2, r * 2);
         }
       }
-      ctx.drawImage(img, sx - 8, sy - 5);
+      ctx.drawImage(frames[this.t % 50 < 20 ? 0 : 1], sx - 8, sy - 5);
     } else if (this.kind === 'bloodman') {
       ctx.fillStyle = '#8a0e18'; // he leaves a trail of drips
       for (let i = 8; i < this.trail.length; i += 9) {
         const p = this.trail[i];
         ctx.fillRect(Math.round(p.x - camX) + ((i * 5) % 7) - 3, Math.round(p.y - camY) + 3 + (i % 3), i < 40 ? 2 : 1, 1);
       }
-      ctx.drawImage(Sprites.sheet.hunters.bloodman.strides[this.faceLeft ? 'left' : 'right'][(this.t >> 3) % 2], sx - 8, sy - 11);
+      ctx.drawImage(frames[walkFrame(this.t / 7)], sx - 8, sy - 11);
     } else if (this.kind === 'alien') {
       const hover = Math.round(Math.sin(this.t / 8) * 2);
       ctx.fillStyle = `rgba(122,255,200,${0.18 + 0.08 * Math.sin(this.t / 4)})`; // tractor beam
       for (let k = 0; k < 9; k++) ctx.fillRect(sx - 4 - (k >> 1), sy - 2 + k, 8 + (k >> 1) * 2, 1);
-      ctx.drawImage(img, sx - 12, sy - 13 + hover);
+      // It banks into the way it's flying.
+      const lean = this.facing === 'right' ? 1 : this.facing === 'left' ? -1 : 0;
+      drawBent(ctx, img, sx - 12, sy - 13 + hover, false, (k) => lean * (k - 0.5) * 5);
     } else {
-      const bob = Math.round(Math.sin(this.t / 8) * 1.5);
-      ctx.drawImage(img, Math.round(this.x - camX - img.width / 2), sy - 9 + bob);
+      // The shark swims: its tail sweeps while its head stays nearly still.
+      const headLast = this.facing === 'right' || this.facing === 'down';
+      const swim = (k) => { const back = headLast ? 1 - k : k; return Math.sin(this.t / 5 - back * 3) * back * 2.5; };
+      drawBent(ctx, img, sx - img.width / 2, upright ? sy - img.height / 2 : sy - 9, upright, swim);
     }
     ctx.globalAlpha = 1;
   }

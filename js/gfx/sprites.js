@@ -21,32 +21,119 @@ const Sprites = (() => {
   ];
 
   // ------------------------------------------------------------ zombies ----
-  const ZOMBIE_TOP = [
-    '................',
-    '.....hhhhhh.....',
-    '....hhhhghhh....',
-    '....GgGGGGGG....',
-    '....GRGGGGRG....',
-    '....GGGGGGGG....',
-    '.....GDDDDG.....',
-    '..GGTTTTTTTTGG..',
-    '..G.TTtTTTTT.G..',
-    '....TTTTTtTT....',
-    '....TtTTTTTT....',
-    '....NNNNNNNN....',
-  ];
-  const ZOMBIE_SPIKY_TOP = [
+  // Heads seen from the front, behind and the side (facing right). Zombies walk on
+  // the player's legs, barefoot, lurching from side to side with their arms out.
+  const ZOMBIE_HEAD = {
+    front: [
+      '................',
+      '.....hhhhhh.....',
+      '....hhhhghhh....',
+      '....GgGGGGGG....',
+      '....GRGGGGRG....',
+      '....GGGGGGGG....',
+      '.....GDDDDG.....',
+    ],
+    back: [
+      '................',
+      '.....hhhhhh.....',
+      '....hhhhhhhh....',
+      '....hhghhhhh....',
+      '....hhgghhhh....',
+      '....GhhhhhhG....',
+      '.....GggggG.....',
+    ],
+    side: [
+      '................',
+      '.....hhhhhh.....',
+      '....hhhghhhh....',
+      '....hhhGGGGG....',
+      '....hhgGGGRG....',
+      '....hhGGGGGG....',
+      '.....GGGGDD.....',
+    ],
+  };
+  const SPIKY_HAIR = [
     '.....h..h..h....',
     '....hhh.hh.hh...',
     '....hhhhghhh....',
-  ].concat(ZOMBIE_TOP.slice(3));
-  const ZOMBIE_LEGS = [
-    ['....NNN..NNN....', '....NNN..NNN....', '....GGG..GGG....', '................'],
-    ['....NNN..NNN....', '...NNN....NNN...', '...GGG....GGG...', '................'],
   ];
+  // Bodies: standing, then a step with each foot. One arm reaches as the other drops.
+  const ZOMBIE_BODY = {
+    front: [
+      [
+        '..GGTTTTTTTTGG..',
+        '..G.TTtTTTTT.G..',
+        '....TTTTTtTT....',
+        '....TtTTTTTT....',
+        '....NNNNNNNN....',
+      ],
+      [
+        '..GGTTTTTTTTG...',
+        '..G.TTtTTTTTGGG.',
+        '..G.TTTTTtTT....',
+        '....TtTTTTTT....',
+        '....NNNNNNNN....',
+      ],
+      [
+        '...GTTTTTTTTGG..',
+        '.GGGTTtTTTTT.G..',
+        '....TTTTTtTT.G..',
+        '....TtTTTTTT....',
+        '....NNNNNNNN....',
+      ],
+    ],
+    back: [ // hands held out ahead, so they show above the shoulders
+      [
+        '..GGTTTTTTTTGG..',
+        '..GGTTTTTTTTGG..',
+        '....TTTtTTTT....',
+        '....TTTTTTtT....',
+        '....NNNNNNNN....',
+      ],
+      [
+        '..GGTTTTTTTTGG..',
+        '....TTTTTTTTGG..',
+        '....TTTtTTTT.G..',
+        '....TTTTTTtT....',
+        '....NNNNNNNN....',
+      ],
+      [
+        '..GGTTTTTTTTGG..',
+        '..GGTTTTTTTT....',
+        '..G.TTTtTTTT....',
+        '....TTTTTTtT....',
+        '....NNNNNNNN....',
+      ],
+    ],
+    side: [
+      [
+        '.....TTTTTT.....',
+        '....TTtTTTttGGG.',
+        '....TTTTTtTGG...',
+        '....TtTTTTT.....',
+        '.....NNNNN......',
+      ],
+      [
+        '.....TTTTTT.....',
+        '....TTtTTttGGGG.',
+        '....TTTTTTt.....',
+        '....TtTTTTTGG...',
+        '.....NNNNN......',
+      ],
+      [
+        '.....TTTTTT.....',
+        '....TTtTTTTGG...',
+        '....TTTTTttGGGG.',
+        '....TtTTTTT.....',
+        '.....NNNNN......',
+      ],
+    ],
+  };
+  // Healed people, arms out for a hug.
+  const HUMAN_TOP = ZOMBIE_HEAD.front.concat(ZOMBIE_BODY.front[0]);
+  const HUMAN_LEGS = ['....NNN..NNN....', '....NNN..NNN....', '....GGG..GGG....', '................'];
 
-  // Healed people reuse the zombie pose (arms out, now for a hug!). This
-  // second body has long hair and a dress.
+  // The same, with long hair and a dress.
   const HUMAN_LONG_HAIR_TOP = [
     '................',
     '.....hhhhhh.....',
@@ -61,9 +148,7 @@ const Sprites = (() => {
     '...TTtTTTTTTT...',
     '...TTTTTTTTtT...',
   ];
-  const HUMAN_DRESS_LEGS = [
-    ['.....GG..GG.....', '.....GG..GG.....', '....NNN..NNN....', '................'],
-  ];
+  const HUMAN_DRESS_LEGS = ['.....GG..GG.....', '.....GG..GG.....', '....NNN..NNN....', '................'];
 
   // A zombie shark, side on, facing right: blue-grey back, white belly, a
   // pointed tail, a fin facing forward, gills, a dark eye and a toothy mouth. Wider than a tile;
@@ -85,8 +170,61 @@ const Sprites = (() => {
     '...........F..............',
     '..........................',
   ];
+  // From above, swimming up the screen (its back) and down it (its face).
+  const SHARK_UP = [
+    '................',
+    '.......FF.......',
+    '......FFFF......',
+    '.....FFFFFF.....',
+    '.....FFFFFF.....',
+    '....EFFFFFFE....',
+    '....FFFFFFFF....',
+    '....FgFFFFgF....',
+    '....FgFFFFgF....',
+    '...FFFFffFFFF...',
+    '..FFFFFffFFFFF..',
+    '.FFFFFFffFFFFFF.',
+    '.FF.FFFffFFF.FF.',
+    '....FFFffFFF....',
+    '....FFFffFFF....',
+    '.....FFffFF.....',
+    '.....FFFFFF.....',
+    '......FFFF......',
+    '......FFFF......',
+    '.......FF.......',
+    '......ffff......',
+    '.....fff.ff.....',
+    '....ff....ff....',
+    '................',
+  ];
+  const SHARK_DOWN = [
+    '................',
+    '....ff....ff....',
+    '.....ff.fff.....',
+    '......ffff......',
+    '.......FF.......',
+    '......FFFF......',
+    '......FFFF......',
+    '.....FFFFFF.....',
+    '.....FFffFF.....',
+    '....FFFffFFF....',
+    '.FF.FFFffFFF.FF.',
+    '.FFFFFFffFFFFFF.',
+    '..FFFFFffFFFFF..',
+    '...FFFFFFFFFF...',
+    '....FgFFFFgF....',
+    '....FgFFFFgF....',
+    '....FFFFFFFF....',
+    '....EFFFFFFE....',
+    '....FFFFFFFF....',
+    '....FWmWWmWF....',
+    '.....mmmmmm.....',
+    '.....BWmmWB.....',
+    '......BBBB......',
+    '................',
+  ];
 
-  // The jungle snake's head, facing right. Its body is drawn as a trail of segments.
+  // The jungle snake's head, facing right, then up and down. Its body is drawn as a trail of segments.
   const SNAKE_HEAD = [
     '................',
     '...GGGGGG.......',
@@ -98,6 +236,32 @@ const Sprites = (() => {
     '..LLLLLLLLL.....',
     '...LLLLLL.......',
     '................',
+  ];
+  const SNAKE_UP = [
+    '......R..R......',
+    '.......RR.......',
+    '.....GGGGGG.....',
+    '....GGGGGGGG....',
+    '...YGGGGGGGGY...',
+    '...kGGgGGgGGk...',
+    '...GGGGggGGGG...',
+    '...GGgGGGGgGG...',
+    '....GGGGGGGG....',
+    '.....GGGGGG.....',
+    '................',
+  ];
+  const SNAKE_DOWN = [
+    '................',
+    '.....GGGGGG.....',
+    '....GGgGGgGG....',
+    '...GGGGggGGGG...',
+    '...GYkGGGGkYG...',
+    '...GYYGGGGYYG...',
+    '...GGGGGGGGGG...',
+    '....LLLLLLLL....',
+    '.....LLLLLL.....',
+    '.......RR.......',
+    '......R..R......',
   ];
   // The alien saucer.
   const SAUCER = [
@@ -115,25 +279,62 @@ const Sprites = (() => {
     '........................',
   ];
 
-  // The bloodman, facing right with his knife out, and his two strides.
-  const BLOODMAN_TOP = [
-    '................',
-    '.....rRRRR......',
-    '....rRRRRRR.....',
-    '....rRRWkRW.....',
-    '....rRRRRRR.....',
-    '....rRRkkkk.....',
-    '.....rRRRR....K.',
-    '....rRRRRRR..KK.',
-    '...rRRrRRRRR.KK.',
-    '...rR.RRRRRRRK..',
-    '...rR.rRRRR.hh..',
-    '...R..RRrRR.....',
-  ];
-  const BLOODMAN_LEGS = [
-    ['......RRRRR.....', '.....rR..RR.....', '.....rR..RR.....', '.....r....r.....'],
-    ['......RRRRR.....', '....rRR..RRR....', '...rR......RR...', '...r.........r..'],
-  ];
+  // The bloodman with his knife out: from the side (facing right), the front and
+  // behind, and his legs, standing and then with each foot forward.
+  const BLOODMAN = {
+    side: [
+      '................',
+      '.....rRRRR......',
+      '....rRRRRRR.....',
+      '....rRRWkRW.....',
+      '....rRRRRRR.....',
+      '....rRRkkkk.....',
+      '.....rRRRR....K.',
+      '....rRRRRRR..KK.',
+      '...rRRrRRRRR.KK.',
+      '...rR.RRRRRRRK..',
+      '...rR.rRRRR.hh..',
+      '...R..RRrRR.....',
+    ],
+    front: [
+      '................',
+      '.....rRRRRR.....',
+      '....rRRRRRRR....',
+      '....RWkRRkWR....',
+      '....RRRRRRRR....',
+      '....RkkkkkkR..K.',
+      '.....RRRRRR..KK.',
+      '...RRRRrRRRR.KK.',
+      '..RRrRRRRRRRRK..',
+      '..Rr.RRrRRR.hh..',
+      '..R..RRRRRr.....',
+      '..R..RrRRRR.....',
+    ],
+    back: [
+      '................',
+      '.....RRRRRr.....',
+      '....RRRRRRRr....',
+      '....RRRRrRRr....',
+      '....RRrRRRRr....',
+      '.K..RRrRRRRr....',
+      '.KK..RRRRRr.....',
+      '.KK.RRRRrRRRR...',
+      '..KRRRRRRRRrRR..',
+      '..hh.RRRrRR.rR..',
+      '.....rRRRRR..R..',
+      '.....RRRRrR..R..',
+    ],
+    legsSide: [
+      ['......RRRRR.....', '.....rR..RR.....', '.....rR..RR.....', '.....r....r.....'],
+      ['......RRRRR.....', '....rRR..RRR....', '...rR......RR...', '...r.........r..'],
+      ['......RRRRR.....', '......RRrR......', '.....RRrR.......', '....RR..rr......'],
+    ],
+    legsFront: [
+      ['.....RR..RR.....', '.....RR..RR.....', '.....rR..Rr.....', '....RRR..RRR....'],
+      ['.....RR..RR.....', '.....rR..RR.....', '....RRR..Rr.....', '.........RRR....'],
+      ['.....RR..RR.....', '.....RR..Rr.....', '.....rR..RRR....', '....RRR.........'],
+    ],
+  };
 
   // ------------------------------------------------------------- items ----
   const ITEMS = {
@@ -553,6 +754,22 @@ const Sprites = (() => {
   function walker(topRows, legSets, palette) {
     const right = legSets.map((legs) => build(topRows.concat(legs), palette));
     return { right, left: right.map(flipH) };
+  }
+
+  /** Move a picture `dx` pixels sideways. */
+  const nudge = (rows, dx) => rows.map((row) => (dx > 0 ? '.'.repeat(dx) + row.slice(0, -dx) : dx < 0 ? row.slice(-dx) + '.'.repeat(-dx) : row));
+
+  /** A zombie's walk in all four directions, like the player's: standing, then a step with each foot. */
+  function zombieSet(z) {
+    const pal = zombiePalette(z);
+    const barefoot = (rows) => rows.map((row) => row.replace(/P/g, 'N').replace(/B/g, 'G'));
+    // The head lolls: `loll` is how far it moves in each frame.
+    const frames = (view, legs, loll) => legs.map((l, i) => {
+      const head = z.spiky ? SPIKY_HAIR.concat(ZOMBIE_HEAD[view].slice(3)) : ZOMBIE_HEAD[view];
+      return build(nudge(head, loll[i]).concat(ZOMBIE_BODY[view][i], barefoot(l)), pal);
+    });
+    const right = frames('side', LEGS_SIDE, [0, 1, 0]);
+    return { down: frames('front', LEGS_FRONT, [0, -1, 1]), up: frames('back', LEGS_FRONT, [0, -1, 1]), right, left: right.map(flipH) };
   }
 
   /** Every pose for one costume (see costumes.js). */
@@ -1172,8 +1389,8 @@ const Sprites = (() => {
     sheet.decor = {};
     sheet.themeIcon = {};
     for (const [name, t] of Object.entries(THEMES)) {
-      sheet.zombies[name] = walker(t.zombie.spiky ? ZOMBIE_SPIKY_TOP : ZOMBIE_TOP, ZOMBIE_LEGS, zombiePalette(t.zombie));
-      if (t.ghost) for (const side of ['right', 'left']) sheet.zombies[name][side] = sheet.zombies[name][side].map((img) => faded(img, 0.78));
+      sheet.zombies[name] = zombieSet(t.zombie);
+      if (t.ghost) for (const [dir, frames] of Object.entries(sheet.zombies[name])) sheet.zombies[name][dir] = frames.map((img) => faded(img, 0.78));
       sheet.tiles[name] = tilesFor(t);
       const [K, k, w] = t.rock || ['#8a8078', '#4a4440', '#c8c0b8'];
       sheet.rocks[name] = build(t.block ? ITEMS.block : ITEMS.rock, { K, k, w });
@@ -1181,23 +1398,28 @@ const Sprites = (() => {
       sheet.themeIcon[name] = build(THEME_ICONS[name], ICON_PAL[name], null);
     }
     sheet.humans = PEOPLE.map((person) => person.body === 'long'
-      ? walker(HUMAN_LONG_HAIR_TOP, HUMAN_DRESS_LEGS, humanPalette(person))
-      : walker(ZOMBIE_TOP, ZOMBIE_LEGS, humanPalette(person)));
+      ? walker(HUMAN_LONG_HAIR_TOP, [HUMAN_DRESS_LEGS], humanPalette(person))
+      : walker(HUMAN_TOP, [HUMAN_LEGS], humanPalette(person)));
 
-    // Hunters. `icon` is a 16-pixel crop of the front, to fit an icon slot.
-    const hunter = (rows, pal) => {
-      const right = build(rows, pal);
-      const icon = makeCanvas(TILE, rows.length);
-      icon.getContext('2d').drawImage(right, -(right.width - TILE), 0);
-      return { right, left: flipH(right), icon };
+    // Hunters: a list of frames for each direction. `icon` is a 16-pixel crop of the front, to fit an icon slot.
+    const hunter = (pal, right, up = right, down = right) => {
+      const side = right.map((rows) => build(rows, pal)), first = side[0];
+      const icon = makeCanvas(TILE, first.height);
+      icon.getContext('2d').drawImage(first, -(first.width - TILE), 0);
+      return { right: side, left: side.map(flipH), up: up.map((rows) => build(rows, pal)), down: down.map((rows) => build(rows, pal)), icon };
     };
-    sheet.hunters = { shark: hunter(SHARK, SHARK_PAL), snake: hunter(SNAKE_HEAD, SNAKE_PAL), alien: hunter(SAUCER, SAUCER_PAL) };
-    const bloodman = walker(BLOODMAN_TOP, BLOODMAN_LEGS, BLOODMAN_PAL); // two strides
-    sheet.hunters.bloodman = { right: bloodman.right[0], left: bloodman.left[0], icon: bloodman.right[0], strides: bloodman };
+    const flick = (rows) => [rows, rows.map((row) => row.replace(/R/g, '.'))]; // the snake's tongue, out and in
+    const stride = (top, legs) => legs.map((l) => top.concat(l));
+    sheet.hunters = {
+      shark: hunter(SHARK_PAL, [SHARK], [SHARK_UP], [SHARK_DOWN]),
+      snake: hunter(SNAKE_PAL, flick(SNAKE_HEAD), flick(SNAKE_UP), flick(SNAKE_DOWN)),
+      alien: hunter(SAUCER_PAL, [SAUCER]),
+      bloodman: hunter(BLOODMAN_PAL, stride(BLOODMAN.side, BLOODMAN.legsSide), stride(BLOODMAN.back, BLOODMAN.legsFront), stride(BLOODMAN.front, BLOODMAN.legsFront)),
+    };
     // The saucer is centred in its icon rather than cropped to one side.
     const saucer = sheet.hunters.alien;
     saucer.icon.getContext('2d').clearRect(0, 0, TILE, SAUCER.length);
-    saucer.icon.getContext('2d').drawImage(saucer.right, 0, 0, saucer.right.width, SAUCER.length, 0, 2, TILE, 8);
+    saucer.icon.getContext('2d').drawImage(saucer.right[0], 0, 0, saucer.right[0].width, SAUCER.length, 0, 2, TILE, 8);
 
     // The scientists, before and after.
     sheet.doctors = {};

@@ -214,11 +214,11 @@ class TitleScene {
     }
     const baseX = ((this.frame * PARADE_SPEED) % PARADE_SPAN) - 40;
     const y = groundY - 4;
-    const walk = [0, 1, 0, 2][(this.frame >> 3) % 4];
+    const walk = walkFrame(this.frame / 8);
     ctx.drawImage(s.players[theme].right[walk], Math.round(baseX), y);
     for (let i = 0; i < 4; i++) {
       const zx = Math.round(baseX - 30 - i * 20);
-      ctx.drawImage(s.zombies[theme].right[((this.frame >> 4) + i) % 2], zx, y);
+      ctx.drawImage(s.zombies[theme].right[walkFrame(this.frame / 12 + i)], zx, y);
     }
   }
 }
@@ -265,10 +265,10 @@ class StoryScene {
 
     // The player, the cure, and the horde in between.
     const y = 160;
-    const walk = [0, 1, 0, 2][(this.frame >> 3) % 4];
+    const walk = walkFrame(this.frame / 8);
     ctx.drawImage(s.players.grass.right[walk], 60, y);
     ['grass', 'sand', 'water', 'fire'].forEach((theme, i) => {
-      ctx.drawImage(s.zombies[theme].left[((this.frame >> 4) + i) % 2], 140 + i * 30, y);
+      ctx.drawImage(s.zombies[theme].left[walkFrame(this.frame / 12 + i)], 140 + i * 30, y);
     });
     ctx.drawImage(s.cure, 300, y - 2 + Math.round(Math.sin(this.frame / 12) * 2));
 
