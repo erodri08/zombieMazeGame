@@ -265,21 +265,21 @@ and save it back under the same name.
   | 2 Desert Eagle | `sand.mid` | 88 | an old western: galloping, twangy guitar and a lonely whistle |
   | 3 Dirt Off Your Shoulder | `mud.mid` | 96 | gooey notes that ooze up from below, with popping bubbles |
   | 4 Childlike Things | `sunset.mid` | 118 | childish, fun sing-song |
-  | 5 Rock Music | `stone.mid` | 120 | heavy electric guitars |
+  | 5 Rock Music | `stone.mid` | 120 | ringing crystals and clanging metal over a low guitar riff |
   | 6 Drowned World | `water.mid` | 122 | muffled, distant and somber, with a sonar ping |
   | 7 ?? | `jungle.mid` | 126 | bongos, a low chant and a bone flute |
   | 8 Frosti | `ice.mid` | 130 | thin, glassy and bare |
-  | 9 Baby Im Burnin | `fire.mid` | 142 | dramatic, blazing disco |
+  | 9 Baby Im Burnin | `fire.mid` | 142 | rough, blazing disco with electric guitars |
   | 10 Vamp Anthem | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, over heavy drums |
   | 11 Flashing Lights | `city.mid` | 162 | futuristic racing synths |
   | 12 Lucy in the Sky | `wind.mid` | 164 | a breezy woodwind waltz |
   | 13 Xtal | `electric.mid` | 168 | ambient electronic synths over quick, broken drums |
-  | 14 Solo Dolo | `space.mid` | 170 | a far-off organ and blinking stars |
-  | 15 Everything in Its Right Place | `lab.mid` | 176 | the title and cure songs woven into one long build, with sounds from the other levels fading in and out |
+  | 14 Solo Dolo | `space.mid` | 170 | classical, like the film *2001*: Richard Strauss's sunrise fanfare, then Johann Strauss's *Blue Danube* waltz (both public domain) |
+  | 15 Everything in Its Right Place | `lab.mid` | 176 | two and a half minutes: the title and cure songs link a journey through a motif from every earlier level, then play together at the climax |
 
 - **Parts:** a word in each MIDI track's name picks its sound: **Lead** (or Melody), **Bass**, **Sub** (deep bass),
   **Pulse** (short and thin), **Reed**, **Saw** (synth), **Fuzz** (electric guitar), **Guitar** (twangy), **Goo**,
-  **Deep** (underwater), **Flute**, **Glass**, **Bell**, **Organ** or **Far** (distant organ). How each one sounds is
+  **Deep** (underwater), **Flute**, **Glass**, **Metal** (clanging), **Bell**, **Organ** or **Far** (distant organ). How each one sounds is
   set in `PARTS` in `js/core/audio.js`.
   - **Drums** (MIDI channel 10, or a track named Drums): kick on notes up to 36, snare/clap on 37-40,
     toms on 41, 43, 45 and 47, bongos and congas on 60-64, and hi-hat/cymbal on the rest (46 and 49 ring longer)

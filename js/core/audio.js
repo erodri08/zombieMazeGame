@@ -97,6 +97,7 @@ const Sound = (() => {
     stone:   () => { tone(420, 0.08, { type: 'triangle', slide: -200, vol: 0.14 }); noise(0.12, { vol: 0.1, filter: 2600, at: 0.02 }); },
     charge:  () => [0, 0.6, 1.1, 1.5, 1.85, 2.15, 2.4, 2.6, 2.75, 2.88].forEach((at, i) =>
       tone(260 + i * 90, 0.1, { vol: 0.06 + i * 0.008, at })),
+    doorzap: () => { noise(0.35, { vol: 0.35, filter: 7000 }); [0, 0.06, 0.12, 0.2].forEach((at, i) => tone(i % 2 ? 1500 : 1900, 0.07, { slide: -1300, vol: 0.16, at })); tone(98, 0.35, { vol: 0.16 }); },
     shock:   () => { noise(1, { vol: 0.35, filter: 6000 }); tone(60, 1, { vol: 0.12 }); tone(1200, 0.5, { slide: -900, vol: 0.06 }); },
     wind:    () => { noise(0.7, { vol: 0.25, filter: 2400 }); tone(300, 0.6, { type: 'triangle', slide: 500, vol: 0.08 }); },
     strike:  () => { noise(0.5, { vol: 0.45, filter: 4000 }); tone(70, 0.4, { type: 'triangle', slide: -30, vol: 0.35 }); },
@@ -174,6 +175,7 @@ const Sound = (() => {
     deep:   { waves: [['triangle', 1, 1]], vol: 0.09, attack: 0.12, hold: true, vibrato: 22, echo: [0.4, 0.45], filter: 700 },
     flute:  { waves: [['triangle', 1, 1], ['sine', 2, 0.2]], vol: 0.08, attack: 0.05, hold: true, vibrato: 14 },
     glass:  { waves: [['pulse12', 1, 0.6], ['triangle', 2, 0.5]], vol: 0.11, ring: 0.35, echo: [0.22, 0.4] },
+    metal:  { waves: [['square', 1, 0.4], ['triangle', 2.76, 0.6], ['triangle', 5.4, 0.35]], vol: 0.08, ring: 0.55, echo: [0.16, 0.3] }, // off-key overtones clang like struck iron
     bell:   { waves: [['triangle', 1, 0.9], ['triangle', 4, 0.12]], vol: 0.13, ring: 0.9 },
     far:    { waves: [['square', 1, 0.5], ['square', 2, 0.25], ['triangle', 0.5, 0.5]], vol: 0.07, attack: 0.2, hold: true, vibrato: 10, echo: [0.45, 0.5], filter: 1300 },
     organ:  { waves: [['square', 1, 0.5], ['square', 2, 0.3], ['triangle', 0.5, 0.5]], vol: 0.075, attack: 0.01, hold: true, filter: 3000 },

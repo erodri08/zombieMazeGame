@@ -51,6 +51,7 @@ const HUNTERS = {
   alien: { speed: 1.0,  name: 'ALIEN', toast: 'ALIEN ATTACK! RUN!' },
   bloodman: { speed: 0.97, chase: 540, name: 'BLOODMAN', toast: 'THE BLOODMAN HAS FOUND YOU! RUN!' },
 };
+const DOOR_SPARK_EVERY = 30;  // frames between sparks while you push on an electric door
 const SHOT_DAMAGE    = 0.25;  // a quarter heart
 const SHOT_MIN_TILES = 2;     // closer than this they stop throwing and just come for you
 // What zombies throw when they can see you, by the theme's `shoot`: from how far

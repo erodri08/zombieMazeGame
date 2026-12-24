@@ -16,7 +16,7 @@
 // =============================================================================
 const Midi = (() => {
   // A track plays the first of these found in its name.
-  const NAMED_PARTS = ['drum', 'sub', 'bass', 'lead', 'melody', 'pulse', 'reed', 'saw', 'fuzz', 'guitar', 'goo', 'deep', 'flute', 'glass', 'bell', 'far', 'organ'];
+  const NAMED_PARTS = ['drum', 'sub', 'bass', 'lead', 'melody', 'pulse', 'reed', 'saw', 'fuzz', 'guitar', 'goo', 'deep', 'flute', 'glass', 'metal', 'bell', 'far', 'organ'];
   const SAME_AS = { drum: 'drums', melody: 'lead' };
 
   function parse(buffer) {

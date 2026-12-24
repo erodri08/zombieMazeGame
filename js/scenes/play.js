@@ -80,6 +80,7 @@ class PlayScene {
     this.toast = null;
     this.prompt = null;
     this.doorHint = null;
+    this.doorSparkWait = 0; // frames until an electric door can spark again
     this.shake = 0;
     this.fadeIn = 20;
     this.dying = 0;
@@ -269,8 +270,8 @@ class PlayScene {
     this.effects.burst(p.x, p.y - 4, [UI.blue, UI.white], 14, 1.2);
   }
 
-  /** Lose `amount` hearts (1 for most things, 0.25 for ice and sparks). */
-  damage(amount) {
+  /** Lose `amount` hearts (1 for most things, 0.25 for ice and sparks). `colors` and `sound` show what hit you. */
+  damage(amount, { colors = [UI.red, '#ff9090'], sound = 'hurt' } = {}) {
     if ((this.run.debug && !Debug.get('damage')) || this.dying) return;
     const p = this.player;
     this.run.hearts = Math.max(0, Math.round((this.run.hearts - amount) * 4) / 4);
@@ -278,13 +279,13 @@ class PlayScene {
     if (amount < 1) p.grazed = SMALL_HIT_INVULN;
     else p.invuln = INVULN_FRAMES;
     this.shake = amount < 1 ? 4 : 12;
-    this.effects.burst(p.x, p.y - 4, [UI.red, '#ff9090'], amount < 1 ? 6 : 14);
+    this.effects.burst(p.x, p.y - 4, colors, amount < 1 ? 6 : 14);
     if (this.run.hearts <= 0) {
       this.dying = 100;
       Sound.stopSong();
       Sound.sfx('death');
     } else {
-      Sound.sfx('hurt');
+      Sound.sfx(sound);
     }
   }
 
@@ -467,9 +468,13 @@ class PlayScene {
     return this.huntField;
   }
 
-  /** Walking into a locked electric door costs a heart (until you have the keys, the lab's is just locked). */
+  /**
+   * Walking into a locked electric door costs a heart (until you have the keys, the lab's is just
+   * locked). It sparks as long as you push, even while you can't be hurt again yet.
+   */
   handleDoorShock() {
     const p = this.player;
+    if (this.doorSparkWait > 0) { this.doorSparkWait--; return; }
     if (!p.moving || p.flying) return;
     const ix = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
     const iy = (Input.held('down') ? 1 : 0) - (Input.held('up') ? 1 : 0);
@@ -479,10 +484,12 @@ class PlayScene {
       const dx = tileCentre(door.x) - p.x, dy = tileCentre(door.y) - p.y;
       const pushing = (Math.abs(dx) <= reach && Math.abs(dy) < TILE / 2 && Math.sign(dx) === ix) ||
                       (Math.abs(dy) <= reach && Math.abs(dx) < TILE / 2 && Math.sign(dy) === iy);
-      if (!pushing || !this.canBeHit()) continue;
-      this.damage(1);
-      Sound.sfx('zap');
-      this.effects.burst(p.x + Math.sign(dx) * 6, p.y + Math.sign(dy) * 6, ['#f0ff40', UI.white], 14, 1.6);
+      if (!pushing) continue;
+      const colors = ['#f0ff40', UI.white, '#9ae0ff'];
+      this.doorSparkWait = DOOR_SPARK_EVERY;
+      this.effects.burst((p.x + tileCentre(door.x)) / 2, (p.y + tileCentre(door.y)) / 2, colors, 22, 2);
+      if (this.canBeHit()) this.damage(1, { colors, sound: null });
+      Sound.sfx('doorzap');
       this.say(door.toggles ? 'THE DOOR IS ELECTRIFIED! USE ITS SWITCH.' : 'THE DOOR IS ELECTRIFIED! FIND ITS SWITCH.', '#f0ff40', 180);
     }
   }
