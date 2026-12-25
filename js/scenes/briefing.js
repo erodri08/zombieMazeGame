@@ -62,9 +62,9 @@ function levelCards(index) {
 function controlCards(all) {
   const s = Sprites.sheet, me = s.players.grass, card = (icon, title, text, color) => ({ icon, title, text, color });
   const cards = [
-    card(me.right[1], 'MOVE', Input.say('ARROWS OR WASD', 'DRAG THE PAD'), UI.green),
-    card(me.down[0], 'TURN INVISIBLE', `${Input.say('SHIFT', 'TAP HIDE')}. LASTS ${INVIS_FRAMES / 60} SECONDS, THEN RECHARGES.`, UI.blue),
-    card(s.icon.pause, 'PAUSE', Input.say('ESC. M SHOWS OR HIDES THE MAP.', 'TAP II'), UI.light),
+    card(me.right[1], 'MOVE', Input.say('ARROW KEYS OR W,A,S,D KEYS', 'DRAG THE PAD'), UI.green),
+    card(me.down[0], 'TURN INVISIBLE', `${Input.say('PRESS THE SHIFT KEY', 'TAP HIDE')}. LASTS ${INVIS_FRAMES / 60} SECONDS, THEN RECHARGES.`, UI.blue),
+    card(s.icon.pause, 'PAUSE', Input.say('ESC KEY. PRESSING M SHOWS OR HIDES THE MAP.', 'TAP II'), UI.light),
   ];
   if (all) cards.push(card(s.switchOff, 'USE', `${Input.say('E', 'TAP USE')}. WORKS SWITCHES AND MORE.`, UI.electric));
   return cards;
