@@ -551,6 +551,7 @@ class PlayScene extends PlayView {
       this.hunterKind = kind;
       this.hunterTimer = HUNTER_FIRST_FINAL;
     }
+    if (this.raining) this.hunterTimer = Math.max(this.hunterTimer, RAIN_CALM); // it waits out the storm
     if (!kind || this.run.hasCure || --this.hunterTimer > 0) return;
     const zone = L.cfg.final ? L.zoneAt(p.tx, p.ty) : -1;
     const field = L.distanceField(p.tx, p.ty, zone);
@@ -572,10 +573,10 @@ class PlayScene extends PlayView {
   }
 
   // ------------------------------------------- weather, portals and train ----
-  /** Jungle: a 15-second rainstorm every 45 seconds. Wading through it is slow. */
+  /** Jungle: a 15-second rainstorm every 45 seconds, on hold while the snake's about. Wading through it is slow. */
   updateRain() {
     this.raining = false;
-    if (!THEMES[this.zoneTheme].rain) return;
+    if (!THEMES[this.zoneTheme].rain || this.hunter) return;
     const change = this.rain.update();
     this.raining = this.rain.on;
     if (change === 'start') this.say('A RAINSTORM! IT SLOWS YOU DOWN', UI.blue, 200);

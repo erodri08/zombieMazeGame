@@ -68,7 +68,7 @@ stay large after that. You wear a different outfit in each one.
 | 4 | Sunset Beach | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less |
 | 5 | Caving In | cave | falling rocks |
 | 6 | Drowned | underwater | a zombie shark hunts you for 15 s every 2 minutes |
-| 7 | Rainforest | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
+| 7 | Rainforest | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down (never while the snake is around) |
 | 8 | Frosty | ice | falling ice; zombies throw ice (1/4 heart, every ~2 s; see below) |
 | 9 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
 | 10 | Haunted Castle | haunted castle | ghosts that sometimes drift through walls; falling grey blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
