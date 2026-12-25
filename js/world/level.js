@@ -600,7 +600,7 @@ class Level {
     return out;
   }
 
-  /** Is this floor electrified by the surge? (Voltheim, and the final level's electric section.) */
+  /** Is this floor electrified by the surge? (The electric level, and the final level's electric section.) */
   surgeAt(tx, ty) { return !!this.cfg.surge && this.themeNameAt(tx, ty) === 'electric'; }
   safeAt(tx, ty) { return !!this.safe && this.inBounds(tx, ty) && this.safe[ty * this.w + tx] === 1; }
 

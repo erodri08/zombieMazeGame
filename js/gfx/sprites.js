@@ -198,6 +198,7 @@ const Sprites = (() => {
       key:    build(ICONS.key, ITEM_PAL, null),
       cure:   build(ICONS.cure, CURE_PAL, null),
       zombie: build(ICONS.zombie, ITEM_PAL, null),
+      pause:  build(ICONS.pause, ITEM_PAL, null),
     };
   }
 

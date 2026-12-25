@@ -54,28 +54,29 @@ so every pixel stays the same size.
 
 **Play** opens the level select: one level per screen, browsed with the arrows (keys or the on-screen
 buttons). Beating a level unlocks the next, and any beaten level can be replayed for a better time.
-Each level shows a How to Play briefing before it starts, also available from the pause menu.
+The first time you play a level, a short How to Play screen shows its goal, controls and dangers, with
+what's new marked. It's always available from the pause menu.
 
 In levels 1–14, collect every **key** to open the exit. Levels grow until level 7, and
 stay large after that. You wear a different outfit in each one.
 
 | # | Level | Theme | Special danger |
 |---|-------|-------|----------------|
-| 1 | Greenhold | grass | zombies only |
-| 2 | Solana | sand | quicksand: the ground darkens, then swallows a heart |
-| 3 | Bogden | mud | falling mud-brown rocks |
-| 4 | San Seacova | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less |
-| 5 | Granheim | cave | falling rocks |
-| 6 | Maredia | underwater | a zombie shark hunts you for 15 s every 2 minutes |
-| 7 | Morassburg | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
-| 8 | Nordvale | ice | falling ice; zombies throw ice (1/4 heart, every ~2 s; see below) |
-| 9 | Pyrrhos | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
-| 10 | Darkovia | haunted castle | ghosts that sometimes drift through walls; falling grey blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
-| 11 | Lumina | neon city | falling rocks; zombies throw rocks; a train (see below) |
-| 12 | Aeria | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
-| 13 | Voltheim | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
-| 14 | Lunaris Space Station | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open around you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
-| 15 | World United Council | all of them | see below |
+| 1 | The Garden | grass | zombies only |
+| 2 | Deserted | sand | quicksand: the ground darkens, then swallows a heart |
+| 3 | The Mudflat | mud | falling mud-brown rocks |
+| 4 | Sunset Beach | sunset beach | falling coconuts; you start with a wide view, but the sun sets over 3 minutes and you see less and less |
+| 5 | Caving In | cave | falling rocks |
+| 6 | Drowned | underwater | a zombie shark hunts you for 15 s every 2 minutes |
+| 7 | Rainforest | jungle | quicksand (dark mud on the grass); a giant snake hunts you like the shark; a rainstorm every 45 s lasts 15 s and slows you down |
+| 8 | Frosty | ice | falling ice; zombies throw ice (1/4 heart, every ~2 s; see below) |
+| 9 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
+| 10 | Haunted Castle | haunted castle | ghosts that sometimes drift through walls; falling grey blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
+| 11 | Neon City | neon city | falling rocks; zombies throw rocks; a train (see below) |
+| 12 | In the Clouds | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
+| 13 | Electric | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
+| 14 | Extra-Terrestrial | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open around you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
+| 15 | Abandoned Laboratory | all of them | see below |
 
 **The train** (level 11) crosses the map in alternate directions. Its front costs a heart, but walk into
 its side and you're aboard. It goes through tunnels to a hidden station with a key and a heart that
@@ -95,8 +96,8 @@ cross sections, and touching one heals it. Heal everyone to win.
 ### The story
 
 After each of levels 1–14 a short cutscene shows the scientist who worked there, their note, and the
-piece of the cure they left behind. Each of those levels is named after its scientist's nation; the last is
-the offices of the World United Council, where the cure machine is. The words are all in `js/data/story.js`
+piece of the cure they left behind. The last level is
+the abandoned laboratory at the World Government's offices, where the cure machine is. The words are all in `js/data/story.js`
 (notes too long for one page carry on to the next). Esc skips a cutscene.
 
 **Story** on the title screen replays the opening and any cutscene you've unlocked by beating its level,
@@ -131,7 +132,8 @@ filled in for you.
 
 - **Settings** on the title screen turns sound on or off, which is remembered between visits.
   The **pause menu** has those plus the minimap, which starts ON in every level (M hides it).
-- **Restart game** (in Settings) takes you back to level 1 after asking if you're sure. Best times are kept.
+- **Restart game** (in Settings) erases everything saved, after asking if you're sure: progress, best times,
+  initials, settings, and which How to Play screens you've seen.
 - Pause with Esc / P or the small **II button** in the status bar. Every option is clickable, and
   **Back to home** returns to the title screen.
 - **Debug** (in Settings) is a testing aid. Its screen has five options, also in the pause menu
@@ -199,8 +201,8 @@ zombieMazeGame/
 │   │
 │   ├── core/                   Groundwork the rest of the game builds on.
 │   │   ├── util.js             Small shared helpers, including the seeded random numbers.
-│   │   ├── storage.js          Saving to the browser: unlocked levels, whether the story was seen,
-│   │   │                       and each level's top-5 best times.
+│   │   ├── storage.js          Saving to the browser: unlocked levels, which story and How to Play
+│   │   │                       screens were seen, and each level's top-5 best times.
 │   │   ├── settings.js         The minimap and sound toggles, and the debug-mode switches.
 │   │   ├── input.js            Keyboard, mouse/touch, gamepad and the touch controls, turned into
 │   │   │                       actions such as "up", "confirm" or "pause". Also picks keyboard or
@@ -253,7 +255,7 @@ zombieMazeGame/
 │       ├── story-screens.js    The opening story, and the menu that replays cutscenes.
 │       ├── settings-screens.js Settings, and the debug switches.
 │       ├── level-select.js     Choosing a level.
-│       ├── briefing.js         How to Play, shown before each level.
+│       ├── briefing.js         How to Play, shown the first time you play each level.
 │       ├── play.js             The game itself, one attempt at a level: pickups, damage, hazards,
 │       │                       hunters, portals, switches and the pause menu.
 │       ├── play-view.js        Draws what play.js is doing: the maze, items, overlays and hints.
@@ -278,21 +280,21 @@ and save it back under the same name.
 
   | Level | File | Beats per minute | Sound |
   | --- | --- | --- | --- |
-  | 1 Greenhold | `grass.mid` | 72 | slow and a little unsure, but comfortable |
-  | 2 Solana | `sand.mid` | 88 | an old western: galloping, twangy guitar and a lonely whistle |
-  | 3 Bogden | `mud.mid` | 96 | gooey notes that ooze up from below, with popping bubbles |
-  | 4 San Seacova | `sunset.mid` | 118 | childish, fun sing-song |
-  | 5 Granheim | `stone.mid` | 120 | ringing crystals and clanging metal over a low guitar riff |
-  | 6 Maredia | `water.mid` | 122 | muffled, distant and somber, with a sonar ping |
-  | 7 Morassburg | `jungle.mid` | 126 | bongos, a low chant and a bone flute |
-  | 8 Nordvale | `ice.mid` | 130 | thin, glassy and bare |
-  | 9 Pyrrhos | `fire.mid` | 142 | rough, blazing disco with electric guitars |
-  | 10 Darkovia | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, over heavy drums |
-  | 11 Lumina | `city.mid` | 162 | futuristic racing synths |
-  | 12 Aeria | `wind.mid` | 164 | a breezy woodwind waltz |
-  | 13 Voltheim | `electric.mid` | 168 | ambient electronic synths over quick, broken drums |
-  | 14 Lunaris Space Station | `space.mid` | 170 | classical, like the film *2001*: Richard Strauss's sunrise fanfare, then Johann Strauss's *Blue Danube* waltz (both public domain) |
-  | 15 World United Council | `lab.mid` | 176 | two and a half minutes: the title and cure songs link a journey through a motif from every earlier level, then play together at the climax |
+  | 1 The Garden | `grass.mid` | 72 | slow and a little unsure, but comfortable |
+  | 2 Deserted | `sand.mid` | 88 | an old western: galloping, twangy guitar and a lonely whistle |
+  | 3 The Mudflat | `mud.mid` | 96 | gooey notes that ooze up from below, with popping bubbles |
+  | 4 Sunset Beach | `sunset.mid` | 118 | childish, fun sing-song |
+  | 5 Caving In | `stone.mid` | 120 | ringing crystals and clanging metal over a low guitar riff |
+  | 6 Drowned | `water.mid` | 122 | muffled, distant and somber, with a sonar ping |
+  | 7 Rainforest | `jungle.mid` | 126 | bongos, a low chant and a bone flute |
+  | 8 Frosty | `ice.mid` | 130 | thin, glassy and bare |
+  | 9 Volcanic | `fire.mid` | 142 | rough, blazing disco with electric guitars |
+  | 10 Haunted Castle | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, over heavy drums |
+  | 11 Neon City | `city.mid` | 162 | futuristic racing synths |
+  | 12 In the Clouds | `wind.mid` | 164 | a breezy woodwind waltz |
+  | 13 Electric | `electric.mid` | 168 | ambient electronic synths over quick, broken drums |
+  | 14 Extra-Terrestrial | `space.mid` | 170 | classical, like the film *2001*: Richard Strauss's sunrise fanfare, then Johann Strauss's *Blue Danube* waltz (both public domain) |
+  | 15 Abandoned Laboratory | `lab.mid` | 176 | two and a half minutes: the title and cure songs link a journey through a motif from every earlier level, then play together at the climax |
 
 - **Parts:** a word in each MIDI track's name picks its sound: **Lead** (or Melody), **Bass**, **Sub** (deep bass),
   **Pulse** (short and thin), **Reed**, **Saw** (synth), **Fuzz** (electric guitar), **Guitar** (twangy), **Goo**,
@@ -323,6 +325,6 @@ because they rely on pitch slides and noise that MIDI can't express well.
 - Difficulty: each level's zombies, how far they can see you (`aggro`), flashlight radius (`light`),
   hazard frequency (`hazardEvery`) and keys are in `levels.js`. Speeds, damage and hearts are in `config.js`.
 - The game runs at a fixed 60 updates per second, whatever the monitor's refresh rate.
-- Progress and best times live in the browser's `localStorage`.
+- Everything saved lives in the browser's `localStorage`, under names starting `zombieMaze.`.
 - Open `index.html?unlock` to play any level without beating the ones before it.
 - Open `index.html?debug` to expose the game as `window.zombieMaze` in the browser console.

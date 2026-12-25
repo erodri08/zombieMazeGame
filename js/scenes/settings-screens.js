@@ -16,6 +16,14 @@ class SettingsScene {
 
   items() { return this.confirming ? RESTART_ITEMS : [...Settings.labels(false), 'RESTART GAME', 'DEBUG', 'BACK']; }
 
+  /** Back to how the game was on the very first visit. */
+  restartGame() {
+    Progress.reset();
+    LevelScores.reset();
+    Settings.reset();
+    clearSaved();
+  }
+
   update() {
     this.frame++;
     if (backPressed()) {
@@ -27,7 +35,7 @@ class SettingsScene {
     const choice = items[menuInput(this, items, SETTINGS_MENU_Y)];
     if (choice === undefined) return;
     if (this.confirming) {
-      if (choice === RESTART_ITEMS[1]) { Progress.reset(); this.restarted = true; }
+      if (choice === RESTART_ITEMS[1]) { this.restartGame(); this.restarted = true; }
       this.confirming = false;
       this.index = 0;
     } else if (choice === 'BACK') this.game.setScene(new TitleScene(this.game));
@@ -47,7 +55,7 @@ class SettingsScene {
     const note = (text, y, color = UI.grey) => PixelFont.draw(ctx, text, VIEW_W / 2, y, { color, align: 'center' });
     if (this.confirming) {
       note('START AGAIN FROM LEVEL 1?', 110, UI.red);
-      note('LEVELS AND CURE PIECES ARE LOST. BEST TIMES ARE KEPT.', 124);
+      note('ERASES ALL PROGRESS, BEST TIMES AND SETTINGS.', 124);
       return;
     }
     if (this.restarted) note('GAME RESTARTED. GOOD LUCK!', 132, UI.green);

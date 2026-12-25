@@ -83,8 +83,8 @@ class ResultsScene {
     if (this.entering) return this.updateNameEntry();
     const choice = this.items[menuInput(this.menu, this.items, ResultsScene.MENU_Y)];
     const i = this.run.index;
-    if (choice === 'NEXT LEVEL') this.game.setScene(new BriefingScene(this.game, i + 1));
-    else if (choice === 'RETRY' || choice === 'PLAY AGAIN') this.game.setScene(new BriefingScene(this.game, i));
+    if (choice === 'NEXT LEVEL') startLevel(this.game, i + 1);
+    else if (choice === 'RETRY' || choice === 'PLAY AGAIN') startLevel(this.game, i);
     else if (choice === 'LEVEL SELECT') this.game.setScene(new LevelSelectScene(this.game, Math.min(i + 1, LEVELS.length - 1)));
     else if (choice === 'TITLE') this.game.setScene(new TitleScene(this.game));
   }

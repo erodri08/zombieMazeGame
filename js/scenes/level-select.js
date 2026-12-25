@@ -1,29 +1,6 @@
 'use strict';
 // Choosing a level.
 
-/** Short names for what makes a level dangerous (level select). */
-function levelDangers(cfg) {
-  if (cfg.final) return ['EVERY DANGER SO FAR'];
-  const t = THEMES[cfg.theme], falls = fallKinds(cfg.theme);
-  const list = [t.ghost ? 'GHOSTS' : 'ZOMBIES'];
-  if (falls.includes('quicksand')) list.push('QUICKSAND');
-  if (falls.includes('strike')) list.push('LIGHTNING');
-  if (falls.includes('rock')) list.push({ fire: 'FIREBALLS', ice: 'FALLING ICE', sunset: 'FALLING COCONUTS', castle: 'FALLING BLOCKS' }[cfg.theme] || 'FALLING ROCKS');
-  if (falls.includes('asteroid')) list.push('ASTEROIDS');
-  if (t.meteors) list.push('METEOR SHOWERS');
-  if (t.haunted) list.push('HAUNTINGS');
-  if (falls.includes('blackhole')) list.push('BLACK HOLES');
-  if (t.hunter) list.push({ shark: 'ZOMBIE SHARK', snake: 'GIANT SNAKE', alien: 'ALIENS', bloodman: 'THE BLOODMAN' }[t.hunter]);
-  if (t.shoot) list.push({ ice: 'ICE THROWERS', zap: 'ZAPPERS', fireball: 'FIRE THROWERS', stone: 'STONE THROWERS', rubble: 'ROCK THROWERS' }[t.shoot]);
-  if (t.rain) list.push('RAINSTORMS');
-  if (cfg.secret === 'train') list.push('A TRAIN');
-  if (cfg.surge) list.push('LIVE FLOOR');
-  if (t.fires) list.push('FIRES');
-  if (t.jets) list.push('WIND JETS');
-  if (cfg.doors) list.push('LOCKED DOORS');
-  return list;
-}
-
 const SELECT_PLAY_Y = 150;
 const SELECT_LEFT = { x: 6, y: 86, w: 26, h: 36 };
 const SELECT_RIGHT = { x: VIEW_W - 32, y: 86, w: 26, h: 36 };
@@ -58,7 +35,7 @@ class LevelSelectScene {
     if (Input.pressed('right') || inRect(SELECT_RIGHT, click)) this.move(1);
     if (menuInput(this.menu, ['PLAY'], SELECT_PLAY_Y) === 0) {
       Progress.setLast(this.index);
-      this.game.setScene(new BriefingScene(this.game, this.index));
+      startLevel(this.game, this.index);
     }
   }
 
@@ -87,7 +64,7 @@ class LevelSelectScene {
     drawLevelName(ctx, cfg.name, cx, 42, pw - 16, { color: t.accent, shadow: t.lo });
 
     // A little scene: the player facing this level's zombies and its hazard.
-    const stageY = 66;
+    const stageY = 76;
     for (let i = -3; i <= 2; i++) ctx.drawImage(s.tiles[theme].floors[(i + 3) % 4], cx + i * TILE, stageY + 8);
     ctx.drawImage(s.players[theme].right[0], cx - 44, stageY);
     if (cfg.final) {
@@ -98,13 +75,9 @@ class LevelSelectScene {
     }
     this.drawHazard(ctx, cfg, cx + 26, stageY);
 
-    PixelFont.wrap(`DANGERS: ${levelDangers(cfg).join(', ')}`, pw - 24).forEach((line, i) => {
-      PixelFont.draw(ctx, line, cx, 98 + i * 10, { color: UI.light, align: 'center' });
-    });
-
     const best = LevelScores.best(this.index);
     const bestText = best ? `BEST TIME ${Hud.formatTime(best.ms)}  ${best.name}` : 'NOT BEATEN YET';
-    PixelFont.draw(ctx, bestText, cx, 126, { color: best ? UI.yellow : UI.grey, align: 'center' });
+    PixelFont.draw(ctx, bestText, cx, 120, { color: best ? UI.yellow : UI.grey, align: 'center' });
 
     if (ox === 0) drawMenu(ctx, ['PLAY'], 0, SELECT_PLAY_Y, this.frame);
     const hint = this.lockedMsg > 0 ? 'BEAT THIS LEVEL TO UNLOCK THE NEXT ONE' : Input.say('← → CHOOSE   ENTER PLAY', 'TAP < > TO CHOOSE');

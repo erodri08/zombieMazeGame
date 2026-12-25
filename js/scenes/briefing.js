@@ -1,66 +1,93 @@
 'use strict';
-// HOW TO PLAY: shown before each level, and from the pause menu.
+// HOW TO PLAY: everything in a level, with what's new first. Shown the first time you play
+// it, and from the pause menu. Keep each line short: it has to be read at a glance on a phone.
 
-/** The how-to-play lines for a level: [icon, text, colour]. */
-function briefingLines(index) {
-  const cfg = LEVELS[index], s = Sprites.sheet, theme = cfg.theme, t = THEMES[theme];
-  const lines = [], add = (icon, text, color) => lines.push([icon, text, color]);
+/** The guide for a level: cards of { id, icon, title, text, color }. A card is NEW if no earlier level had its id. */
+function levelCards(index) {
+  const cfg = LEVELS[index], s = Sprites.sheet, theme = cfg.theme, t = THEMES[theme], falls = fallKinds(theme);
+  const use = Input.say('PRESS E', 'TAP USE');
+  const cards = [], add = (id, icon, title, text, color = t.accent) => cards.push({ id, icon, title, text, color });
+
   if (cfg.final) {
-    add(s.pieces.space, 'YOU HAVE ALL FOURTEEN PIECES. TAKE THEM TO THE LAB.', UI.purple);
-    add(s.key, 'THE LAB IS LOCKED. FIND A KEY IN EVERY SECTION.', UI.yellow);
-    add(s.zombies.ice.right[0], 'EACH SECTION HAS ITS OWN ZOMBIES AND DANGERS.', UI.light);
-    add(s.switchOff, 'YOU WILL NEED THE WIND JETS AND THE DOOR SWITCHES.', UI.electric);
-    add(s.cure, 'IN THE LAB, LOCK THE DOOR AND READ THE NOTE.', UI.light);
-    add(s.humans[3].right[0], 'WITH THE CURE, ZOMBIES RUN. CATCH THEM ALL TO WIN!', UI.green);
-  } else {
-    add(s.key, `FIND ALL ${cfg.keys} KEYS, THEN ESCAPE THROUGH THE EXIT.`, UI.yellow);
-    // By the later levels you know this, and there's plenty else to explain.
-    if (!cfg.secret || theme === 'wind') add(s.zombies[theme].right[0], t.ghost ? 'GHOSTS HURT, AND SOMETIMES DRIFT THROUGH WALLS!' : 'ZOMBIES HURT IF THEY TOUCH YOU.', t.accent);
+    add('lab keys', s.key, `FIND ${cfg.keys} KEYS`, 'ONE PER SECTION. THEY OPEN THE LAB.', UI.yellow);
+    add('sections', s.zombies.ice.right[0], 'EVERY DANGER SO FAR', 'EACH SECTION HAS ITS OWN.', UI.red);
+    add('jets', s.themeIcon.wind, 'WIND JETS AND SWITCHES', `RIDE THE JETS. ${use} AT SWITCHES.`, UI.electric);
+    add('lab', s.switchOff, 'THE LAB', 'SHUT THE DOOR, THEN READ THE NOTE.', UI.purple);
+    add('cure', s.cure, 'THE CURE', 'ZOMBIES FLEE FROM IT. CATCH THEM ALL TO WIN.', UI.green);
+    return cards;
   }
-  add(s.heart, 'HEARTS HEAL YOU. AT FULL HEALTH THEY ADD A BONUS.', UI.red);
-  if (!cfg.final) {
-    const falls = fallKinds(theme);
-    if (falls.includes('quicksand')) {
-      if (theme === 'jungle') add(s.themeIcon.mud, 'DARK MUD ON THE GRASS IS QUICKSAND. STEP OFF IT!', '#c08a58');
-      else add(s.themeIcon.sand, 'DARKENING SAND IS QUICKSAND. STEP OFF IT FAST!', t.accent);
-    }
-    if (falls.includes('asteroid')) add(s.rocks.space, 'DODGE ASTEROIDS. METEOR SHOWERS BRING MANY MORE!', '#ffb070');
-    if (falls.includes('blackhole')) add(s.themeIcon.space, 'BLACK HOLES OPEN AROUND YOU. STEP AWAY FAST!', '#c77dff');
-    if (falls.includes('rock')) {
-      const what = { fire: 'A FIREBALL', ice: 'ICE', sunset: 'A COCONUT', castle: 'A BLOCK' }[theme] || 'A ROCK';
-      add(s.rocks[theme], `A SHADOW ON THE GROUND? ${what} IS FALLING!`, t.accent);
-    }
-    const hunter = {
-      shark: 'A ZOMBIE SHARK HUNTS YOU EVERY 2 MINUTES. SWIM!',
-      snake: 'A GIANT SNAKE HUNTS YOU EVERY 2 MINUTES. RUN!',
-      bloodman: 'THE BLOODMAN HUNTS YOU EVERY 2 MINUTES. RUN!',
-      alien: 'AN ALIEN SAUCER HUNTS YOU EVERY 2 MINUTES. RUN!',
-    }[t.hunter];
-    if (hunter) add(s.hunters[t.hunter].icon, hunter, UI.red);
-    if (t.haunted) add(s.themeIcon.castle, 'HAUNTINGS PUT OUT YOUR FLASHLIGHT FOR 6 SECONDS.', '#c04858');
-    if (t.rain) add(s.themeIcon.water, 'RAINSTORMS SLOW YOU DOWN. THEY LAST 15 SECONDS.', UI.blue);
-    if (cfg.secret === 'train') {
-      add(s.themeIcon.city, 'THE FRONT OF THE TRAIN HURTS. GET ON FROM THE SIDE!', '#7af0ff');
-      add(s.key, Input.say('RIDE TO A HIDDEN STATION. UP, DOWN OR E: HOP OFF.', 'RIDE TO A HIDDEN STATION. UP, DOWN OR USE: HOP OFF.'), UI.yellow);
-    }
-    if (t.portals) {
-      add(s.themeIcon.space, 'PORTALS OPEN AND SHUT. ONE LEADS TO A HIDDEN KEY.', '#ff7ae0');
-      add(s.themeIcon.space, "YOU CAN'T MAP SPACE, SO REMEMBER THE WAY.", t.accent);
-    }
-    if (t.shoot === 'rubble') add(s.zombies.city.right[0], 'CITY ZOMBIES THROW ROCKS ON SIGHT (1/4 HEART).', t.accent);
-    if (t.shoot === 'ice') add(s.zombies.ice.right[0], 'ICE ZOMBIES THROW ICE ON SIGHT (1/4 HEART).', t.accent);
-    if (t.fires) add(s.fire[0], "FIRES FLARE UP AROUND YOU. DON'T WALK INTO THEM.", t.accent);
-    if (t.shoot === 'fireball') add(s.zombies.fire.right[0], 'FIRE ZOMBIES THROW FIREBALLS ON SIGHT (1/4 HEART).', t.accent);
-    if (t.jets) add(s.themeIcon.wind, 'WIND JETS BLOW YOU OVER HEDGES, BUT REST AT TIMES.', t.accent);
-    if (cfg.secret === 'jets') add(s.key, 'A KEY AND A HEART HIDE WHERE ONLY WIND CAN TAKE YOU.', UI.yellow);
-    if (t.shoot === 'stone') add(s.zombies.wind.right[0], 'WIND ZOMBIES THROW STONES FROM FARTHER (1/4 HEART).', t.accent);
-    if (t.shoot === 'zap') add(s.zombies.electric.right[0], 'ELECTRIC ZOMBIES ZAP YOU ON SIGHT (1/4 HEART).', t.accent);
-    if (falls.includes('strike')) add(s.themeIcon.electric, 'SPARKS ON THE GROUND MEAN LIGHTNING. MOVE!', t.accent);
-    if (cfg.surge) add(s.themeIcon.electric, 'THE FLOOR SHOCKS ONCE A MINUTE. STAND ON A GREEN MAT!', '#9affc8');
-    if (cfg.doors) add(s.switchOff, Input.say('LOCKED DOOR? FIND ITS SWITCH. PRESS E OR CLICK IT.', 'LOCKED DOOR? FIND ITS SWITCH AND TAP USE BESIDE IT.'), UI.electric);
+
+  add('keys', s.key, `FIND ${cfg.keys} KEYS`, 'THEN REACH THE EXIT.', UI.yellow);
+
+  const zombie = s.zombies[theme].right[0];
+  const thrown = { ice: 'ICE', fireball: 'FIREBALLS', rubble: 'ROCKS', stone: 'STONES', zap: 'SPARKS' }[t.shoot];
+  if (t.ghost) add('ghosts', zombie, 'GHOSTS', 'THEY CAN PASS THROUGH WALLS.');
+  else if (thrown) add(`throw ${t.shoot}`, zombie, `ZOMBIES THROW ${thrown}`, 'STAY OUT OF THEIR SIGHT.');
+  else if (cfg.aggro) add('chase', zombie, 'ZOMBIES', 'THEY CHASE YOU ON SIGHT.');
+  else add('zombies', zombie, 'ZOMBIES', "DON'T LET THEM TOUCH YOU.");
+  if (index === 0) add('hearts', s.heart, 'HEARTS', 'PICK THEM UP TO HEAL.', UI.red);
+
+  if (falls.includes('quicksand')) {
+    if (theme === 'jungle') add('mud', s.themeIcon.mud, 'QUICKSAND', 'STEP OFF DARK MUD.', '#c08a58');
+    else add('quicksand', s.themeIcon.sand, 'QUICKSAND', 'STEP OFF DARK SAND.');
   }
-  add(s.players[theme].down[0], Input.say('CORNERED? SHIFT MAKES YOU INVISIBLE FOR 3 SECONDS.', 'CORNERED? HIDE MAKES YOU INVISIBLE FOR 3 SECONDS.'), UI.blue);
-  return lines;
+  if (falls.includes('rock')) {
+    const what = { fire: 'FIREBALLS', ice: 'ICE', sunset: 'COCONUTS', castle: 'BLOCKS' }[theme] || 'ROCKS';
+    add(`falling ${what}`, s.rocks[theme], `FALLING ${what}`, 'STEP OUT OF THE SHADOW.');
+  }
+  if (falls.includes('strike')) add('lightning', s.themeIcon.electric, 'LIGHTNING', 'MOVE AWAY FROM SPARKS.');
+  if (falls.includes('asteroid')) add('asteroids', s.rocks.space, 'ASTEROIDS', 'DODGE THEM. SHOWERS BRING MORE.', '#ffb070');
+  if (falls.includes('blackhole')) add('black holes', s.themeIcon.space, 'BLACK HOLES', 'STEP AWAY FAST.', UI.purple);
+  if (t.hunter) {
+    const title = { shark: 'ZOMBIE SHARK', snake: 'GIANT SNAKE', bloodman: 'THE BLOODMAN', alien: 'ALIEN SAUCER' }[t.hunter];
+    add(t.hunter, s.hunters[t.hunter].icon, title, `HUNTS YOU FOR ${(HUNTERS[t.hunter].chase || HUNTER_CHASE) / 60} SECONDS. RUN OR HIDE.`, UI.red);
+  }
+  if (t.haunted) add('hauntings', s.themeIcon.castle, 'HAUNTINGS', `YOUR LIGHT GOES OUT FOR ${HAUNT_FRAMES / 60} SECONDS.`);
+  if (t.rain) add('rain', s.themeIcon.water, 'RAINSTORMS', 'THEY SLOW YOU DOWN.', UI.blue);
+  if (t.fires) add('fires', s.fire[0], 'FIRES', "DON'T TOUCH THEM.");
+  if (cfg.secret === 'train') {
+    add('train', s.themeIcon.city, 'TRAIN', 'THE FRONT HURTS. BOARD FROM THE SIDE.', '#7af0ff');
+    add('station', s.key, 'HIDDEN STATION', `RIDE TO ITS KEY. ${use} TO HOP OFF.`, UI.yellow);
+  }
+  if (t.jets) add('jets', s.themeIcon.wind, 'WIND JETS', 'THEY BLOW YOU OVER WALLS, ON AND OFF.');
+  if (cfg.secret === 'jets') add('hidden area', s.key, 'HIDDEN AREA', 'ONLY A JET REACHES ITS KEY.', UI.yellow);
+  if (cfg.doors) add('doors', s.switchOff, 'ELECTRIC DOORS', `THEY SHOCK YOU. ${use} AT THEIR SWITCH.`);
+  if (cfg.surge) add('live floor', s.themeIcon.electric, 'LIVE FLOOR', 'WHEN IT GLOWS, STAND ON A GREEN MAT.', '#9affc8');
+  if (t.portals) add('portals', s.themeIcon.space, 'PORTALS', 'THEY OPEN AND SHUT. ONE LEADS TO A KEY.', '#ff7ae0');
+  if (t.noMemory) add('no map', s.themeIcon.space, 'NO MAP', "IT WON'T SHOW WHERE YOU'VE BEEN.");
+  return cards;
+}
+
+/** `all`: include USE, which there's nothing to try on in level 1. */
+function controlCards(all) {
+  const s = Sprites.sheet, me = s.players.grass, card = (icon, title, text, color) => ({ icon, title, text, color });
+  const cards = [
+    card(me.right[1], 'MOVE', Input.say('ARROWS OR WASD', 'DRAG THE PAD'), UI.green),
+    card(me.down[0], 'TURN INVISIBLE', `${Input.say('SHIFT', 'TAP HIDE')}. LASTS ${INVIS_FRAMES / 60} SECONDS, THEN RECHARGES.`, UI.blue),
+    card(s.icon.pause, 'PAUSE', Input.say('ESC. M SHOWS OR HIDES THE MAP.', 'TAP II'), UI.light),
+  ];
+  if (all) cards.push(card(s.switchOff, 'USE', `${Input.say('E', 'TAP USE')}. WORKS SWITCHES AND MORE.`, UI.electric));
+  return cards;
+}
+
+const CARDS_PER_PAGE = 5;
+
+/** The pages of a level's guide. The controls come first in level 1, and last when opened from the pause menu. */
+function guidePages(index, paused) {
+  const before = new Set(LEVELS.slice(0, index).flatMap((_, i) => levelCards(i).map((c) => c.id)));
+  const cards = levelCards(index).map((c) => ({ ...c, isNew: index > 0 && !before.has(c.id) }));
+  const [goal, ...rest] = cards;
+  const sorted = LEVELS[index].final ? cards // in the order you'll do them
+    : [goal, ...rest.filter((c) => c.isNew), ...rest.filter((c) => !c.isNew)];
+  const pages = [];
+  for (let i = 0; i < sorted.length; i += CARDS_PER_PAGE) pages.push(sorted.slice(i, i + CARDS_PER_PAGE));
+  if (paused) return [...pages, controlCards(true)];
+  return index === 0 ? [controlCards(false), ...pages] : pages;
+}
+
+/** Start a level, by way of its guide if you haven't seen that yet. */
+function startLevel(game, index, guide = !Progress.guideSeen(index)) {
+  game.setScene(guide ? new BriefingScene(game, index) : new PlayScene(game, new Run(index, Debug.active)));
 }
 
 class BriefingScene {
@@ -70,48 +97,56 @@ class BriefingScene {
     this.index = index;
     this.resume = resume;
     this.frame = 0;
-    this.lines = briefingLines(index);
+    this.page = 0;
+    this.pages = guidePages(index, !!resume);
+  }
+
+  leave() {
+    if (this.resume) this.resume.paused = true;
+    this.game.setScene(this.resume || new LevelSelectScene(this.game, this.index));
   }
 
   update() {
     this.frame++;
     if (this.frame < 12) return;
-    if (backPressed() && !this.resume) {
-      Sound.sfx('select');
-      this.game.setScene(new LevelSelectScene(this.game, this.index));
-      return;
-    }
-    if (!anyKeyOrClick()) return;
+    const back = backPressed() || inRect(BACK_BUTTON, Input.clicked());
+    if (!back && !anyKeyOrClick()) return;
     Sound.sfx('select');
-    if (this.resume) {
-      this.resume.paused = true;
-      this.game.setScene(this.resume);
-    } else {
-      this.game.setScene(new PlayScene(this.game, new Run(this.index, Debug.active)));
+    this.frame = 0;
+    if (back) this.leave();
+    else if (this.page + 1 < this.pages.length) this.page++;
+    else if (this.resume) this.leave();
+    else {
+      if (!Debug.active) Progress.markGuideSeen(this.index); // debug runs don't save anything
+      startLevel(this.game, this.index, false);
     }
   }
 
   draw(ctx) {
-    const cfg = LEVELS[this.index], t = THEMES[cfg.theme];
+    const cfg = LEVELS[this.index], t = THEMES[cfg.theme], cards = this.pages[this.page], last = this.page + 1 === this.pages.length;
     drawThemeBackdrop(ctx, cfg.theme);
-    Hud.panel(ctx, 10, 8, VIEW_W - 20, 200, t.accent);
-    PixelFont.draw(ctx, `LEVEL ${this.index + 1} - HOW TO PLAY`, VIEW_W / 2, 16, { color: UI.grey, align: 'center' });
-    drawLevelName(ctx, cfg.name, VIEW_W / 2, 27, VIEW_W - 36, { color: t.accent, shadow: t.lo });
+    Hud.panel(ctx, 10, 18, VIEW_W - 20, 180, t.accent);
+    drawBackButton(ctx);
+    PixelFont.draw(ctx, `LEVEL ${this.index + 1}`, VIEW_W - 6, 5, { color: UI.white, align: 'right', outline: UI.black });
+    drawLevelName(ctx, cfg.name, VIEW_W / 2, 25, VIEW_W - 36, { color: t.accent, shadow: t.lo });
 
-    const gap = this.lines.length > 7 ? 14 : 16;
-    this.lines.forEach(([img, text, color], i) => {
-      const y = 50 + i * gap;
-      drawIcon(ctx, img, 20, y - 5);
-      PixelFont.draw(ctx, text, 42, y, { color });
+    const gap = Math.min(32, 135 / cards.length), top = 46 + (135 - gap * cards.length) / 2;
+    cards.forEach((card, i) => {
+      const y = Math.round(top + i * gap + (gap - 18) / 2);
+      drawIcon(ctx, card.icon, 26, y);
+      PixelFont.draw(ctx, card.title, 54, y, { color: card.color });
+      if (card.isNew) {
+        const x = 54 + PixelFont.measure(card.title) + 8;
+        ctx.fillStyle = UI.yellow;
+        ctx.fillRect(x - 2, y - 1, PixelFont.measure('NEW') + 4, 9);
+        PixelFont.draw(ctx, 'NEW', x, y, { color: UI.black });
+      }
+      PixelFont.draw(ctx, card.text, 54, y + 11, { color: UI.white });
     });
 
-    const controls = Input.say('MOVE: ARROWS/WASD   HIDE: SHIFT   PAUSE: ESC', 'MOVE: PAD   HIDE: HIDE BUTTON   PAUSE: II');
-    PixelFont.draw(ctx, controls, VIEW_W / 2, 170, { color: UI.grey, align: 'center' });
     if ((this.frame >> 4) % 2 === 0) {
-      const prompt = this.resume
-        ? Input.say('PRESS ENTER OR CLICK TO GO BACK', 'TAP TO GO BACK')
-        : Input.say('PRESS ENTER OR CLICK TO START', 'TAP TO START');
-      PixelFont.draw(ctx, prompt, VIEW_W / 2, 188, { color: UI.yellow, align: 'center' });
+      const verb = !last ? 'FOR MORE' : this.resume ? 'TO GO BACK' : 'TO START';
+      PixelFont.draw(ctx, `${Input.say('ENTER', 'TAP')} ${verb}`, VIEW_W / 2, 185, { color: UI.yellow, align: 'center' });
     }
   }
 }

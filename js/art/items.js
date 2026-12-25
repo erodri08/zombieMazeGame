@@ -132,6 +132,7 @@ const ITEMS = {
 
 // 8x8 icons for the status bar and briefings.
 const ICONS = {
+  pause: ['........', '.WW..WW.', '.WW..WW.', '.WW..WW.', '.WW..WW.', '.WW..WW.', '.WW..WW.', '........'],
   heart: [
     '.RR.RR..',
     'RWRRRRR.',

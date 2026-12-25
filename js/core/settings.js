@@ -12,7 +12,8 @@ const Settings = (() => {
     { key: 'sound', label: 'SOUND' },
   ];
 
-  const values = { map: true, sound: true, ...loadJson(KEY, {}) };
+  const DEFAULTS = { map: true, sound: true };
+  const values = { ...DEFAULTS, ...loadJson(KEY, {}) };
   const listeners = [];
 
   function set(key, value) {
@@ -30,6 +31,7 @@ const Settings = (() => {
     get: (key) => values[key],
     set,
     toggle: (key) => set(key, !values[key]),
+    reset: () => Object.keys(DEFAULTS).forEach((k) => set(k, DEFAULTS[k])),
     /** Menu labels for the toggles, e.g. "SOUND: ON". */
     labels: (inLevel) => options(inLevel).map((o) => `${o.label}: ${values[o.key] ? 'ON' : 'OFF'}`),
     /** Call fn(key, value) on every change, and once now for each setting. */
