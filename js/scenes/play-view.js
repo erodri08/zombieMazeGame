@@ -52,8 +52,8 @@ class PlayView {
     if (this.raining) this.rain.draw(ctx, ox, oy);
     if (haunted) this.haunting.draw(ctx);
     if (L.cfg.sunset) this.drawDusk(ctx);
-    this.drawPointers(ctx, ox, oy);
     this.drawHud(ctx);
+    this.drawPointers(ctx, ox, oy); // over the darkness and the minimap, so the way out is never hidden
 
     if (this.paused) this.drawPause(ctx);
     if (this.fade > 0) drawFade(ctx, 1 - this.fade / 30);
@@ -151,9 +151,6 @@ class PlayView {
           if (L.trackAt(tx, ty)) ctx.drawImage(s.rail, sx, sy);
           if (L.decor[i]) ctx.drawImage(s.decor[name][L.decor[i] - 1], sx + 4, sy + 4);
           if (L.safe && L.safe[i]) this.drawMat(ctx, sx, sy, THEMES[name].floor);
-        }
-        if (gate && gate.open && (this.frame >> 4) % 2 === 0) {
-          PixelFont.draw(ctx, '→', sx + 8, sy + 4, { color: UI.green, align: 'center' });
         }
       }
     }
@@ -258,8 +255,15 @@ class PlayView {
   drawPointers(ctx, ox, oy) {
     const L = this.level;
     const pointTo = (at, color) => Hud.pointer(ctx, tileCentre(at.x), tileCentre(at.y), ox, oy, color, this.frame);
-    if (L.exit && L.exit.open) pointTo(L.exit, UI.green);
-    if (this.lab && !this.lab.entered && L.keysLeft() === 0) pointTo(L.labDoor, UI.purple);
+    // The way out: an arrow at the screen edge, or right on the doorway once it's in view.
+    const wayOut = (at, color) => {
+      pointTo(at, color);
+      const x = tileCentre(at.x) - ox, y = tileCentre(at.y) - oy;
+      if (x < 0 || x > VIEW_W || y < HUD_H || y > VIEW_H || (this.frame >> 4) % 2) return;
+      PixelFont.draw(ctx, '→', x, y - 4, { color, align: 'center', outline: UI.black });
+    };
+    if (L.exit && L.exit.open) wayOut(L.exit, UI.green);
+    if (this.lab && !this.lab.entered && L.keysLeft() === 0) wayOut(L.labDoor, UI.purple);
     else if (this.doorHint) pointTo(this.doorHint.door, UI.electric);
     if (this.run.hasCure) {
       // Point at the closest zombie still waiting to be healed.
