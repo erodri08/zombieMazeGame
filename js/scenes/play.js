@@ -577,7 +577,7 @@ class PlayScene extends PlayView {
     this.raining = false;
     if (!THEMES[this.zoneTheme].rain) return;
     const change = this.rain.update();
-    this.raining = this.rain.raining;
+    this.raining = this.rain.on;
     if (change === 'start') this.say('A RAINSTORM! IT SLOWS YOU DOWN', UI.blue, 200);
     if (this.raining && this.frame % 40 === 0) Sound.sfx('rain');
   }
