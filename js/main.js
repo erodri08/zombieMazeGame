@@ -10,14 +10,9 @@
 
   const frameEl = document.getElementById('frame');
 
-  /**
-   * Scale the canvas to fit the window. Big screens use a whole number so
-   * every game pixel is the same size; phones and small windows fill the
-   * screen instead, since a whole-number fit there can be tiny.
-   */
+  /** Make the game as big as the window allows, keeping its shape: bars on one pair of sides at most. */
   function fit() {
-    const fits = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
-    const scale = fits >= 3 ? Math.floor(fits) : fits;
+    const scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
     frameEl.style.width = `${VIEW_W * scale}px`;
     frameEl.style.height = `${VIEW_H * scale}px`;
   }

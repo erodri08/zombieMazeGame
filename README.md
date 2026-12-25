@@ -47,8 +47,8 @@ you play, see-through controls sit over the corners of the screen:
   diagonally against a wall slides you along it at full speed.
 - **USE** does what E does (switches, the train, the lab), **HIDE** turns you invisible, and **II** pauses.
 
-On small screens the game stretches to fill the display; on big screens it scales in whole steps
-so every pixel stays the same size.
+The game fills as much of the window as it can while keeping its 16:9 shape, so there are never
+black bars on more than one pair of sides.
 
 ### Levels
 
@@ -119,7 +119,8 @@ including the ending.
   (except in space).
 - The minimap, meters and messages are slightly see-through, so you can spot keys behind them.
 - The **minimap** fills in only where you've actually walked. **Arrows** at the edge of the screen
-  point to the open exit, an open door, or the nearest zombie still to heal.
+  point to the open exit, an open door, or the nearest zombie still to heal. Once the exit is in
+  view, its arrow sits on the doorway, even in the dark.
 - Out of hearts? **Continue** picks up right where you fell, for a 30-second time penalty.
 
 ### Best times
