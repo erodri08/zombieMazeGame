@@ -56,7 +56,7 @@ const Sound = (() => {
     osc.stop(t + dur + 0.02);
   }
 
-  function noise(dur, { vol = 0.2, at = 0, filter = 1200, bus = master } = {}) {
+  function noise(dur, { vol = 0.2, at = 0, filter = 1200, from = 0, bus = master } = {}) {
     if (!ctx) return;
     const t = ctx.currentTime + at;
     const src = ctx.createBufferSource();
@@ -68,12 +68,22 @@ const Sound = (() => {
     gain.gain.setValueAtTime(vol, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(lp).connect(gain).connect(bus);
-    src.start(t);
+    src.start(t, from);
     src.stop(t + dur + 0.02);
   }
 
   const arp = (notes, step, opts = {}) =>
     notes.forEach((n, i) => n && tone(midi(n), step * 1.6, { ...opts, at: (opts.at || 0) + i * step }));
+
+  /** Two thirds of a second of rain: droplets at uneven moments, most of them soft. Some go "plip". */
+  function patter() {
+    const drops = 30;
+    for (let i = 0; i < drops; i++) {
+      const at = ((i + Math.random()) / drops) * RAIN_PATTER / 60, loud = 0.25 + 0.75 * Math.random() ** 3;
+      noise(0.015 + Math.random() * 0.025, { vol: 0.16 * loud, filter: 1500 + Math.random() * 4500, from: Math.random() * 0.9, at });
+      if (i % 3 === 0) tone(700 + Math.random() * 1300, 0.045, { type: 'triangle', slide: 500, vol: 0.09 * loud, at });
+    }
+  }
 
   const EFFECTS = {
     move:    () => tone(880, 0.05, { vol: 0.08 }),
@@ -114,7 +124,7 @@ const Sound = (() => {
     asteroid: () => { noise(1.1, { vol: 0.14, filter: 700 }); tone(500, 0.9, { type: 'triangle', slide: -350, vol: 0.08 }); },
     bell:    () => arp([84, 79, 84, 79, 84, 79], 0.14, { vol: 0.08 }),
     train:   () => { [0, 0.16, 0.32, 0.48, 0.64].forEach((at) => noise(0.1, { vol: 0.2, filter: 800, at })); tone(330, 0.6, { vol: 0.07 }); tone(415, 0.6, { vol: 0.07 }); },
-    rain:    () => noise(0.9, { vol: 0.06, filter: 5000 }),
+    rain:    patter,
     piece:   () => arp([72, 84], 0.04, { type: 'triangle', vol: 0.2 }),
     mix:     () => tone(120, 0.5, { type: 'triangle', slide: 60, vol: 0.2 }),
     invis:   () => { tone(900, 0.4, { type: 'triangle', slide: -700, vol: 0.2 }); arp([84, 79, 76, 72], 0.04, { vol: 0.06 }); },

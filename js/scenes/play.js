@@ -580,7 +580,7 @@ class PlayScene extends PlayView {
     const change = this.rain.update();
     this.raining = this.rain.on;
     if (change === 'start') this.say('A RAINSTORM! IT SLOWS YOU DOWN', UI.blue, 200);
-    if (this.raining && this.frame % 40 === 0) Sound.sfx('rain');
+    if (this.raining && this.frame % RAIN_PATTER === 0) Sound.sfx('rain');
   }
 
   /** Castle: now and then your flashlight goes out for a few seconds (never while the bloodman's about). */

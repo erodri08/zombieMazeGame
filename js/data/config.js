@@ -78,6 +78,7 @@ const SAFE_SPACING   = 3;     // every floor tile is at most this many steps fro
 const RAIN_EVERY     = 2700;  // jungle: a rainstorm starts every 45 seconds...
 const RAIN_FRAMES    = 900;   // ...and lasts 15
 const RAIN_SLOW      = 0.6;   // your speed in the rain
+const RAIN_PATTER    = 40;    // frames of droplets queued at a time
 const RAIN_CALM      = 180;   // the snake stays away until 3 seconds after a storm
 const PORTAL_ON      = 480;   // space: portals open for 8 seconds...
 const PORTAL_OFF     = 240;   // ...then close for 4 (each pair keeps its own timing)
