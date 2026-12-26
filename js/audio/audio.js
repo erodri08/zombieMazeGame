@@ -75,13 +75,12 @@ const Sound = (() => {
   const arp = (notes, step, opts = {}) =>
     notes.forEach((n, i) => n && tone(midi(n), step * 1.6, { ...opts, at: (opts.at || 0) + i * step }));
 
-  /** Two thirds of a second of rain: droplets at uneven moments, most of them soft. Some go "plip". */
+  /** Two thirds of a second of rain: droplets at uneven moments, most of them soft. */
   function patter() {
     const drops = 30;
     for (let i = 0; i < drops; i++) {
       const at = ((i + Math.random()) / drops) * RAIN_PATTER / 60, loud = 0.25 + 0.75 * Math.random() ** 3;
       noise(0.015 + Math.random() * 0.025, { vol: 0.16 * loud, filter: 1500 + Math.random() * 4500, from: Math.random() * 0.9, at });
-      if (i % 3 === 0) tone(700 + Math.random() * 1300, 0.045, { type: 'triangle', slide: 500, vol: 0.09 * loud, at });
     }
   }
 
