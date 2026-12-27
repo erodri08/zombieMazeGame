@@ -69,8 +69,8 @@ const FIRE_MAX       = 6;
 const FIRE_WELCOME   = 3;     // fires that flare up as you enter the final level's fire section
 const FIRE_FRAMES    = 480;   // a fire burns for 8 seconds
 const JET_FLIGHT     = 40;    // frames spent flying over a hedge
-const JET_ON         = 600;   // wind jets blow for 10 seconds...
-const JET_OFF        = 600;   // ...then stop for 10 (each jet keeps its own timing)
+const JET_ON         = [300, 720]; // each wind jet blows for 5 to 12 seconds, at random...
+const JET_OFF        = [120, 360]; // ...then rests for 2 to 6
 const SURGE_EVERY    = 3600;  // electric: the floor is electrified once a minute...
 const SURGE_WARN     = 180;   // ...after 3 seconds of warning...
 const SURGE_FRAMES   = 60;    // ...for 1 second. Only the safe mats are safe.
@@ -98,7 +98,7 @@ const ASTEROID_SPEED = 1.9;
 const TRAIN_SPEED    = 1.6;   // city: px per frame
 const TRAIN_CARS     = 3;
 const TRAIN_WAIT     = 300;   // frames between trips across the map
-const TRAIN_WARN     = 100;   // the signals flash this long before it arrives
+const TRAIN_WARN     = 150;   // the lamps along the track flash this long before it arrives
 
 // The final lab
 const PIECES         = 14;    // pieces of the cure, one from each level before the last

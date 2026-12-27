@@ -46,7 +46,7 @@ function levelCards(index) {
   if (t.rain) add('rain', s.themeIcon.water, 'RAINSTORMS', 'THEY SLOW YOU DOWN.', UI.blue);
   if (t.fires) add('fires', s.fire[0], 'FIRES', "DON'T TOUCH THEM.");
   if (cfg.secret === 'train') {
-    add('train', s.themeIcon.city, 'TRAIN', 'THE FRONT HURTS. BOARD FROM THE SIDE.', '#7af0ff');
+    add('train', s.themeIcon.city, 'TRAIN', 'LIGHTS WARN YOU. FRONT HURTS. BOARD THE SIDE.', '#7af0ff');
     add('station', s.key, 'HIDDEN STATION', `RIDE TO ITS KEY. ${use} TO HOP OFF.`, UI.yellow);
   }
   if (t.jets) add('jets', s.themeIcon.wind, 'WIND JETS', 'THEY BLOW YOU OVER WALLS, ON AND OFF.');
@@ -54,7 +54,6 @@ function levelCards(index) {
   if (cfg.doors) add('doors', s.switchOff, 'ELECTRIC DOORS', `THEY SHOCK YOU. ${use} AT THEIR SWITCH.`);
   if (cfg.surge) add('live floor', s.themeIcon.electric, 'LIVE FLOOR', 'WHEN IT GLOWS, STAND ON A GREEN MAT.', '#9affc8');
   if (t.portals) add('portals', s.themeIcon.space, 'PORTALS', 'THEY OPEN AND SHUT. ONE LEADS TO A KEY.', '#ff7ae0');
-  if (t.noMemory) add('no map', s.themeIcon.space, 'NO MAP', "IT WON'T SHOW WHERE YOU'VE BEEN.");
   return cards;
 }
 

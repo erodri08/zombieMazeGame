@@ -191,7 +191,7 @@ class Level {
           const fx = cx * 2 + 1, fy = cy * 2 + 1;
           const vent = { x: fx - d.x, y: fy - d.y };
           if (!this.inBounds(vent.x, vent.y)) continue;
-          options.push({ x: vent.x, y: vent.y, dir: d, fx, fy, tx: nx * 2 + 1, ty: ny * 2 + 1, phase: 0 });
+          options.push({ x: vent.x, y: vent.y, dir: d, fx, fy, tx: nx * 2 + 1, ty: ny * 2 + 1, left: 0 });
         }
       }
     }
@@ -207,7 +207,7 @@ class Level {
       ? walled.reduce((best, o) => (Math.abs(o.fx - awayFrom.tx) + Math.abs(o.fy - awayFrom.ty) >
           Math.abs(best.fx - awayFrom.tx) + Math.abs(best.fy - awayFrom.ty) ? o : best))
       : rng.pick(walled);
-    jet.phase = rng.int(JET_ON + JET_OFF);
+    jet.on = rng.chance(0.5);
     return jet;
   }
 
@@ -462,7 +462,7 @@ class Level {
           if (!this.isWallTile(x - d.x, y - d.y) || !this.isWallTile(x + d.x, y + d.y)) continue;
           if (!this.inBounds(land.x, land.y) || this.isWallTile(land.x, land.y) || this.doorAt(land.x, land.y)) continue;
           if (!isJetZone(land.x, land.y) || this.switchAt(x - d.x, y - d.y)) continue;
-          candidates.push({ x: x - d.x, y: y - d.y, dir: d, fx: x, fy: y, tx: land.x, ty: land.y });
+          candidates.push({ x: x - d.x, y: y - d.y, dir: d, fx: x, fy: y, tx: land.x, ty: land.y, left: 0 });
         }
       }
     }
@@ -473,7 +473,7 @@ class Level {
         Math.abs(j.fx - c.fx) + Math.abs(j.fy - c.fy) < 6 || (j.tx === c.fx && j.ty === c.fy) || (j.fx === c.tx && j.fy === c.ty));
       if (clash) continue;
       if (this.distanceField(c.fx, c.fy)[c.ty * this.w + c.tx] < 14) continue;
-      c.phase = rng.int(JET_ON + JET_OFF);
+      c.on = rng.chance(0.5);
       this.jets.push(c);
     }
     this.placing = false;
@@ -627,7 +627,7 @@ class Level {
    * Tiles you only saw with the flashlight are not remembered.
    */
   visit(tx, ty) {
-    if (!this.inBounds(tx, ty) || this.themeAt(tx, ty).noMemory) return; // space can't be mapped
+    if (!this.inBounds(tx, ty)) return;
     this.explored[ty * this.w + tx] = 1;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {

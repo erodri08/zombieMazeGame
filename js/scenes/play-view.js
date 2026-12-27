@@ -40,11 +40,12 @@ class PlayView {
     if (!p.riding && (this.dying === 0 || (this.dying >> 2) % 2)) actors.push(p);
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) a.draw(ctx, ox, oy);
-    if (this.train) this.train.draw(ctx, ox, oy, p.riding ? p : null, this.frame);
+    if (this.train) this.train.draw(ctx, ox, oy, p.riding ? p : null);
     for (const s of this.shots) s.draw(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof FallingRock) h.draw(ctx, ox, oy);
 
     this.lighting.draw(ctx, ox, oy);
+    if (this.train) this.train.drawLamps(ctx, ox, oy, this.frame, visible);
     for (const a of this.asteroids) a.draw(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof Strike) h.draw(ctx, ox, oy);
     this.effects.draw(ctx, ox, oy);
@@ -136,7 +137,7 @@ class PlayView {
           if (sw) ctx.drawImage(sw.switch.on ? s.switchOn : s.switchOff, sx, sy);
           const jet = L.jetAt(tx, ty);
           if (jet) {
-            if (!this.jetOn(jet)) ctx.globalAlpha = 0.45; // resting
+            if (!jet.on) ctx.globalAlpha = 0.45; // resting
             ctx.drawImage(s.jet[DIRS.indexOf(jet.dir)], sx, sy);
             ctx.globalAlpha = 1;
           }
@@ -200,8 +201,7 @@ class PlayView {
     for (const j of this.level.jets) {
       const cx = tileCentre(j.fx) - ox, cy = tileCentre(j.fy) - oy;
       if (cx < -16 || cy < -16 || cx > VIEW_W + 16 || cy > VIEW_H + 16) continue;
-      const t = this.jetTime(j);
-      if (t >= JET_ON || (t > JET_ON - 60 && (this.frame >> 2) % 2)) continue;
+      if (!j.on || (j.left < 60 && (this.frame >> 2) % 2)) continue;
       for (let k = 0; k < 3; k++) {
         const along = ((this.frame * 2 + k * 6) % 18) - 9;
         const side = (k - 1) * 4;

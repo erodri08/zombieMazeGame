@@ -73,12 +73,13 @@ stay large after that. You wear a different outfit in each one.
 | 9 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
 | 10 | Haunted Castle | haunted castle | ghosts that sometimes drift through walls; falling grey blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
 | 11 | Neon City | neon city | falling rocks; zombies throw rocks; a train (see below) |
-| 12 | In the Clouds | wind | wind jets blow you over a wall into another part of the maze (10 s on, 10 s off); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
+| 12 | In the Clouds | wind | wind jets blow you over a wall into another part of the maze (each blows for 5–12 s, then rests for 2–6 s, at random); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
 | 13 | Electric | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
-| 14 | Extra-Terrestrial | space | asteroids sweep across from any side, and every 45 s a meteor shower brings many more for 12 s; black holes open around you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key; places you've walked through aren't remembered or mapped |
+| 14 | Extra-Terrestrial | space | asteroids sweep straight across from the top, bottom, left or right, and every 45 s a meteor shower brings many more for 12 s; black holes open around you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key |
 | 15 | Abandoned Laboratory | all of them | see below |
 
-**The train** (level 11) crosses the map in alternate directions. Its front costs a heart, but walk into
+**The train** (level 11) crosses the map in alternate directions. Red lamps along the track
+flash when it's coming. Its front costs a heart, but walk into
 its side and you're aboard. It goes through tunnels to a hidden station with a key and a heart that
 you can only reach and leave by train. Press up, down or E (USE on
 phones) to hop off anywhere outside a tunnel. At the end of the line you're put off.
@@ -115,8 +116,7 @@ including the ending.
 - **Cornered?** Turn invisible. Zombies lose track of you: they stand still with a "?" over their heads
   and stop throwing things. It lasts 3 seconds, then takes a minute to recharge on level 1, down to
   39 seconds on the final level (see the meter in the top-left).
-- Zombies you can't see directly still show faintly in parts of the maze you've walked through
-  (except in space).
+- Zombies you can't see directly still show faintly in parts of the maze you've walked through.
 - The minimap, meters and messages are slightly see-through, so you can spot keys behind them.
 - The **minimap** fills in only where you've actually walked. **Arrows** at the edge of the screen
   point to the open exit, an open door, or the nearest zombie still to heal. Once the exit is in
@@ -322,7 +322,7 @@ because they rely on pitch slides and noise that MIDI can't express well.
   same mazes and every one is guaranteed solvable. Change `seed`, `cols`, `rows` or `braid` to get
   a new layout. A higher `braid` means more loops and fewer dead ends, so the level is easier.
 - Each level picks a theme from `THEMES` (`js/data/themes.js`), which sets its colours, zombies and hazards
-  (`fall`, `shoot`, `hunter`, `rain`, `fires`, `jets`, `portals`, `meteors`, `ghost`, `haunted`, `noMemory`). The final level's sections are in `FINAL_LAYOUT`.
+  (`fall`, `shoot`, `hunter`, `rain`, `fires`, `jets`, `portals`, `meteors`, `ghost`, `haunted`). The final level's sections are in `FINAL_LAYOUT`.
 - Difficulty: each level's zombies, how far they can see you (`aggro`), flashlight radius (`light`),
   hazard frequency (`hazardEvery`) and keys are in `levels.js`. Speeds, damage and hearts are in `config.js`.
 - The game runs at a fixed 60 updates per second, whatever the monitor's refresh rate.

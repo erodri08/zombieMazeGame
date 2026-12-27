@@ -484,15 +484,18 @@ class PlayScene extends PlayView {
     }
   }
 
-  /** Each wind jet blows for JET_ON frames, then rests for JET_OFF, on its own timing. */
-  jetTime(jet) { return (this.frame + jet.phase) % (JET_ON + JET_OFF); }
-  jetOn(jet) { return this.jetTime(jet) < JET_ON; }
-
+  /** Wind jets start and stop on their own, for a different time each time. */
   handleJets() {
+    for (const j of this.level.jets) {
+      if (--j.left > 0) continue;
+      const [min, max] = j.on ? JET_OFF : JET_ON;
+      j.on = !j.on;
+      j.left = min + Math.random() * (max - min);
+    }
     const p = this.player;
     if (p.flying || p.riding || p.jetCooldown > 0) return;
     const jet = this.level.jetFrom(p.tx, p.ty);
-    if (!jet || !this.jetOn(jet) || Math.abs(p.x - tileCentre(jet.fx)) > 5 || Math.abs(p.y - tileCentre(jet.fy)) > 5) return;
+    if (!jet || !jet.on || Math.abs(p.x - tileCentre(jet.fx)) > 5 || Math.abs(p.y - tileCentre(jet.fy)) > 5) return;
     p.launch(jet.tx, jet.ty);
     Sound.sfx('wind');
     this.effects.burst(p.x, p.y, [UI.white, '#d8e4e4'], 12, 1.4);
@@ -648,7 +651,6 @@ class PlayScene extends PlayView {
     const inCity = this.zoneTheme === 'city';
     const event = train.update();
     if (event && inCity) Sound.sfx(event === 'soon' ? 'bell' : 'train');
-    if (event === 'soon' && inCity) this.say('A TRAIN IS COMING! KEEP OFF THE TRACK', UI.red, 120);
 
     if (p.riding) {
       this.sitOnTrain();
@@ -725,7 +727,7 @@ class PlayScene extends PlayView {
     this.hazards = this.hazards.filter((h) => !h.done);
   }
 
-  /** Space: an asteroid sweeps across the view from any side. */
+  /** Space: an asteroid sweeps straight across the view from any side. */
   spawnAsteroid(spread) {
     const cx = this.camX + VIEW_W / 2, cy = this.camY + (VIEW_H - HUD_H) / 2;
     this.asteroids.push(new Asteroid(cx, cy, this.player, this.zoneTheme, spread));

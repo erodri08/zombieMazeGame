@@ -89,12 +89,12 @@ class Lighting {
         if (best < 4) shade[j * cols + i] = best;
       }
     }
-    // Pass 3: unlit places you've walked through show dimly (not in space).
+    // Pass 3: unlit places you've walked through show dimly.
     if (forget) return;
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         const tx = this.x0 + i, ty = this.y0 + j;
-        if (shade[j * cols + i] === 4 && level.inBounds(tx, ty) && level.explored[ty * level.w + tx] && !level.themeAt(tx, ty).noMemory) {
+        if (shade[j * cols + i] === 4 && level.inBounds(tx, ty) && level.explored[ty * level.w + tx]) {
           shade[j * cols + i] = 3;
         }
       }

@@ -11,7 +11,6 @@
 //    ghost     its zombies are ghosts, which sometimes pass through walls
 //    haunted   now and then your flashlight goes out
 //    block     rectangular blocks fall instead of rocks
-//    noMemory  you can't see or map places you've already walked through
 //    fires     fires flare up around the maze
 //    map       its walls' colour on the minimap, if not `hi`
 //    jets      wind jets in the walls blow you over the hedges
@@ -97,7 +96,7 @@ const THEMES = {
   space: {
     floor: '#070a1e', speck: '#1c2450', wall: '#1c2a5c', hi: '#4460b0', lo: '#0e1636',
     mortar: '#04060f', accent: '#8aa4ff', wallStyle: 'hull', floorStyle: 'stars', fall: ['asteroid', 'blackhole'],
-    hunter: 'alien', portals: true, noMemory: true, meteors: true,
+    hunter: 'alien', portals: true, meteors: true,
     rock: ['#6a6078', '#383246', '#a89cb8'],
     zombie: { skin: '#8ac0a0', dark: '#5a8a70', shirt: '#c8ccd8', pants: '#8a90a4', hair: '#5a6a9a' },
   },
