@@ -305,13 +305,13 @@ class Level {
     this.doors.push(door);
 
     // The lab's entrance is locked until you have every key.
-    // After that it's an electric door, worked by a switch just inside.
+    // After that it's an electric door, worked from either side by a switch beside it.
     const lab = zones[zones.length - 1];
     const labTunnel = tunnels.find((t) => t.b === lab || t.a === lab);
     const doorX = lab.x0 * 2, doorY = labTunnel.row * 2 + 1;
     this.labDoor = {
       x: doorX, y: doorY, open: false, keyLock: true, toggles: true,
-      switch: { x: doorX, y: doorY - 1, fx: doorX + 1, fy: doorY - 1, on: false },
+      switch: { x: doorX, y: doorY - 1, fx: doorX + 1, fy: doorY - 1, outside: { x: doorX - 1, y: doorY }, on: false },
     };
     this.doors.push(this.labDoor);
     this.buildLabRoom(lab);

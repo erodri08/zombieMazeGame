@@ -411,15 +411,21 @@ class PlayScene extends PlayView {
     const click = Input.clicked();
     for (const door of L.doors) {
       if (!door.switch || door.keyLock || (door.open && !door.toggles)) continue;
-      if (door.toggles && !L.inLab(p.tx, p.ty)) continue; // only from inside
       const sw = door.switch;
-      const steps = Math.abs(p.tx - sw.fx) + Math.abs(p.ty - sw.fy);
+      // Where you stand to use it (the lab's works from outside too, but not from the doorway).
+      const spots = [{ x: sw.fx, y: sw.fy }];
+      if (sw.outside) spots.push(sw.outside);
+      const inDoorway = p.tx === door.x && p.ty === door.y;
+      const beside = !inDoorway && spots.some((f) => Math.abs(p.tx - f.x) + Math.abs(p.ty - f.y) <= 1);
       const onSwitch = (pt) => pt && pt.y > HUD_H && toTile(pt.x + this.camX) === sw.x && toTile(pt.y + this.camY - HUD_H) === sw.y;
       if (onSwitch(Input.pointer)) Input.wantPointerCursor();
-      if (steps <= 1) this.prompt = Input.say('PRESS E OR CLICK THE SWITCH', 'TAP USE OR TAP THE SWITCH');
+      if (beside) this.prompt = Input.say('PRESS E OR CLICK THE SWITCH', 'TAP USE OR TAP THE SWITCH');
       const clicked = onSwitch(click);
-      const walk = clicked ? L.distanceField(sw.fx, sw.fy)[p.ty * L.w + p.tx] : -1; // not through walls
-      if ((steps <= 1 && Input.pressed('confirm')) || (walk >= 0 && walk <= 3)) {
+      const inReach = clicked && spots.some((f) => { // not through walls
+        const walk = L.distanceField(f.x, f.y)[p.ty * L.w + p.tx];
+        return walk >= 0 && walk <= 3;
+      });
+      if ((beside && Input.pressed('confirm')) || inReach) {
         if (door.toggles) { this.toggleLabDoor(door); continue; }
         door.open = true;
         sw.on = true;
@@ -447,7 +453,8 @@ class PlayScene extends PlayView {
     this.huntFrom = -1;
     Sound.sfx('switch');
     this.effects.burst(tileCentre(door.x), tileCentre(door.y), [UI.electric, UI.white], 16);
-    this.say(door.open ? 'THE DOOR IS OPEN' : 'THE DOOR IS LOCKED. YOU ARE SAFE IN HERE.', UI.electric, 160);
+    const inside = this.level.inLab(this.player.tx, this.player.ty);
+    this.say(door.open ? 'THE DOOR IS OPEN' : inside ? 'THE DOOR IS LOCKED. YOU ARE SAFE IN HERE.' : 'THE DOOR IS LOCKED', UI.electric, 160);
   }
 
   /** Walking distance to you from everywhere, for the zombies that hunt you to the lab. */

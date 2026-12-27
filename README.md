@@ -89,8 +89,8 @@ hazards and zombies, which stay in their section. The lab at the far end is lock
 the key hidden in each of the fourteen sections before it. The sun doesn't set in its beach section. In the wind section only a wind jet takes
 you on to the second half, and in the electric section a door opens only once you've flipped its switch.
 
-The lab is one open room, and zombies follow you to it. Shut its electric door with the switch just
-inside, read the note on the table, load the fourteen pieces into the machine and start it. It needs 15
+The lab is one open room, and zombies follow you to it. Shut its electric door with the switch beside
+it, read the note on the table, load the fourteen pieces into the machine and start it. It needs 15
 seconds with the door shut. Once you have the cure, zombies can't hurt you, they run away and can
 cross sections, and touching one heals it. Heal everyone to win.
 
