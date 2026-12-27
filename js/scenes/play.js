@@ -417,7 +417,8 @@ class PlayScene extends PlayView {
       if (onSwitch(Input.pointer)) Input.wantPointerCursor();
       if (steps <= 1) this.prompt = Input.say('PRESS E OR CLICK THE SWITCH', 'TAP USE OR TAP THE SWITCH');
       const clicked = onSwitch(click);
-      if ((steps <= 1 && Input.pressed('confirm')) || (clicked && steps <= 3)) {
+      const walk = clicked ? L.distanceField(sw.fx, sw.fy)[p.ty * L.w + p.tx] : -1; // not through walls
+      if ((steps <= 1 && Input.pressed('confirm')) || (walk >= 0 && walk <= 3)) {
         if (door.toggles) { this.toggleLabDoor(door); continue; }
         door.open = true;
         sw.on = true;

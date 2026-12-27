@@ -74,7 +74,7 @@ stay large after that. You wear a different outfit in each one.
 | 10 | Haunted Castle | haunted castle | ghosts that sometimes drift through walls; falling grey blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
 | 11 | Neon City | neon city | falling rocks; zombies throw rocks; a train (see below) |
 | 12 | In the Clouds | wind | wind jets blow you over a wall into another part of the maze (each blows for 5–12 s, then rests for 2–6 s, at random); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
-| 13 | Electric | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch; once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
+| 13 | Electric | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch (always on the maze's outer wall); once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
 | 14 | Extra-Terrestrial | space | asteroids sweep straight across from the top, bottom, left or right, and every 45 s a meteor shower brings many more for 12 s; black holes open around you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key |
 | 15 | Abandoned Laboratory | all of them | see below |
 

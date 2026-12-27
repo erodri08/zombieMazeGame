@@ -431,15 +431,20 @@ class Level {
     }
   }
 
-  /** Each door's switch goes in the section before it, far from the door. */
+  /**
+   * Each door's switch goes in the section before it, far from the door. It's always on the
+   * maze's outer edge, so there's no corridor behind it to reach it from.
+   */
   placeSwitches(cells, reserved) {
+    const outer = (x, y) => (x === 0 || y === 0 || x === this.w - 1 || y === this.h - 1) && this.isWallTile(x, y);
+    const edgeDir = (c) => [DIRS[0], DIRS[3], DIRS[1], DIRS[2]].find((d) => outer(c.x + d.x, c.y + d.y));
     for (const door of this.doors) {
       if (!door.before) continue; // the lab door's switch has a fixed place
       const fromDoor = this.distanceField(door.x - 1, door.y);
-      const pool = cells.filter((c) => door.before((c.x - 1) / 2, (c.y - 1) / 2) && fromDoor[c.y * this.w + c.x] >= 0);
+      const pool = cells.filter((c) => edgeDir(c) && door.before((c.x - 1) / 2, (c.y - 1) / 2) && fromDoor[c.y * this.w + c.x] >= 0);
       const score = (c) => fromDoor[c.y * this.w + c.x] + (c.deadEnd ? 20 : 0);
       const cell = pool.reduce((a, b) => (score(b) > score(a) ? b : a));
-      const dir = [DIRS[0], DIRS[3], DIRS[1], DIRS[2]].find((d) => this.isWallTile(cell.x + d.x, cell.y + d.y));
+      const dir = edgeDir(cell);
       door.switch = { x: cell.x + dir.x, y: cell.y + dir.y, fx: cell.x, fy: cell.y, on: false };
       reserved.push(cell);
     }

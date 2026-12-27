@@ -53,7 +53,7 @@ function levelCards(index) {
   }
   if (t.jets) add('jets', s.themeIcon.wind, 'WIND JETS', 'VENTS IN THE WALLS BLOW ON AND OFF. STAND IN THE WIND TO FLY OVER THE WALL OPPOSITE.');
   if (cfg.secret === 'jets') add('hidden area', s.key, 'HIDDEN AREA', 'ONE KEY IS IN A WALLED-OFF AREA. ONLY WIND JETS CARRY YOU IN AND OUT.', UI.yellow);
-  if (cfg.doors) add('doors', s.switchOff, 'ELECTRIC DOORS', `TOUCHING A SHUT ONE COSTS A HEART. FIND ITS SWITCH ON A WALL AND ${use} TO OPEN IT.`);
+  if (cfg.doors) add('doors', s.switchOff, 'ELECTRIC DOORS', `TOUCHING A SHUT ONE COSTS A HEART. FIND ITS SWITCH ON THE MAZE'S OUTER WALL AND ${use}.`);
   if (cfg.surge) add('live floor', s.themeIcon.electric, 'LIVE FLOOR', 'ONCE A MINUTE THE FLOOR GLOWS, THEN SHOCKS YOU. STAND ON A GREEN MAT TO STAY SAFE.', '#9affc8');
   if (t.portals) add('portals', s.themeIcon.space, 'PORTALS', 'WALK INTO AN OPEN ONE TO COME OUT OF ITS TWIN. ONE PAIR LEADS TO A HIDDEN KEY.', '#ff7ae0');
   return cards;
