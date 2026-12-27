@@ -14,6 +14,8 @@
 //    fires     fires flare up around the maze
 //    map       its walls' colour on the minimap, if not `hi`
 //    jets      wind jets in the walls blow you over the hedges
+//    drift     the wind shifts falling rocks by up to a tile before they land
+//    surge     now and then, 'shock' (the floor) or 'storm' (the wind): see SURGES
 
 const THEMES = {
   grass: {
@@ -84,13 +86,13 @@ const THEMES = {
   },
   wind: {
     floor: '#525252', speck: '#626262', wall: '#ececec', hi: '#ffffff', lo: '#a8a8a8',
-    mortar: '#6c6c6c', accent: '#ffffff', wallStyle: 'hedge', floorStyle: 'grass', fall: 'rock', jets: true, shoot: 'stone',
+    mortar: '#6c6c6c', accent: '#ffffff', wallStyle: 'hedge', floorStyle: 'grass', fall: 'rock', drift: true, jets: true, surge: 'storm', shoot: 'stone',
     rock: ['#b8b8b8', '#727272', '#ececec'],
     zombie: { skin: '#b0c8b8', dark: '#7a9484', shirt: '#7a8aa0', pants: '#4a5a6a', hair: '#f4f4f4' },
   },
   electric: {
     floor: '#1a1a12', speck: '#2a2a1a', wall: '#4a4a24', hi: '#e8f040', lo: '#2a2a10',
-    mortar: '#0e0e06', accent: '#f0ff40', wallStyle: 'panel', floorStyle: 'plain', fall: 'strike', shoot: 'zap',
+    mortar: '#0e0e06', accent: '#f0ff40', wallStyle: 'panel', floorStyle: 'plain', fall: 'strike', shoot: 'zap', surge: 'shock',
     zombie: { skin: '#e8f060', dark: '#a0a830', shirt: '#2a2a4a', pants: '#1a1a2a', hair: '#fff8a0', spiky: true },
   },
   space: {

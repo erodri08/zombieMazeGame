@@ -1,7 +1,7 @@
 'use strict';
 // Level: the tile grid for one attempt at a level, plus everything placed in
 // it (gates, keys, hearts, zombie spawns, doors and switches, wind jets,
-// portals, the train line, the lab room, safe mats, floor decorations) and
+// portals, the train line, the lab room, safe tiles, floor decorations) and
 // which tiles the player has walked on.
 //
 // Every tile belongs to a zone. Normal levels have one zone; the final level
@@ -511,15 +511,14 @@ class Level {
   }
 
   /**
-   * Electric: insulated mats scattered so that every floor tile is at most
-   * SAFE_SPACING steps from one. Standing on one protects you from the surge.
+   * Insulated mats (electric) and shelters (wind), scattered so that every floor tile is
+   * only a few steps from one. Standing on one protects you from the surge.
    */
   placeSafeTiles(rng) {
-    this.safe = null;
-    if (!this.cfg.surge) return;
     const { w, h } = this;
     const safe = new Uint8Array(w * h);
-    const near = new Int16Array(w * h).fill(999); // steps to the closest mat so far
+    const near = new Int16Array(w * h).fill(999); // steps to the closest one so far
+    const items = new Set([...this.keys, ...this.hearts].map((k) => k.y * w + k.x));
     const floor = [];
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -527,11 +526,14 @@ class Level {
       }
     }
     for (const start of rng.shuffle(floor)) {
-      if (near[start] <= SAFE_SPACING) continue;
+      const kind = this.surgeAt(start % w, (start / w) | 0), { spacing } = SURGES[kind];
+      if (near[start] <= spacing) continue;
+      // A roof would hide an item, and a jet would blow you out from under it.
+      if (kind === 'storm' && (items.has(start) || this.jetFrom(start % w, (start / w) | 0))) continue;
       safe[start] = 1;
       near[start] = 0;
       let frontier = [start];
-      for (let step = 1; step <= SAFE_SPACING && frontier.length; step++) {
+      for (let step = 1; step <= spacing && frontier.length; step++) {
         const next = [];
         for (const i of frontier) {
           for (const d of DIRS) {
@@ -544,7 +546,7 @@ class Level {
         frontier = next;
       }
     }
-    this.safe = safe;
+    this.safe = floor.length ? safe : null;
   }
 
   /** Flowers, cacti, seaweed... purely for looks. */
@@ -605,8 +607,8 @@ class Level {
     return out;
   }
 
-  /** Is this floor electrified by the surge? (The electric level, and the final level's electric section.) */
-  surgeAt(tx, ty) { return !!this.cfg.surge && this.themeNameAt(tx, ty) === 'electric'; }
+  /** The kind of surge that hits this tile (a key of SURGES), or null. */
+  surgeAt(tx, ty) { return this.themeAt(tx, ty).surge || null; }
   safeAt(tx, ty) { return !!this.safe && this.inBounds(tx, ty) && this.safe[ty * this.w + tx] === 1; }
 
   /** The entry gate is always shut behind you; the exit opens with the keys. */

@@ -3,7 +3,8 @@
 // "lands": update() returns true on that frame and the play scene checks
 // hits(player) to see if you were caught.
 //
-//    FallingRock  a growing shadow, then a rock (themed; on fire in the volcano, a block in the castle)
+//    FallingRock  a growing shadow, then a rock (themed; on fire in the volcano, a block in the
+//                 castle, blown off course on the wind level)
 //    Quicksand    the sand darkens and swirls, then swallows (dark mud in the jungle)
 //    BlackHole    the same in space: a hole opens in the floor
 //    Strike       sparks gather, then lightning hits and lights the area
@@ -37,10 +38,23 @@ class Hazard {
 }
 
 class FallingRock extends Hazard {
-  constructor(tx, ty, theme) {
+  /** `to`: the tile {tx, ty} it really lands on, if the wind blows it off course. */
+  constructor(tx, ty, theme, to = null) {
     super(tx, ty, theme);
     this.warn = 75;
     this.linger = 60;
+    this.blown = to && { x: this.x, y: this.y, dx: tileCentre(to.tx) - this.x, dy: tileCentre(to.ty) - this.y, sway: Math.random() * 6 };
+  }
+
+  /** In the wind, the shadow wavers and only settles just before the rock lands. */
+  update() {
+    const lands = super.update(), b = this.blown;
+    if (b && !this.landed) {
+      const p = this.t / this.warn, slide = Math.max(0, Math.min(1, (p - 0.45) / 0.35)), waver = 6 * (1 - slide);
+      this.x = b.x + b.dx * slide + Math.sin(this.t / 5 + b.sway) * waver;
+      this.y = b.y + b.dy * slide + Math.cos(this.t / 7 + b.sway) * waver;
+    }
+    return lands;
   }
 
   draw(ctx, camX, camY) {

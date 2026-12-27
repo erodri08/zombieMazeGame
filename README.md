@@ -73,7 +73,7 @@ stay large after that. You wear a different outfit in each one.
 | 9 | Volcanic | fire | burning rocks; fires flare up for 8 s, hurt you and light the area; zombies throw fireballs |
 | 10 | Haunted Castle | haunted castle | ghosts that sometimes drift through walls; falling grey blocks; the bloodman hunts you with a knife for 9 s every 2 minutes; hauntings put out your flashlight for 6 s (never while the bloodman is around) |
 | 11 | Neon City | neon city | falling rocks; zombies throw rocks; a train (see below) |
-| 12 | In the Clouds | wind | wind jets blow you over a wall into another part of the maze (each blows for 5–12 s, then rests for 2–6 s, at random); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s) |
+| 12 | In the Clouds | wind | wind jets blow you over a wall into another part of the maze (each blows for 5–12 s, then rests for 2–6 s, at random); one walled-off area, with a key and a heart, can only be reached and left by jet; zombies throw stones from a little farther, but less often (~4 s); the wind shifts falling rocks by up to a tile before they land; every 45 s a windstorm builds up for 3.5 s, then blows for 2 s (1 heart) unless you're under a shelter (the blue roofs, which also keep off rocks) |
 | 13 | Electric | electric | lightning strikes (they light the area), zombies zap you, locked doors that shock you (1 heart) until you flip their switch (always on the maze's outer wall); once a minute the floor charges for 3 s, then shocks for 1 s (1 heart) unless you're on a safe mat (the green-rimmed squares) |
 | 14 | Extra-Terrestrial | space | asteroids sweep straight across from the top, bottom, left or right, and every 45 s a meteor shower brings many more for 12 s; black holes open around you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) link far-apart places, and one pair is the only way to a hidden key |
 | 15 | Abandoned Laboratory | all of them | see below |
@@ -111,7 +111,7 @@ including the ending.
   throwing and come for you.
 - A **shadow with a "!"** means something is about to land there. Move! Rocks, quicksand, lightning and black
   holes come one or two at a time (rarely three), at random distances around you: 1 in 4 right on you, the rest up to 6 steps away.
-- **Hearts** are scattered through every level (more from level 5 on). Grab one at full health for a
+- **Hearts** are scattered through every level (more from level 5 on, and more again from level 10). Grab one at full health for a
   bonus heart beyond the usual five.
 - **Cornered?** Turn invisible. Zombies lose track of you: they stand still with a "?" over their heads
   and stop throwing things. It lasts 3 seconds, then takes a minute to recharge on level 1, down to
@@ -239,7 +239,7 @@ zombieMazeGame/
 │   │   ├── maze.js             The maze generator, including shaped mazes for the final level.
 │   │   ├── level.js            Builds one level from its config: tile grid, themed zones, keys,
 │   │   │                       hearts, exit, doors and switches, wind jets, portals, the train line,
-│   │   │                       the lab room, safe mats, decor, plus path-finding and line-of-sight checks.
+│   │   │                       the lab room, safe mats, shelters, decor, plus path-finding and line-of-sight checks.
 │   │   ├── player.js           Walking, invisibility and wind flights (and debug click-to-walk).
 │   │   ├── zombies.js          Zombies and ghosts, and the things some of them throw.
 │   │   ├── hunters.js          How the shark, bloodman, snake and alien chase you.
@@ -322,7 +322,7 @@ because they rely on pitch slides and noise that MIDI can't express well.
   same mazes and every one is guaranteed solvable. Change `seed`, `cols`, `rows` or `braid` to get
   a new layout. A higher `braid` means more loops and fewer dead ends, so the level is easier.
 - Each level picks a theme from `THEMES` (`js/data/themes.js`), which sets its colours, zombies and hazards
-  (`fall`, `shoot`, `hunter`, `rain`, `fires`, `jets`, `portals`, `meteors`, `ghost`, `haunted`). The final level's sections are in `FINAL_LAYOUT`.
+  (`fall`, `shoot`, `hunter`, `rain`, `fires`, `jets`, `portals`, `meteors`, `ghost`, `haunted`, `drift`, `surge`). The final level's sections are in `FINAL_LAYOUT`.
 - Difficulty: each level's zombies, how far they can see you (`aggro`), flashlight radius (`light`),
   hazard frequency (`hazardEvery`) and keys are in `levels.js`. Speeds, damage and hearts are in `config.js`.
 - The game runs at a fixed 60 updates per second, whatever the monitor's refresh rate.

@@ -66,9 +66,10 @@ class PlayScene extends PlayView {
     this.lab = L.labRoom ? new CureLab(L) : null;
     this.huntFrom = -1;  // where the final lab's zombies are heading
     this.huntField = null;
-    // The electric floor's surge: 'idle' -> 'warn' (3 s) -> 'shock' (1 s) -> 'idle'.
-    // In the final level it only counts down while you're in the electric section, and starts sooner.
-    this.surge = { phase: 'idle', t: L.safe ? (L.cfg.final ? 1200 : SURGE_EVERY) : Infinity, hit: false };
+    // The electric floor or the windstorm (see SURGES): 'idle' -> 'warn' -> 'live' -> 'idle'.
+    // It only counts down while you're somewhere it can hit. `kind`: the one that can hit you here.
+    const surge = SURGES[L.surgeAt(1, L.entry.y)];
+    this.surge = { kind: null, phase: 'idle', t: surge ? surge.every : SURGE_FIRST_FINAL, hit: false };
 
     this.frame = 0;
     this.toast = null;
@@ -702,11 +703,11 @@ class PlayScene extends PlayView {
         this.hazardsLeft = r < HAZARD_TRIPLE ? 3 : r < HAZARD_TRIPLE + HAZARD_PAIR ? 2 : 1;
       }
       this.hazardTimer = Math.round(--this.hazardsLeft > 0 ? HAZARD_GAP * (1 + Math.random()) : L.cfg.hazardEvery * (0.6 + Math.random() * 0.8));
-      // No lightning while the floor charges up or is live (or about to be).
-      const surging = this.surge.phase !== 'idle' || this.surge.t < 90;
+      // No lightning or rocks during a surge, or just before one.
+      const surging = this.surge.kind && (this.surge.phase !== 'idle' || this.surge.t < 90);
       const fall = kinds[Math.floor(Math.random() * kinds.length)];
       if (fall === 'asteroid') this.spawnAsteroid();
-      else if (!p.flying && !p.riding && !(fall === 'strike' && surging)) this.spawnHazard(fall);
+      else if (!p.flying && !p.riding && !surging) this.spawnHazard(fall);
     }
     for (const h of this.hazards) {
       if (!h.update()) continue;
@@ -723,7 +724,7 @@ class PlayScene extends PlayView {
         this.shake = Math.max(this.shake, 6);
         this.effects.burst(h.x, h.y, THEMES[h.theme].rock, 12, 1.2);
       }
-      if (h.hits(p) && this.canBeHit()) this.damage(1);
+      if (h.hits(p) && this.canBeHit() && !this.sheltered) this.damage(1);
     }
     this.hazards = this.hazards.filter((h) => !h.done);
   }
@@ -770,39 +771,55 @@ class PlayScene extends PlayView {
     const ring = rings[0] && Math.random() < HAZARD_DIRECT ? rings[0] : pick(rings.slice(1).filter(Boolean));
     if (!ring) return;
     const { tx, ty } = pick(ring);
-    this.hazards.push(new HAZARD_TYPES[kind](tx, ty, L.themeNameAt(tx, ty)));
+    const theme = L.themeNameAt(tx, ty), landings = [];
+    if (THEMES[theme].drift) {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!L.blocksZombie(tx + dx, ty + dy)) landings.push({ tx: tx + dx, ty: ty + dy });
+    }
+    this.hazards.push(new HAZARD_TYPES[kind](tx, ty, theme, landings.length ? pick(landings) : null));
+  }
+
+  /** Are you under one of the wind level's shelters? They keep off windstorms and falling rocks. */
+  get sheltered() {
+    const { tx, ty } = this.player;
+    return this.level.surgeAt(tx, ty) === 'storm' && this.level.safeAt(tx, ty);
   }
 
   /**
-   * Electric: once a minute the floor charges up for 3 seconds, then shocks for
-   * 1 second. Anyone not standing on a safe mat loses a heart.
+   * Now and then the electric floor charges up and shocks, or a windstorm blows in.
+   * Anyone not on a safe mat, or under a shelter, loses a heart.
    */
   updateSurge() {
     const S = this.surge, L = this.level, p = this.player;
-    if (!L.safe || this.run.hasCure) return;
-    if (!L.surgeAt(p.tx, p.ty)) {
-      // Left the electric section: the floor powers down until you come back.
+    if (this.run.hasCure) return;
+    const kind = L.surgeAt(p.tx, p.ty), storm = kind === 'storm';
+    if (kind !== S.kind) {
+      // Left the section: it dies down until you come back.
       if (S.phase !== 'idle') Object.assign(S, { phase: 'idle', t: 600 });
-      return;
+      S.kind = kind;
     }
+    if (!kind) return;
+    const { every, warn, frames } = SURGES[kind];
     if (--S.t > 0) {
-      if (S.phase === 'shock' && !S.hit && !p.flying && !L.safeAt(p.tx, p.ty) && this.canBeHit()) {
+      if (S.phase !== 'live') return;
+      if (storm) this.shake = Math.max(this.shake, 2);
+      if (!S.hit && !p.flying && !L.safeAt(p.tx, p.ty) && this.canBeHit()) {
         S.hit = true;
         this.damage(1);
-        this.effects.burst(p.x, p.y, [UI.electric, UI.white], 14, 1.6);
+        this.effects.burst(p.x, p.y, [storm ? '#a8d0f0' : UI.electric, UI.white], 14, 1.6);
       }
       return;
     }
     if (S.phase === 'idle') {
-      Object.assign(S, { phase: 'warn', t: SURGE_WARN });
-      Sound.sfx('charge');
-      this.say('THE FLOOR IS CHARGING! STAND ON A SAFE MAT!', UI.electric, SURGE_WARN);
+      Object.assign(S, { phase: 'warn', t: warn });
+      Sound.sfx(storm ? 'gusts' : 'charge');
+      if (storm) this.say('A WINDSTORM IS COMING! GET UNDER A SHELTER!', '#a8d0f0', warn);
+      else this.say('THE FLOOR IS CHARGING! STAND ON A SAFE MAT!', UI.electric, warn);
     } else if (S.phase === 'warn') {
-      Object.assign(S, { phase: 'shock', t: SURGE_FRAMES, hit: false });
-      Sound.sfx('shock');
+      Object.assign(S, { phase: 'live', t: frames, hit: false });
+      Sound.sfx(storm ? 'storm' : 'shock');
       this.shake = Math.max(this.shake, 10);
     } else {
-      Object.assign(S, { phase: 'idle', t: SURGE_EVERY - SURGE_WARN - SURGE_FRAMES });
+      Object.assign(S, { phase: 'idle', t: every - warn - frames });
     }
   }
 

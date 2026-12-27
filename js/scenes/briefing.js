@@ -34,7 +34,8 @@ function levelCards(index) {
   }
   if (falls.includes('rock')) {
     const what = { fire: 'FIREBALLS', ice: 'ICE', sunset: 'COCONUTS', castle: 'BLOCKS' }[theme] || 'ROCKS';
-    add(`falling ${what}`, s.rocks[theme], `FALLING ${what}`, 'A SHADOW WITH A RED ! SHOWS WHERE ONE WILL LAND. MOVE AWAY OR LOSE A HEART.');
+    if (t.drift) add('drift', s.rocks[theme], 'BLOWN ROCKS', 'THE WIND SHIFTS THEM AS THEY FALL. WATCH THE SHADOW: IT CAN MOVE A STEP ANY WAY.');
+    else add(`falling ${what}`, s.rocks[theme], `FALLING ${what}`, 'A SHADOW WITH A RED ! SHOWS WHERE ONE WILL LAND. MOVE AWAY OR LOSE A HEART.');
   }
   if (falls.includes('strike')) add('lightning', s.themeIcon.electric, 'LIGHTNING', 'SPARKS SHOW WHERE IT WILL STRIKE. MOVE AWAY OR LOSE A HEART.');
   if (falls.includes('asteroid')) add('asteroids', s.rocks.space, 'ASTEROIDS', 'A RED ! AT THE EDGE OF THE SCREEN SHOWS WHERE ONE WILL FLY IN. GET OUT OF ITS PATH.', '#ffb070');
@@ -54,7 +55,8 @@ function levelCards(index) {
   if (t.jets) add('jets', s.themeIcon.wind, 'WIND JETS', 'VENTS IN THE WALLS BLOW ON AND OFF. STAND IN THE WIND TO FLY OVER THE WALL OPPOSITE.');
   if (cfg.secret === 'jets') add('hidden area', s.key, 'HIDDEN AREA', 'ONE KEY IS IN A WALLED-OFF AREA. ONLY WIND JETS CARRY YOU IN AND OUT.', UI.yellow);
   if (cfg.doors) add('doors', s.switchOff, 'ELECTRIC DOORS', `TOUCHING A SHUT ONE COSTS A HEART. FIND ITS SWITCH ON THE MAZE'S OUTER WALL AND ${use}.`);
-  if (cfg.surge) add('live floor', s.themeIcon.electric, 'LIVE FLOOR', 'ONCE A MINUTE THE FLOOR GLOWS, THEN SHOCKS YOU. STAND ON A GREEN MAT TO STAY SAFE.', '#9affc8');
+  if (t.surge === 'storm') add('storm', s.themeIcon.wind, 'WINDSTORMS', 'WHEN ONE IS COMING, GET UNDER A BLUE SHELTER AND WAIT, OR LOSE A HEART.', '#8cc4ec');
+  if (t.surge === 'shock') add('live floor', s.themeIcon.electric, 'LIVE FLOOR', 'ONCE A MINUTE THE FLOOR GLOWS, THEN SHOCKS YOU. STAND ON A GREEN MAT TO STAY SAFE.', '#9affc8');
   if (t.portals) add('portals', s.themeIcon.space, 'PORTALS', 'WALK INTO AN OPEN ONE TO COME OUT OF ITS TWIN. ONE PAIR LEADS TO A HIDDEN KEY.', '#ff7ae0');
   return cards;
 }

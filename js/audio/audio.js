@@ -108,6 +108,8 @@ const Sound = (() => {
     doorzap: () => { noise(0.35, { vol: 0.35, filter: 7000 }); [0, 0.06, 0.12, 0.2].forEach((at, i) => tone(i % 2 ? 1500 : 1900, 0.07, { slide: -1300, vol: 0.16, at })); tone(98, 0.35, { vol: 0.16 }); },
     shock:   () => { noise(1, { vol: 0.35, filter: 6000 }); tone(60, 1, { vol: 0.12 }); tone(1200, 0.5, { slide: -900, vol: 0.06 }); },
     wind:    () => { noise(0.7, { vol: 0.25, filter: 2400 }); tone(300, 0.6, { type: 'triangle', slide: 500, vol: 0.08 }); },
+    gusts:   () => [0, 0.7, 1.4, 2.1, 2.8].forEach((at, i) => noise(0.8, { vol: 0.08 + i * 0.04, filter: 700 + i * 350, from: i * 0.04, at })),
+    storm:   () => { [0, 0.35, 0.7, 1.05, 1.4].forEach((at, i) => noise(0.9, { vol: 0.3, filter: i % 2 ? 1600 : 2600, from: i * 0.02, at })); tone(130, 2, { type: 'triangle', slide: 70, vol: 0.2 }); },
     strike:  () => { noise(0.5, { vol: 0.45, filter: 4000 }); tone(70, 0.4, { type: 'triangle', slide: -30, vol: 0.35 }); },
     switch:  () => { arp([60, 72], 0.04, { vol: 0.12 }); arp([67, 79, 84], 0.06, { vol: 0.1, at: 0.15 }); },
     shark:   () => { tone(55, 0.3, { type: 'triangle', vol: 0.4 }); tone(58, 0.3, { type: 'triangle', vol: 0.4, at: 0.4 }); },

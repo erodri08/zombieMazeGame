@@ -11,8 +11,6 @@
 //                 'jets', 'portals' or 'train' (which also lays the track)
 //    portals      portal pairs to place, besides the secret area's
 //    sunset       `light` fades to SUNSET_LIGHT as the sun goes down
-//    surge        the electric floor shocks once a minute; stand on a safe mat
-//                 (the final level: in its electric section only)
 
 const LEVELS = [
   { name: 'THE GARDEN', theme: 'grass', seed: 1101, cols: 11, rows: 6, braid: 0.55,
@@ -34,17 +32,17 @@ const LEVELS = [
   { name: 'VOLCANIC', theme: 'fire', seed: 7703, cols: 27, rows: 12, braid: 0.55,
     keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.48, aggro: 4, light: 5, hazardEvery: 400 },
   { name: 'HAUNTED CASTLE', theme: 'castle', seed: 7109, cols: 24, rows: 12, braid: 0.55,
-    keys: 5, hearts: 5, zombies: 8, zombieSpeed: 0.47, aggro: 4, light: 5, hazardEvery: 390 },
+    keys: 5, hearts: 7, zombies: 8, zombieSpeed: 0.47, aggro: 4, light: 5, hazardEvery: 390 },
   { name: 'NEON CITY', theme: 'city', seed: 8407, cols: 30, rows: 13, braid: 0.5,
-    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, secret: 'train' },
+    keys: 6, hearts: 8, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, secret: 'train' },
   { name: 'IN THE CLOUDS', theme: 'wind', seed: 8821, cols: 28, rows: 13, braid: 0.45,
-    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, jets: 24, secret: 'jets' },
+    keys: 6, hearts: 8, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 400, jets: 24, secret: 'jets' },
   { name: 'ELECTRIC', theme: 'electric', seed: 9907, cols: 30, rows: 13, braid: 0.5,
-    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 380, doors: 2, surge: true },
+    keys: 6, hearts: 8, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 380, doors: 2 },
   { name: 'EXTRA-TERRESTRIAL', theme: 'space', seed: 10103, cols: 30, rows: 13, braid: 0.5,
-    keys: 6, hearts: 6, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 260, secret: 'portals', portals: 4 },
+    keys: 6, hearts: 8, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 260, secret: 'portals', portals: 4 },
   { name: 'ABANDONED LABORATORY', theme: 'lab', seed: 10501, final: true, braid: 0.5,
-    keys: 14, hearts: 17, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4, portals: 1, surge: true },
+    keys: 14, hearts: 21, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4, portals: 1 },
 ];
 
 // The final level is a chain of themed zones joined by tunnels, ending in the

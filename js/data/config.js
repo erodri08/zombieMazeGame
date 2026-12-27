@@ -71,10 +71,13 @@ const FIRE_FRAMES    = 480;   // a fire burns for 8 seconds
 const JET_FLIGHT     = 40;    // frames spent flying over a hedge
 const JET_ON         = [300, 720]; // each wind jet blows for 5 to 12 seconds, at random...
 const JET_OFF        = [120, 360]; // ...then rests for 2 to 6
-const SURGE_EVERY    = 3600;  // electric: the floor is electrified once a minute...
-const SURGE_WARN     = 180;   // ...after 3 seconds of warning...
-const SURGE_FRAMES   = 60;    // ...for 1 second. Only the safe mats are safe.
-const SAFE_SPACING   = 3;     // every floor tile is at most this many steps from a mat
+// Surges cost you a heart unless you're on a safe tile, by the theme's `surge`: frames from one
+// to the next, of warning before it hits, and that it lasts; and the most steps to a safe tile.
+const SURGES = {
+  shock: { every: 3600, warn: 180, frames: 60, spacing: 3 },  // electric floor; safe on the mats
+  storm: { every: 2700, warn: 210, frames: 120, spacing: 5 }, // windstorm; safe under the shelters
+};
+const SURGE_FIRST_FINAL = 1200; // in the final level's sections, the first comes after 20 seconds
 const RAIN_EVERY     = 2700;  // jungle: a rainstorm starts every 45 seconds...
 const RAIN_FRAMES    = 900;   // ...and lasts 15
 const RAIN_SLOW      = 0.6;   // your speed in the rain

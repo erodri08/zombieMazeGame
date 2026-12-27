@@ -16,8 +16,10 @@ class PlayView {
       const t = HAUNT_FRAMES - this.haunting.left;
       radius = t < 40 && (t >> 2) % 3 === 0 ? radius : HAUNT_LIGHT;
     }
-    if (this.surge.phase === 'warn') radius += 1.5 * (1 - this.surge.t / SURGE_WARN); // the floor's glow
-    if (this.surge.phase === 'shock') radius += 3;
+    if (this.surge.kind === 'shock') { // the floor's glow
+      if (this.surge.phase === 'warn') radius += 1.5 * (1 - this.surge.t / SURGES.shock.warn);
+      if (this.surge.phase === 'live') radius += 3;
+    }
     const lights = [...this.fires, ...this.hazards].map((h) => ({ x: h.x, y: h.y, r: h.light }));
     if (this.lab && this.lab.entered) lights.push(...this.lab.lights);
     this.lighting.compute(L, p, this.camX, this.camY, radius, this.debugOn('fullLight'), lights, haunted);
@@ -44,6 +46,8 @@ class PlayView {
     for (const s of this.shots) s.draw(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof FallingRock) h.draw(ctx, ox, oy);
 
+    this.drawShelterRoofs(ctx, ox, oy);
+
     this.lighting.draw(ctx, ox, oy);
     if (this.train) this.train.drawLamps(ctx, ox, oy, this.frame, visible);
     for (const a of this.asteroids) a.draw(ctx, ox, oy);
@@ -51,6 +55,7 @@ class PlayView {
     this.effects.draw(ctx, ox, oy);
     this.ambience.draw(ctx, ox, oy);
     if (this.raining) this.rain.draw(ctx, ox, oy);
+    this.drawStorm(ctx);
     if (haunted) this.haunting.draw(ctx);
     if (L.cfg.sunset) this.drawDusk(ctx);
     this.drawHud(ctx);
@@ -151,7 +156,7 @@ class PlayView {
           ctx.drawImage(tiles.floors[L.floorVariant[i]], sx, sy);
           if (L.trackAt(tx, ty)) ctx.drawImage(s.rail, sx, sy);
           if (L.decor[i]) ctx.drawImage(s.decor[name][L.decor[i] - 1], sx + 4, sy + 4);
-          if (L.safe && L.safe[i]) this.drawMat(ctx, sx, sy, THEMES[name].floor);
+          if (L.safe && L.safe[i] && L.surgeAt(tx, ty) === 'shock') this.drawMat(ctx, sx, sy, THEMES[name].floor);
         }
       }
     }
@@ -160,7 +165,7 @@ class PlayView {
   /** A safe mat: floor-coloured, with a green rim and ridges that pulse as the floor charges. */
   drawMat(ctx, sx, sy, floor) {
     const S = this.surge;
-    const glow = S.phase === 'shock' || (S.phase === 'warn' && (this.frame >> 3) % 2);
+    const glow = S.phase === 'live' || (S.phase === 'warn' && (this.frame >> 3) % 2);
     ctx.fillStyle = glow ? '#9affc8' : '#3a9a6a';
     ctx.fillRect(sx + 2, sy + 2, 12, 12);
     ctx.fillStyle = floor;
@@ -172,9 +177,9 @@ class PlayView {
   /** Electric: the floor flickers brighter as it charges, then blazes while it's live. */
   drawSurge(ctx, ox, oy) {
     const S = this.surge, L = this.level;
-    if (S.phase === 'idle') return;
+    if (S.kind !== 'shock' || S.phase === 'idle') return;
     const charging = S.phase === 'warn';
-    const p = charging ? 1 - S.t / SURGE_WARN : 1;
+    const p = charging ? 1 - S.t / SURGES.shock.warn : 1;
     const pulse = (this.frame >> (charging && p < 0.6 ? 3 : 1)) % 2;
     ctx.globalAlpha = charging ? (0.1 + 0.3 * p) * (pulse ? 1 : 0.55) : pulse ? 0.55 : 0.4;
     ctx.fillStyle = charging || pulse ? UI.electric : '#ffffff';
@@ -192,6 +197,47 @@ class PlayView {
       const tx = x0 + Math.floor(Math.random() * (VIEW_W / TILE + 1)), ty = y0 + Math.floor(Math.random() * (VIEW_H / TILE + 1));
       if (L.blocksPlayer(tx, ty) || L.safeAt(tx, ty) || !L.surgeAt(tx, ty)) continue;
       ctx.fillRect(tx * TILE - ox + Math.floor(Math.random() * 14), ty * TILE - oy + Math.floor(Math.random() * 15), 3, 1);
+    }
+  }
+
+  /** Wind: each shelter is a blue slab on two posts. It goes over your head, and you show through it. */
+  drawShelterRoofs(ctx, ox, oy) {
+    const L = this.level, S = this.surge, p = this.player;
+    if (!L.safe) return;
+    const glow = S.kind === 'storm' && S.phase !== 'idle' && (this.frame >> 3) % 2;
+    const x0 = Math.floor(ox / TILE), y0 = Math.floor((oy + HUD_H) / TILE);
+    for (let ty = y0; ty <= y0 + Math.ceil(VIEW_H / TILE) + 1; ty++) {
+      for (let tx = x0; tx <= x0 + Math.ceil(VIEW_W / TILE) + 1; tx++) {
+        if (!L.safeAt(tx, ty) || L.surgeAt(tx, ty) !== 'storm') continue;
+        const sx = tx * TILE - ox, sy = ty * TILE - oy;
+        ctx.fillStyle = '#26455e'; // posts
+        ctx.fillRect(sx + 1, sy + 4, 2, 11);
+        ctx.fillRect(sx + 13, sy + 4, 2, 11);
+        ctx.globalAlpha = p.tx === tx && p.ty === ty ? 0.6 : 1;
+        ctx.fillStyle = '#1c3448';
+        ctx.fillRect(sx - 1, sy - 3, 18, 8);
+        ctx.fillStyle = glow ? '#d8f0ff' : '#5a9ccc';
+        ctx.fillRect(sx, sy - 2, 16, 5);
+        ctx.fillStyle = glow ? '#ffffff' : '#8cc4ec'; // the lit edge
+        ctx.fillRect(sx, sy - 2, 16, 1);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  /** The windstorm: streaks of air racing across the view, thickening as it builds up. */
+  drawStorm(ctx) {
+    const S = this.surge;
+    if (S.kind !== 'storm' || S.phase === 'idle') return;
+    const live = S.phase === 'live', power = live ? 1 : 0.5 * (1 - S.t / SURGES.storm.warn);
+    ctx.fillStyle = `rgba(200,225,245,${(0.2 * power).toFixed(3)})`;
+    ctx.fillRect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
+    const h = VIEW_H - HUD_H;
+    for (let i = 0; i < 130 * power; i++) {
+      const len = 10 + (i * 7) % 22, speed = 7 + i % 6;
+      const x = (i * 83 + this.frame * speed) % (VIEW_W + len) - len, y = HUD_H + (i * 47 + (this.frame >> 1)) % h;
+      ctx.fillStyle = i % 3 ? 'rgba(220,236,248,0.45)' : 'rgba(255,255,255,0.8)';
+      ctx.fillRect(x, y, len, 1);
     }
   }
 
