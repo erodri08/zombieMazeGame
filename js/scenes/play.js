@@ -87,7 +87,6 @@ class PlayScene extends PlayView {
     L.visit(this.player.tx, this.player.ty);
     this.updateCamera();
     this.startMusic();
-    if (L.cfg.final) this.say('FIND A KEY IN EVERY SECTION TO OPEN THE LAB!', UI.purple, 260);
   }
 
   startMusic() {
