@@ -237,28 +237,22 @@ class NoteScene {
 
 class EndingScene extends PagedScene {
   constructor(game, run, replay) {
-    super(game, run, replay, ENDING.map((text) => new Typewriter(text, VIEW_W - 60)));
+    super(game, run, replay, [new Typewriter(ENDING, VIEW_W - 90)]);
   }
 
   draw(ctx) {
     clearScreen(ctx);
-    const s = Sprites.sheet, typed = this.pages[this.page];
-    drawStill(ctx, this.page ? 'grass' : 'lab', (x, y) => {
-      if (this.page === 0) {
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(s.machine, 0, 0, 48, 36, x + 72, y - 28, 96, 72);
-        ctx.fillStyle = '#7dff6a'; ctx.fillRect(x + 104, y - 20, 32, 30);
-        Object.values(NOTES).forEach((n, i) => {
-          ctx.fillStyle = n.colour;
-          const at = machineSocket(i);
-          ctx.fillRect(x + 72 + 2 * at.x, y - 28 + 2 * at.y, 2 * at.w, 2 * at.h);
-        });
-        ctx.drawImage(s.players.lab.up[0], 0, 0, TILE, TILE, x + 30, y + 10, 32, 32);
-      } else {
-        s.humans.forEach((h, i) => ctx.drawImage(h[i % 2 ? 'left' : 'right'][0], x + 14 + (i * 212) / s.humans.length, y + 8 + (i % 3) * 8));
-        ctx.drawImage(s.players.lab.down[0], x + 112, y + 26);
-        ctx.drawImage(s.cure, x + 112, y + 8);
-      }
+    const s = Sprites.sheet, typed = this.pages[0];
+    drawStill(ctx, 'lab', (x, y) => {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(s.machine, 0, 0, 48, 36, x + 72, y - 28, 96, 72);
+      ctx.fillStyle = '#7dff6a'; ctx.fillRect(x + 104, y - 20, 32, 30);
+      Object.values(NOTES).forEach((n, i) => {
+        ctx.fillStyle = n.colour;
+        const at = machineSocket(i);
+        ctx.fillRect(x + 72 + 2 * at.x, y - 28 + 2 * at.y, 2 * at.w, 2 * at.h);
+      });
+      ctx.drawImage(s.players.lab.up[0], 0, 0, TILE, TILE, x + 30, y + 10, 32, 32);
     });
     typed.draw(ctx, 30, 136, 12, { color: UI.light });
     drawContinue(ctx, this.frame, typed.done);
