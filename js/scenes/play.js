@@ -366,7 +366,6 @@ class PlayScene extends PlayView {
     if (on && !this.doorsOpened) {
       this.level.openEverything();
       this.huntFrom = -1; // zombies hunting you may have a new way through
-      this.say('ALL DOORS ARE OPEN', UI.green, 120);
     }
     this.doorsOpened = on;
   }
@@ -453,8 +452,6 @@ class PlayScene extends PlayView {
     this.huntFrom = -1;
     Sound.sfx('switch');
     this.effects.burst(tileCentre(door.x), tileCentre(door.y), [UI.electric, UI.white], 16);
-    const inside = this.level.inLab(this.player.tx, this.player.ty);
-    this.say(door.open ? 'THE DOOR IS OPEN' : inside ? 'THE DOOR IS LOCKED. YOU ARE SAFE IN HERE.' : 'THE DOOR IS LOCKED', UI.electric, 160);
   }
 
   /** Walking distance to you from everywhere, for the zombies that hunt you to the lab. */
@@ -598,22 +595,16 @@ class PlayScene extends PlayView {
 
   /** Castle and space: now and then your flashlight goes out for a few seconds (see Blackout). */
   updateBlackout() {
-    const B = this.blackout, t = THEMES[this.zoneTheme], eclipse = t.blackout === 'eclipse';
+    const B = this.blackout, t = THEMES[this.zoneTheme];
     if (!t.blackout || this.run.hasCure) {
       if (B.on) B.stop();
       return;
     }
     let due = this.hunter ? 0 : this.hunterTimer;
     if (t.meteors) due = this.showering ? 0 : Math.min(due, this.meteors.due);
-    const change = B.update(t.blackout, due), sound = eclipse ? 'eclipse' : 'haunt';
-    if (change === 'start') {
-      Sound.sfx(sound);
-      if (eclipse) this.say('AN ECLIPSE! YOUR LIGHT AND MAP HAVE GONE OUT', '#ffb050', 200);
-      else this.say('A HAUNTING! YOUR LIGHT HAS GONE OUT', UI.red, 200);
-    } else if (change === 'stop') {
-      Sound.sfx('switch');
-      this.say(eclipse ? 'THE ECLIPSE IS OVER' : 'YOUR LIGHT IS BACK', UI.yellow, 120);
-    } else if (B.on && B.left % 200 === 0) Sound.sfx(sound);
+    const change = B.update(t.blackout, due), sound = t.blackout === 'eclipse' ? 'eclipse' : 'haunt';
+    if (change === 'stop') Sound.sfx('switch');
+    else if (change === 'start' || (B.on && B.left % 200 === 0)) Sound.sfx(sound);
   }
 
   /** Beach: how far the sun has set, 0 to 1. (Always 0 on other levels, and in the final level.) */
