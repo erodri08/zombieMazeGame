@@ -1,7 +1,7 @@
 'use strict';
 // HOW TO PLAY: everything in a level, with what's new first. Shown the first time you play
 // it, and from the pause menu. Say what it does and what to do about it, in two lines at most:
-// it has to be read at a glance on a phone.
+// it has to be read at a glance on a phone. Don't give away secrets, such as where keys or switches are.
 
 /** The guide for a level: cards of { id, icon, title, text, color }. A card is NEW if no earlier level had its id. */
 function levelCards(index) {
@@ -10,11 +10,8 @@ function levelCards(index) {
   const cards = [], add = (id, icon, title, text, color = t.accent) => cards.push({ id, icon, title, text, color });
 
   if (cfg.final) {
-    add('lab keys', s.key, `FIND ${cfg.keys} KEYS`, 'ONE IN EACH SECTION. FIND THEM ALL TO OPEN THE LAB AT THE END.', UI.yellow);
+    add('lab keys', s.key, `FIND ${cfg.keys} KEYS`, 'FIND THEM ALL TO OPEN THE LAB, THEN FOLLOW THE ARROW TO IT.', UI.yellow);
     add('sections', s.zombies.ice.right[0], 'EVERY DANGER SO FAR', 'EACH SECTION HAS THE ZOMBIES AND DANGERS OF AN EARLIER LEVEL.', UI.red);
-    add('jets', s.themeIcon.wind, 'WIND JETS AND SWITCHES', `RIDE A WIND JET TO CROSS THE CLOUDS. ${use} AT THE SWITCH TO OPEN THE ELECTRIC DOOR.`, UI.electric);
-    add('lab', s.switchOff, 'THE LAB', 'ZOMBIES FOLLOW YOU THERE. SHUT THE DOOR WITH THE SWITCH INSIDE, THEN READ THE NOTE.', UI.purple);
-    add('cure', s.cure, 'THE CURE', 'ZOMBIES RUN FROM YOU ONCE YOU HAVE IT. TOUCH EVERY ONE OF THEM TO HEAL THEM AND WIN.', UI.green);
     return cards;
   }
 
@@ -50,14 +47,12 @@ function levelCards(index) {
   if (cfg.secret === 'train') {
     add('train', s.themeIcon.city, 'TRAIN', "RED LAMPS FLASH WHEN IT'S COMING. GET OFF THE TRACK: BEING HIT BY ITS FRONT COSTS A HEART.", '#7af0ff');
     add('riding', s.themeIcon.city, 'RIDING THE TRAIN', `WALK INTO THE SIDE OF THE TRAIN AS IT PASSES TO GET ON. ${use} TO GET OFF.`, '#7af0ff');
-    add('station', s.key, 'HIDDEN STATION', 'ONE KEY IS AT A STATION THAT ONLY THE TRAIN GOES TO. RIDE THERE, THEN GET OFF.', UI.yellow);
   }
   if (t.jets) add('jets', s.themeIcon.wind, 'WIND JETS', 'VENTS IN THE WALLS BLOW ON AND OFF. STAND IN THE WIND TO FLY OVER THE WALL OPPOSITE.');
-  if (cfg.secret === 'jets') add('hidden area', s.key, 'HIDDEN AREA', 'ONE KEY IS IN A WALLED-OFF AREA. ONLY WIND JETS CARRY YOU IN AND OUT.', UI.yellow);
-  if (cfg.doors) add('doors', s.switchOff, 'ELECTRIC DOORS', `TOUCHING A SHUT ONE COSTS A HEART. FIND ITS SWITCH ON THE MAZE'S OUTER WALL AND ${use}.`);
+  if (cfg.doors) add('doors', s.switchOff, 'ELECTRIC DOORS', `TOUCHING A SHUT ONE COSTS A HEART. FIND ITS SWITCH AND ${use} TO OPEN IT.`);
   if (t.surge === 'storm') add('storm', s.themeIcon.wind, 'WINDSTORMS', 'WHEN ONE IS COMING, GET UNDER A BLUE SHELTER AND WAIT, OR LOSE A HEART.', '#8cc4ec');
   if (t.surge === 'shock') add('live floor', s.themeIcon.electric, 'LIVE FLOOR', 'ONCE A MINUTE THE FLOOR GLOWS, THEN SHOCKS YOU. STAND ON A GREEN MAT TO STAY SAFE.', '#9affc8');
-  if (t.portals) add('portals', s.themeIcon.space, 'PORTALS', 'WALK INTO AN OPEN ONE TO COME OUT OF ITS TWIN. ONE PAIR LEADS TO A HIDDEN KEY.', '#ff7ae0');
+  if (t.portals) add('portals', s.themeIcon.space, 'PORTALS', 'WALK INTO AN OPEN ONE TO COME OUT OF ITS TWIN. THEY SHUT AND OPEN AGAIN AFTER A FEW SECONDS.', '#ff7ae0');
   return cards;
 }
 
@@ -69,7 +64,7 @@ function controlCards(all) {
     card(me.down[0], 'TURN INVISIBLE', `${Input.say('PRESS THE SHIFT KEY', 'TAP HIDE')}. LASTS ${INVIS_FRAMES / 60} SECONDS, THEN RECHARGES.`, UI.blue),
     card(s.icon.pause, 'PAUSE', Input.say('ESC KEY. PRESSING M SHOWS OR HIDES THE MAP.', 'TAP II'), UI.light),
   ];
-  if (all) cards.push(card(s.switchOff, 'USE', `${Input.say('PRESS E', 'TAP USE')} TO FLIP A SWITCH BESIDE YOU, GET OFF THE TRAIN, OR WORK THINGS IN THE LAB.`, UI.electric));
+  if (all) cards.push(card(s.switchOff, 'USE', `${Input.say('PRESS E', 'TAP USE')} TO USE WHAT'S NEXT TO YOU, SUCH AS A SWITCH.`, UI.electric));
   return cards;
 }
 
