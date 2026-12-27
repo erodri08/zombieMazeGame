@@ -11,10 +11,10 @@ class PlayView {
     const flicker = !L.cfg.sunset && Math.random() < 0.03 ? -0.6 : 0;
     let radius = L.cfg.light + (this.run.hasCure ? 1 : 0) + flicker;
     radius += (SUNSET_LIGHT - L.cfg.light) * this.dusk;
-    const haunted = this.haunting.on;
-    if (haunted) { // it splutters, then dies
-      const t = HAUNT_FRAMES - this.haunting.left;
-      radius = t < 40 && (t >> 2) % 3 === 0 ? radius : HAUNT_LIGHT;
+    const dark = this.blackout.on;
+    if (dark) { // it splutters, then dies
+      const t = BLACKOUT_FRAMES - this.blackout.left;
+      radius = t < 40 && (t >> 2) % 3 === 0 ? radius : BLACKOUT_LIGHT;
     }
     if (this.surge.kind === 'shock') { // the floor's glow
       if (this.surge.phase === 'warn') radius += 1.5 * (1 - this.surge.t / SURGES.shock.warn);
@@ -22,7 +22,7 @@ class PlayView {
     }
     const lights = [...this.fires, ...this.hazards].map((h) => ({ x: h.x, y: h.y, r: h.light }));
     if (this.lab && this.lab.entered) lights.push(...this.lab.lights);
-    this.lighting.compute(L, p, this.camX, this.camY, radius, this.debugOn('fullLight'), lights, haunted);
+    this.lighting.compute(L, p, this.camX, this.camY, radius, this.debugOn('fullLight'), lights, dark);
 
     clearScreen(ctx);
     this.drawTiles(ctx, ox, oy);
@@ -56,7 +56,7 @@ class PlayView {
     this.ambience.draw(ctx, ox, oy);
     if (this.raining) this.rain.draw(ctx, ox, oy);
     this.drawStorm(ctx);
-    if (haunted) this.haunting.draw(ctx);
+    if (dark) this.blackout.draw(ctx, THEMES[this.zoneTheme].blackout);
     if (L.cfg.sunset) this.drawDusk(ctx);
     this.drawHud(ctx);
     this.drawPointers(ctx, ox, oy); // over the darkness and the minimap, so the way out is never hidden
@@ -91,7 +91,8 @@ class PlayView {
   /** Everything that sits over the maze: the minimap, meters, warnings and messages. */
   drawOverlays(ctx) {
     const L = this.level, p = this.player;
-    if (Settings.get('map')) {
+    const eclipse = this.blackout.on && THEMES[this.zoneTheme].blackout === 'eclipse';
+    if (Settings.get('map') && !eclipse) {
       const toCatch = this.run.hasCure ? this.zombies.filter((z) => z.isZombie) : [];
       Hud.minimap(ctx, L, p, this.minimapItems(), this.frame, toCatch);
     }
@@ -100,8 +101,8 @@ class PlayView {
       Hud.invisMeter(ctx, p, this.frame);
       y = HUD_H + 22;
     }
-    if (this.haunting.on && (this.frame >> 3) % 2) {
-      PixelFont.draw(ctx, `HAUNTED! ${Math.ceil(this.haunting.left / 60)}`, 4, y, { color: UI.red, outline: UI.black });
+    if (this.blackout.on && (this.frame >> 3) % 2) {
+      PixelFont.draw(ctx, `${eclipse ? 'ECLIPSE' : 'HAUNTED'}! ${Math.ceil(this.blackout.left / 60)}`, 4, y, { color: eclipse ? '#ffb050' : UI.red, outline: UI.black });
     }
     if (this.hunter && !this.hunter.leaving && (this.frame >> 3) % 2) {
       PixelFont.draw(ctx, `${HUNTERS[this.hunter.kind].name}! ${Math.ceil(this.hunter.timer / 60)}`, 4, y, { color: UI.red, outline: UI.black });

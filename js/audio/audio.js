@@ -117,6 +117,7 @@ const Sound = (() => {
     alien:   () => [0, 0.18, 0.36, 0.54].forEach((at, i) => tone(700, 0.18, { slide: i % 2 ? 400 : -300, vol: 0.09, at })),
     bloodman: () => { arp([51, 50, 51, 50], 0.16, { vol: 0.16 }); tone(1900, 0.5, { slide: 500, vol: 0.05, at: 0.6 }); noise(0.4, { vol: 0.12, filter: 6000, at: 0.6 }); },
     haunt:   () => { tone(520, 1.4, { type: 'triangle', slide: -330, vol: 0.2 }); tone(551, 1.4, { type: 'triangle', slide: -340, vol: 0.16 }); noise(1.2, { vol: 0.08, filter: 500 }); },
+    eclipse: () => { tone(330, 1.6, { type: 'triangle', slide: -270, vol: 0.28 }); tone(110, 1.6, { slide: -60, vol: 0.05 }); arp([79, 74, 70, 67], 0.18, { type: 'triangle', vol: 0.1 }); },
     meteors: () => { noise(1.4, { vol: 0.2, filter: 500 }); arp([79, 74, 79, 74], 0.15, { vol: 0.1 }); },
     hunter:  () => { tone(98, 0.4, { slide: -40, vol: 0.16 }); tone(104, 0.4, { slide: -40, vol: 0.16, at: 0.25 }); },
     rubble:  () => { tone(260, 0.08, { type: 'triangle', slide: -140, vol: 0.16 }); noise(0.14, { vol: 0.12, filter: 1500 }); },

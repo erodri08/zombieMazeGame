@@ -60,7 +60,7 @@ class PlayScene extends PlayView {
     this.rain = new Rain();
     this.raining = false;
     this.meteors = new Spell(METEOR_EVERY, METEOR_FRAMES);
-    this.haunting = new Haunting(L.cfg.final ? HAUNT_FIRST_FINAL : HAUNT_FIRST);
+    this.blackout = new Blackout(L.cfg.final ? BLACKOUT_FIRST_FINAL : BLACKOUT_FIRST);
     this.arrived = null; // the portal pair you've just come through
     this.train = L.track ? new Train(L.track) : null;
     this.lab = L.labRoom ? new CureLab(L) : null;
@@ -160,7 +160,7 @@ class PlayScene extends PlayView {
     this.zombies = this.zombies.filter((z) => z.state !== 'gone');
     this.handleShooting();
     this.updateHunter();
-    this.updateHaunting();
+    this.updateBlackout();
 
     this.handleZombieContact();
     this.handlePickups();
@@ -587,21 +587,24 @@ class PlayScene extends PlayView {
     if (this.raining && this.frame % RAIN_PATTER === 0) Sound.sfx('rain');
   }
 
-  /** Castle: now and then your flashlight goes out for a few seconds (never while the bloodman's about). */
-  updateHaunting() {
-    const H = this.haunting;
-    if (!THEMES[this.zoneTheme].haunted || this.run.hasCure) {
-      if (H.on) H.stop();
+  /** Castle and space: now and then your flashlight goes out for a few seconds (see Blackout). */
+  updateBlackout() {
+    const B = this.blackout, t = THEMES[this.zoneTheme], eclipse = t.blackout === 'eclipse';
+    if (!t.blackout || this.run.hasCure) {
+      if (B.on) B.stop();
       return;
     }
-    const change = H.update(this.hunter ? 0 : this.hunterTimer);
+    let due = this.hunter ? 0 : this.hunterTimer;
+    if (t.meteors) due = this.asteroids.some((a) => a.shower) ? 0 : Math.min(due, this.meteors.due);
+    const change = B.update(due), sound = eclipse ? 'eclipse' : 'haunt';
     if (change === 'start') {
-      Sound.sfx('haunt');
-      this.say('A HAUNTING! YOUR LIGHT HAS GONE OUT', UI.red, 200);
+      Sound.sfx(sound);
+      if (eclipse) this.say('AN ECLIPSE! YOUR LIGHT AND MAP HAVE GONE OUT', '#ffb050', 200);
+      else this.say('A HAUNTING! YOUR LIGHT HAS GONE OUT', UI.red, 200);
     } else if (change === 'stop') {
       Sound.sfx('switch');
-      this.say('YOUR LIGHT IS BACK', UI.yellow, 120);
-    } else if (H.on && H.left % 200 === 0) Sound.sfx('haunt');
+      this.say(eclipse ? 'THE ECLIPSE IS OVER' : 'YOUR LIGHT IS BACK', UI.yellow, 120);
+    } else if (B.on && B.left % 200 === 0) Sound.sfx(sound);
   }
 
   /** Beach: how far the sun has set, 0 to 1. (Always 0 on other levels, and in the final level.) */
@@ -705,7 +708,7 @@ class PlayScene extends PlayView {
       // No lightning or rocks during a surge, or just before one.
       const surging = this.surge.kind && (this.surge.phase !== 'idle' || this.surge.t < 90);
       const fall = kinds[Math.floor(Math.random() * kinds.length)];
-      if (fall === 'asteroid') this.spawnAsteroid();
+      if (fall === 'asteroid') { if (!this.blackout.on) this.spawnAsteroid(); }
       else if (!p.flying && !p.riding && !surging) this.spawnHazard(fall);
     }
     for (const h of this.hazards) {
@@ -729,9 +732,9 @@ class PlayScene extends PlayView {
   }
 
   /** Space: an asteroid sweeps straight across the view from any side. */
-  spawnAsteroid(spread) {
+  spawnAsteroid(shower = false) {
     const cx = this.camX + VIEW_W / 2, cy = this.camY + (VIEW_H - HUD_H) / 2;
-    this.asteroids.push(new Asteroid(cx, cy, this.player, this.zoneTheme, spread));
+    this.asteroids.push(new Asteroid(cx, cy, this.player, this.zoneTheme, shower));
     Sound.sfx('asteroid');
   }
 
@@ -742,8 +745,7 @@ class PlayScene extends PlayView {
         Sound.sfx('meteors');
         this.say('METEOR SHOWER! WATCH THE EDGES', '#ffb070', 200);
       }
-      // Spread out more than single asteroids, so there's room to dodge.
-      if (this.meteors.on && this.meteors.t % METEOR_GAP === 0) this.spawnAsteroid(220);
+      if (this.meteors.on && this.meteors.t % METEOR_GAP === 0) this.spawnAsteroid(true);
     }
     for (const a of this.asteroids) {
       a.update();

@@ -9,7 +9,7 @@
 //    portals   pairs of portals that open and close
 //    meteors   now and then, a shower of asteroids
 //    ghost     its zombies are ghosts, which sometimes pass through walls
-//    haunted   now and then your flashlight goes out
+//    blackout  now and then your flashlight goes out: a 'haunting', or an 'eclipse' (which hides the map too)
 //    block     rectangular blocks fall instead of rocks
 //    fires     fires flare up around the maze
 //    map       its walls' colour on the minimap, if not `hi`
@@ -62,7 +62,7 @@ const THEMES = {
   castle: {
     floor: '#1a0c10', speck: '#2a1218', wall: '#48101a', hi: '#981a28', lo: '#28070e',
     mortar: '#0a0406', accent: '#e8283a', wallStyle: 'castle', floorStyle: 'flag', fall: 'rock', block: true, hunter: 'bloodman',
-    ghost: true, haunted: true,
+    ghost: true, blackout: 'haunting',
     rock: ['#5a4a52', '#2c2026', '#ff5a68'], // grey, to show up on the dark floor
     zombie: { skin: '#ffffff', dark: '#ccd6e0', shirt: '#eef2ff', pants: '#c8d0e4', hair: '#dce2f0' },
   },
@@ -98,7 +98,7 @@ const THEMES = {
   space: {
     floor: '#070a1e', speck: '#1c2450', wall: '#1c2a5c', hi: '#4460b0', lo: '#0e1636',
     mortar: '#04060f', accent: '#8aa4ff', wallStyle: 'hull', floorStyle: 'stars', fall: ['asteroid', 'blackhole'],
-    hunter: 'alien', portals: true, meteors: true,
+    hunter: 'alien', portals: true, meteors: true, blackout: 'eclipse',
     rock: ['#6a6078', '#383246', '#a89cb8'],
     zombie: { skin: '#8ac0a0', dark: '#5a8a70', shirt: '#c8ccd8', pants: '#8a90a4', hair: '#5a6a9a' },
   },

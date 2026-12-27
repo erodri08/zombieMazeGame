@@ -33,7 +33,7 @@ class Lighting {
   /**
    * Recalculate light for every tile in view. `lights` are extra sources
    * such as fires and lightning: [{x, y, r}] in world pixels, r in tiles.
-   * `forget` hides the remembered places (during a haunting).
+   * `forget` hides the remembered places (during a blackout).
    * `fullBright` (debug mode's FULL LIGHT) lights and reveals the whole level.
    */
   compute(level, player, camX, camY, radius, fullBright, lights, forget) {

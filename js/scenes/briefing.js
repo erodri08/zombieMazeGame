@@ -41,7 +41,8 @@ function levelCards(index) {
     const title = { shark: 'ZOMBIE SHARK', snake: 'GIANT SNAKE', bloodman: 'THE BLOODMAN', alien: 'ALIEN SAUCER' }[t.hunter];
     add(t.hunter, s.hunters[t.hunter].icon, title, `IT HUNTS YOU FOR ${(HUNTERS[t.hunter].chase || HUNTER_CHASE) / 60} SECONDS, THEN LEAVES. KEEP RUNNING, OR TURN INVISIBLE TO LOSE IT.`, UI.red);
   }
-  if (t.haunted) add('hauntings', s.themeIcon.castle, 'HAUNTINGS', `YOUR FLASHLIGHT GOES OUT FOR ${HAUNT_FRAMES / 60} SECONDS, THEN COMES BACK ON.`);
+  if (t.blackout === 'eclipse') add('eclipses', s.themeIcon.space, 'ECLIPSES', `YOUR LIGHT, YOUR MAP AND THE PLACES YOU'VE BEEN GO DARK FOR ${BLACKOUT_FRAMES / 60} SECONDS.`, '#ffb050');
+  if (t.blackout === 'haunting') add('hauntings', s.themeIcon.castle, 'HAUNTINGS', `YOUR FLASHLIGHT GOES OUT FOR ${BLACKOUT_FRAMES / 60} SECONDS, THEN COMES BACK ON.`);
   if (t.rain) add('rain', s.themeIcon.water, 'RAINSTORMS', 'YOU WALK MORE SLOWLY UNTIL THE RAIN STOPS.', UI.blue);
   if (t.fires) add('fires', s.fire[0], 'FIRES', `THEY BURN FOR ${FIRE_FRAMES / 60} SECONDS. WAIT FOR THEM TO GO OUT, OR GO ANOTHER WAY.`);
   if (cfg.secret === 'train') {
