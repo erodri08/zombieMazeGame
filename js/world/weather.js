@@ -39,23 +39,29 @@ class Rain extends Spell {
 }
 
 /**
- * Your flashlight goes out for BLACKOUT_FRAMES, and you can't see where you've been: the
+ * Your flashlight goes out for a few seconds, and you can't see where you've been: the
  * castle's hauntings and the space level's eclipses. One never overlaps a hunter or a meteor
  * shower: it waits until they're over, and only starts if it can finish before the next.
  */
 class Blackout {
   constructor(first) {
     this.wait = first;
-    this.left = 0; // frames until the light comes back
+    this.t = 0;    // frames since the light went out...
+    this.left = 0; // ...and until it comes back
   }
   get on() { return this.left > 0; }
 
-  /** `due`: frames until the next hunter or meteor shower, or 0 during one. Returns 'start', 'stop' or null. */
-  update(due) {
+  /**
+   * `kind`: the theme's `blackout`. `due`: frames until the next hunter or meteor shower, or 0
+   * during one. Returns 'start', 'stop' or null.
+   */
+  update(kind, due) {
+    this.t++;
     if (this.on) return --this.left > 0 ? null : this.stop();
     if (this.wait > 0) this.wait--;
-    if (this.wait > 0 || due < BLACKOUT_FRAMES + 60) return null;
-    this.left = BLACKOUT_FRAMES;
+    if (this.wait > 0 || due < BLACKOUT_FRAMES[kind] + 60) return null;
+    this.t = 0;
+    this.left = BLACKOUT_FRAMES[kind];
     return 'start';
   }
 
@@ -65,11 +71,10 @@ class Blackout {
     return 'stop';
   }
 
-  /** Drawn over everything but the HUD. `kind`: the theme's `blackout`. */
+  /** Drawn over everything but the HUD. */
   draw(ctx, kind) {
-    const t = BLACKOUT_FRAMES - this.left;
-    if (kind === 'eclipse') this.drawEclipse(ctx, t);
-    else this.drawHaunting(ctx, t);
+    if (kind === 'eclipse') this.drawEclipse(ctx, this.t);
+    else this.drawHaunting(ctx, this.t);
   }
 
   /** The sun, blotted out, where the minimap was: a black disc in a flickering ring of light. */

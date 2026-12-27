@@ -13,7 +13,7 @@ class PlayView {
     radius += (SUNSET_LIGHT - L.cfg.light) * this.dusk;
     const dark = this.blackout.on;
     if (dark) { // it splutters, then dies
-      const t = BLACKOUT_FRAMES - this.blackout.left;
+      const { t } = this.blackout;
       radius = t < 40 && (t >> 2) % 3 === 0 ? radius : BLACKOUT_LIGHT;
     }
     if (this.surge.kind === 'shock') { // the floor's glow

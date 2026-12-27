@@ -60,6 +60,7 @@ class PlayScene extends PlayView {
     this.rain = new Rain();
     this.raining = false;
     this.meteors = new Spell(METEOR_EVERY, METEOR_FRAMES);
+    this.meteorWait = 0; // frames until the shower's next asteroid
     this.blackout = new Blackout(L.cfg.final ? BLACKOUT_FIRST_FINAL : BLACKOUT_FIRST);
     this.arrived = null; // the portal pair you've just come through
     this.train = L.track ? new Train(L.track) : null;
@@ -555,7 +556,8 @@ class PlayScene extends PlayView {
       this.hunterKind = kind;
       this.hunterTimer = HUNTER_FIRST_FINAL;
     }
-    if (this.raining) this.hunterTimer = Math.max(this.hunterTimer, RAIN_CALM); // it waits out the storm
+    if (this.raining) this.hunterTimer = Math.max(this.hunterTimer, RAIN_CALM); // it waits out the storm...
+    if (this.showering) this.hunterTimer = Math.max(this.hunterTimer, METEOR_CALM); // ...or the meteor shower
     if (!kind || this.run.hasCure || --this.hunterTimer > 0) return;
     const zone = L.cfg.final ? L.zoneAt(p.tx, p.ty) : -1;
     const field = L.distanceField(p.tx, p.ty, zone);
@@ -595,8 +597,8 @@ class PlayScene extends PlayView {
       return;
     }
     let due = this.hunter ? 0 : this.hunterTimer;
-    if (t.meteors) due = this.asteroids.some((a) => a.shower) ? 0 : Math.min(due, this.meteors.due);
-    const change = B.update(due), sound = eclipse ? 'eclipse' : 'haunt';
+    if (t.meteors) due = this.showering ? 0 : Math.min(due, this.meteors.due);
+    const change = B.update(t.blackout, due), sound = eclipse ? 'eclipse' : 'haunt';
     if (change === 'start') {
       Sound.sfx(sound);
       if (eclipse) this.say('AN ECLIPSE! YOUR LIGHT AND MAP HAVE GONE OUT', '#ffb050', 200);
@@ -738,14 +740,21 @@ class PlayScene extends PlayView {
     Sound.sfx('asteroid');
   }
 
+  /** Is there a meteor shower here, or the last of one still flying? */
+  get showering() { return !!THEMES[this.zoneTheme].meteors && (this.meteors.on || this.asteroids.some((a) => a.shower)); }
+
   updateAsteroids() {
     const p = this.player;
-    if (THEMES[this.zoneTheme].meteors) {
+    if (THEMES[this.zoneTheme].meteors && !this.hunter) { // showers are on hold while the alien's about
       if (this.meteors.update() === 'start') {
         Sound.sfx('meteors');
         this.say('METEOR SHOWER! WATCH THE EDGES', '#ffb070', 200);
       }
-      if (this.meteors.on && this.meteors.t % METEOR_GAP === 0) this.spawnAsteroid(true);
+      if (this.meteors.on && --this.meteorWait <= 0) {
+        const [min, max] = METEOR_GAP;
+        this.meteorWait = min + Math.random() * (max - min);
+        this.spawnAsteroid(true);
+      }
     }
     for (const a of this.asteroids) {
       a.update();

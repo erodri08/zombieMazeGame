@@ -212,20 +212,24 @@ class BlackHole extends Quicksand {
  * top, bottom or either side. A blinking "!" at the edge shows where from.
  */
 class Asteroid {
-  /** (cx, cy): world pixels at the middle of the view; lined up with `p`, give or take a few tiles. */
+  /** (cx, cy): world pixels at the middle of the view; lined up roughly with `p`, or anywhere at all in a `shower`. */
   constructor(cx, cy, p, theme, shower) {
-    this.shower = shower; // one of many: they spread out more, so there's room to dodge
+    this.shower = shower;
     const side = Math.floor(Math.random() * 4);
     const w = VIEW_W / 2 + 16, h = (VIEW_H - HUD_H) / 2 + 16;
-    const off = (Math.random() - 0.5) * (shower ? 220 : 160);
-    const lane = (at, mid, half) => Math.max(mid - half + 24, Math.min(mid + half - 24, at + off)); // always in view
+    const r = Math.random() - 0.5;
+    const lane = (at, mid, half) => { // always in view
+      const reach = half - 24;
+      return shower ? mid + r * 2 * reach : Math.max(mid - reach, Math.min(mid + reach, at + r * 160));
+    };
+    const speed = ASTEROID_SPEED * (shower ? 0.75 + Math.random() * 0.5 : 1);
     this.x = [lane(p.x, cx, w), cx + w, lane(p.x, cx, w), cx - w][side];
     this.y = [cy - h, lane(p.y, cy, h), cy + h, lane(p.y, cy, h)][side];
-    this.vx = [0, -1, 0, 1][side] * ASTEROID_SPEED;
-    this.vy = [1, 0, -1, 0][side] * ASTEROID_SPEED;
+    this.vx = [0, -1, 0, 1][side] * speed;
+    this.vy = [1, 0, -1, 0][side] * speed;
     this.theme = theme;
     this.t = 0;
-    this.life = ASTEROID_WARN + Math.ceil((VIEW_W + 160) / ASTEROID_SPEED);
+    this.life = ASTEROID_WARN + Math.ceil((VIEW_W + 160) / speed);
     this.done = false;
   }
 
