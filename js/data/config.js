@@ -66,7 +66,9 @@ const SHOTS = {
 };
 const FIRE_EVERY     = 300;   // frames between new fires (volcano)
 const FIRE_MAX       = 6;
-const FIRE_WELCOME   = 3;     // fires that flare up as you enter the final level's fire section
+const FIRE_EVERY_FINAL = 660; // the final level's fire section is small, so it has fewer...
+const FIRE_MAX_FINAL = 2;
+const FIRE_WELCOME   = 1;     // ...but this many flare up as you enter it
 const FIRE_FRAMES    = 480;   // a fire burns for 8 seconds
 const JET_FLIGHT     = 40;    // frames spent flying over a hedge
 const JET_ON         = [300, 720]; // each wind jet blows for 5 to 12 seconds, at random...

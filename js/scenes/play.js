@@ -838,15 +838,14 @@ class PlayScene extends PlayView {
   /** Volcano: fires flare up near you, burn for 8 seconds, then die down. */
   updateFires() {
     const p = this.player;
-    const near = !!THEMES[this.zoneTheme].fires;
-    // The final level's fire section is small, so some are lit as you arrive.
-    if (this.level.cfg.final && near && !this.nearFire) {
+    const near = !!THEMES[this.zoneTheme].fires, { final } = this.level.cfg;
+    if (final && near && !this.nearFire) {
       while (this.fires.length < FIRE_WELCOME && this.spawnFire()) { /* spawnFire adds one */ }
     }
     this.nearFire = near;
     if (near && --this.fireTimer <= 0) {
-      this.fireTimer = Math.round(FIRE_EVERY * (0.7 + Math.random() * 0.6));
-      if (this.fires.length < FIRE_MAX) this.spawnFire();
+      this.fireTimer = Math.round((final ? FIRE_EVERY_FINAL : FIRE_EVERY) * (0.7 + Math.random() * 0.6));
+      if (this.fires.length < (final ? FIRE_MAX_FINAL : FIRE_MAX)) this.spawnFire();
     }
     for (const f of this.fires) {
       if (f.update() && Math.hypot(f.x - p.x, f.y - p.y) < 7 * TILE) Sound.sfx('fire');
