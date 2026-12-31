@@ -40,9 +40,9 @@ const LEVELS = [
   { name: 'ELECTRIC', theme: 'electric', seed: 9907, cols: 30, rows: 13, braid: 0.5,
     keys: 6, hearts: 8, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 380, doors: 2 },
   { name: 'EXTRA-TERRESTRIAL', theme: 'space', seed: 10103, cols: 30, rows: 13, braid: 0.5,
-    keys: 6, hearts: 8, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 260, secret: 'portals', portals: 4 },
+    keys: 6, hearts: 11, zombies: 6, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 260, secret: 'portals', portals: 4 },
   { name: 'ABANDONED LABORATORY', theme: 'lab', seed: 10501, final: true, braid: 0.5,
-    keys: 14, hearts: 21, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4, portals: 1 },
+    keys: 14, hearts: 27, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4, portals: 1 },
 ];
 
 // The final level is a chain of themed zones joined by tunnels, ending in the
