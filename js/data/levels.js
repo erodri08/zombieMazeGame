@@ -9,7 +9,7 @@
 //    jets         wind jets to place      doors   locked sections (switches)
 //    secret       a walled-off area with a key and a heart, reached only by
 //                 'jets', 'portals' or 'train' (which also lays the track)
-//    portals      portal pairs to place, besides the secret area's
+//    portals      share of the dead ends that get a portal
 //    sunset       `light` fades to SUNSET_LIGHT as the sun goes down
 
 const LEVELS = [
@@ -40,7 +40,7 @@ const LEVELS = [
   { name: 'ELECTRIC', theme: 'electric', seed: 9907, cols: 30, rows: 13, braid: 0.5,
     keys: 6, hearts: 8, zombies: 9, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 380, doors: 2 },
   { name: 'EXTRA-TERRESTRIAL', theme: 'space', seed: 10103, cols: 30, rows: 13, braid: 0.5,
-    keys: 6, hearts: 11, zombies: 6, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 260, secret: 'portals', portals: 4 },
+    keys: 6, hearts: 11, zombies: 6, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 260, secret: 'portals', portals: 0.6 },
   { name: 'ABANDONED LABORATORY', theme: 'lab', seed: 10501, final: true, braid: 0.5,
     keys: 14, hearts: 27, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4 },
 ];

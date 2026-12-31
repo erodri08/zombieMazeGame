@@ -22,9 +22,9 @@ class Level {
     else this.buildStandard(rng);
 
     this.explored = new Uint8Array(this.w * this.h);
+    if (cfg.portals) this.placePortals(rng);
     this.placeThings(rng);
     this.placeJets(rng);
-    this.placePortals(rng);
     this.placeSafeTiles(rng);
     this.placeDecor(rng);
   }
@@ -89,12 +89,7 @@ class Level {
     const outside = (cx, cy) => !inside(cx, cy);
     this.divide(inside, outside, rng);
     this.secret = inside;
-    if (this.cfg.secret === 'portals') {
-      const cx = rng.chance(0.5) ? 3 + rng.int(5) : cols - 3 - rng.int(5);
-      this.addPortal({ x: cx * 2 + 1, y: rng.int(rows) * 2 + 1 },
-        { x: (cx0 + rng.int(bw)) * 2 + 1, y: (cy0 + rng.int(bh)) * 2 + 1 }, rng);
-      return;
-    }
+    if (this.cfg.secret === 'portals') return; // see placePortals
     const into = this.crossingJet(rng, outside, inside);
     this.jets.push(into);
     // Leave from the other side of the area, as far as possible from the way in.
@@ -151,7 +146,7 @@ class Level {
   }
 
   addPortal(a, b, rng) {
-    const colours = ['#ff7ae0', '#7af0ff', '#ffd23f', '#8aff8a', '#ff8a4a', '#c79aff'];
+    const colours = ['#ff7ae0', '#7af0ff', '#ffd23f', '#6aff6a', '#ff8a4a', '#a070ff', '#ff4050', '#4a7aff', '#f4f4ff', '#20b090', '#b07840'];
     this.portals.push({ a, b, phase: rng.int(PORTAL_ON + PORTAL_OFF), colour: colours[this.portals.length % colours.length] });
   }
 
@@ -315,9 +310,9 @@ class Level {
     for (let cy = space.y0; cy < space.y0 + space.rows; cy++) {
       for (let cx = space.x0; cx < space.x0 + space.cols; cx++) {
         const x = cx * 2 + 1, y = cy * 2 + 1;
-        const exits = DIRS.filter((d) => !this.isWallTile(x + d.x, y + d.y)).length;
-        if (spaceA(cx, cy)) nearSpots.push({ x, y, score: walk[y * this.w + x] + (exits === 1 ? 20 : 0) });
-        else if (spaceB(cx, cy) && cx === space.x0 + space.cols / 2) farSpots.push({ x, y });
+        const deadEnd = this.isDeadEnd(x, y);
+        if (spaceA(cx, cy)) nearSpots.push({ x, y, score: walk[y * this.w + x] + (deadEnd ? 20 : 0) });
+        else if (spaceB(cx, cy) && deadEnd) farSpots.push({ x, y });
       }
     }
     const hidden = nearSpots.reduce((a, b) => (b.score > a.score ? b : a));
@@ -333,6 +328,7 @@ class Level {
       switch: { x: doorX, y: doorY - 1, fx: doorX + 1, fy: doorY - 1, outside: { x: doorX - 1, y: doorY }, on: false },
     };
     this.doors.push(this.labDoor);
+    this.hallway = { x: (space.x0 + space.cols) * 2 + 1, y: doorY }; // where the way to the lab starts
     this.buildLabRoom(lab);
 
     // City zone: the train runs across it, on a row the tunnels don't use.
@@ -408,6 +404,7 @@ class Level {
 
     const reserved = [{ x: 1, y: this.entry.y }];
     if (this.exit) reserved.push({ x: this.exit.x - 1, y: this.exit.y });
+    if (this.hallway) reserved.push(this.hallway);
     for (const pt of this.portals) reserved.push(pt.a, pt.b);
     this.placeSwitches(cells, reserved);
     this.placing = false;
@@ -445,8 +442,8 @@ class Level {
         const pool = open.filter((c) => c.zone === zi && c.d >= 8);
         const across = z.theme === 'space' ? 1 : 0;
         for (const c of spreadPick(pool, z.zombies - across, start, rng)) this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi });
-        if (across) { // well away from the key and from where the portal puts you
-          const [c] = spreadPick(secretCells, 1, [this.portals[0].b, this.keys.at(-1)], rng);
+        if (across) { // well away from the key, the hallway and where the portal puts you
+          const [c] = spreadPick(secretCells, 1, [this.portals[0].b, this.keys.at(-1), this.hallway], rng);
           this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi, chaser: true });
         }
       });
@@ -510,28 +507,23 @@ class Level {
   }
 
   /**
-   * Space: portal pairs that link far-apart places. They open and close, and
-   * work both ways. (The pair into the walled-off area is already placed.)
+   * Space: portal pairs that link far-apart places. They open and close, and work both ways.
+   * They're only ever in dead ends, so they're never in your way. The first pair is the only
+   * way into the walled-off area.
    */
   placePortals(rng) {
-    const spots = [];
-    const taken = [...this.keys, ...this.hearts, ...this.portals.flatMap((pt) => [pt.a, pt.b]), { x: 1, y: this.entry.y }];
-    if (this.exit) taken.push(this.exit);
-    for (let y = 1; y < this.h; y += 2) {
-      for (let x = 1; x < this.w; x += 2) {
-        if (this.isWallTile(x, y) || !this.themeAt(x, y).portals) continue;
-        if (this.secret && this.secret((x - 1) / 2, (y - 1) / 2)) continue;
-        spots.push({ x, y });
-      }
-    }
+    const ends = [];
+    for (let y = 1; y < this.h; y += 2) for (let x = 1; x < this.w; x += 2) if (this.isDeadEnd(x, y)) ends.push({ x, y });
+    const pairs = Math.round((ends.length * this.cfg.portals) / 2);
+    const inside = (c) => this.secret((c.x - 1) / 2, (c.y - 1) / 2);
     const apart = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
-    const pool = rng.shuffle(spots).filter((c) => taken.every((o) => apart(c, o) >= 3));
-    for (let n = this.cfg.portals || 0; n > 0; n--) {
-      const free = (c) => this.portals.every((pt) => apart(c, pt.a) >= 5 && apart(c, pt.b) >= 5);
-      const a = pool.find(free);
-      if (!a) return;
-      const b = pool.filter(free).reduce((best, c) => (apart(c, a) > apart(best, a) ? c : best));
-      if (apart(a, b) >= 8) this.addPortal(a, b, rng);
+    const pool = rng.shuffle(ends.filter((c) => !inside(c)));
+    for (let n = 0; n < pairs; n++) {
+      const a = n === 0 ? rng.pick(ends.filter(inside)) : pool.shift();
+      const far = pool.filter((c) => apart(a, c) >= PORTAL_APART);
+      const b = far.length ? far[0] : pool.reduce((best, c) => (apart(c, a) > apart(best, a) ? c : best));
+      pool.splice(pool.indexOf(b), 1);
+      this.addPortal(a, b, rng);
     }
   }
 
@@ -590,6 +582,8 @@ class Level {
   // --------------------------------------------------------------- queries ----
   inBounds(tx, ty) { return tx >= 0 && ty >= 0 && tx < this.w && ty < this.h; }
   isWallTile(tx, ty) { return !this.inBounds(tx, ty) || this.grid[ty * this.w + tx] === WALL; }
+
+  isDeadEnd(tx, ty) { return !this.isWallTile(tx, ty) && DIRS.filter((d) => !this.isWallTile(tx + d.x, ty + d.y)).length === 1; }
 
   zoneAt(tx, ty) {
     const x = Math.max(0, Math.min(this.w - 1, tx)), y = Math.max(0, Math.min(this.h - 1, ty));
