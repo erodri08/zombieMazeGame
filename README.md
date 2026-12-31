@@ -102,7 +102,7 @@ the abandoned laboratory at the World Government's offices, where the cure machi
 (notes too long for one page carry on to the next). Esc skips a cutscene.
 
 **Story** on the title screen replays the opening and any cutscene you've unlocked by beating its level,
-including the ending.
+including the ending. Replays play that level's own song.
 
 ### Hazards and help
 
@@ -275,7 +275,7 @@ Each song is a standard MIDI file (`.mid` or `.midi`) in `assets/music/`. Open i
 MuseScore, Logic, the free online [Signal](https://signal.vercel.app/edit) editor and so on), change it,
 and save it back under the same name.
 
-- **Which song plays where:** `title.mid` (menus and the opening story), `heal.mid` (cutscenes, results, and once you have the cure), one chase song for
+- **Which song plays where:** `title.mid` (menus and the opening story), `heal.mid` (cutscenes after a level, results, and once you have the cure), one chase song for
   each hunter (`shark.mid`, `snake.mid`, `bloodman.mid`, `alien.mid`: two creeping notes that close in), and one song
   per level, named after the level's theme. Each level's song is a little faster than the last:
 

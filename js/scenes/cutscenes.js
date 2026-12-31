@@ -85,7 +85,7 @@ class PagedScene {
     this.page = 0;
     this.frame = 0;
     Sound.setTempo(1);
-    Sound.playSong('heal');
+    Sound.playSong(replay ? run.cfg.theme : 'heal'); // replays play the level's own song
   }
 
   get onLast() { return this.page === this.pages.length - 1; }
