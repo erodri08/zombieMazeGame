@@ -174,6 +174,7 @@ const Sound = (() => {
   //   vibrato  how far the pitch wobbles, in cents
   //   echo     [seconds, loudness] of each repeat; it repeats twice
   //   filter   muffles everything above this frequency
+  //   crackle  loudness of sparks: bursts of noise in time with the note's own buzz
   const PARTS = {
     lead:   { waves: [['triangle', 1, 1]], vol: 0.18 },
     bass:   { waves: [['square', 1, 1]], vol: 0.1 },
@@ -191,13 +192,14 @@ const Sound = (() => {
     bell:   { waves: [['triangle', 1, 0.9], ['triangle', 4, 0.12]], vol: 0.13, ring: 0.9 },
     far:    { waves: [['square', 1, 0.5], ['square', 2, 0.25], ['triangle', 0.5, 0.5]], vol: 0.07, attack: 0.2, hold: true, vibrato: 10, echo: [0.45, 0.5], filter: 1300 },
     organ:  { waves: [['square', 1, 0.5], ['square', 2, 0.3], ['triangle', 0.5, 0.5]], vol: 0.075, attack: 0.01, hold: true, filter: 3000 },
+    coil:   { waves: [['pulse4', 1, 1]], vol: 0.13, attack: 0.003, hold: true, crackle: 0.9, echo: [0.09, 0.22], filter: 5500 }, // a singing Tesla coil
   };
 
   /** A square wave that is "up" for only part of each cycle (`duty`), which sounds thinner and reedier. */
   const pulseWaves = {};
   function pulseWave(type) {
     if (!pulseWaves[type]) {
-      const duty = type === 'pulse12' ? 0.125 : 0.25;
+      const duty = { pulse4: 0.04, pulse12: 0.125, pulse25: 0.25 }[type];
       const real = new Float32Array(32);
       for (let n = 1; n < real.length; n++) real[n] = (2 / (n * Math.PI)) * Math.sin(Math.PI * n * duty);
       pulseWaves[type] = ctx.createPeriodicWave(real, new Float32Array(real.length));
@@ -215,7 +217,7 @@ const Sound = (() => {
   }
 
   function playOnce(freq, dur, part, velocity, at) {
-    const { waves, vol, attack = 0.005, hold, ring, slide, slideTime = 0.06, vibrato, filter } = part;
+    const { waves, vol, attack = 0.005, hold, ring, slide, slideTime = 0.06, vibrato, filter, crackle } = part;
     const t = ctx.currentTime + at, peak = Math.max(0.0002, (vol * velocity) / 100);
     const end = t + (hold ? dur + 0.06 : ring || dur);
     const gain = ctx.createGain();
@@ -256,6 +258,17 @@ const Sound = (() => {
       if (wobble) wobble.connect(osc.detune);
       level.gain.value = loudness;
       osc.connect(level).connect(gain);
+      if (crackle) { // each cycle of the wave lets through a spark of noise
+        const src = ctx.createBufferSource(), spark = ctx.createGain(), sparks = ctx.createGain();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+        spark.gain.value = 0;
+        osc.connect(spark.gain);
+        sparks.gain.value = crackle;
+        src.connect(spark).connect(sparks).connect(gain);
+        src.start(t, Math.random());
+        src.stop(end + 0.02);
+      }
       osc.start(t);
       osc.stop(end + 0.02);
     }

@@ -279,7 +279,8 @@ and save it back under the same name.
 
 - **Which song plays where:** `title.mid` (menus and the opening story), `heal.mid` (cutscenes after a level, results, and once you have the cure), one chase song for
   each hunter (`shark.mid`, `snake.mid`, `bloodman.mid`, `alien.mid`: two creeping notes that close in), and one song
-  per level, named after the level's theme. Each level's song is a little faster than the last:
+  per level, named after the level's theme. Each level's song is a little faster than the last
+  and lasts at least two minutes before it repeats:
 
   | Level | File | Beats per minute | Sound |
   | --- | --- | --- | --- |
@@ -292,16 +293,16 @@ and save it back under the same name.
   | 7 Rainforest | `jungle.mid` | 126 | bongos, a low chant and a bone flute |
   | 8 Frosty | `ice.mid` | 130 | thin, glassy and bare |
   | 9 Volcanic | `fire.mid` | 142 | rough, blazing disco with electric guitars |
-  | 10 Haunted Castle | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, over heavy drums |
+  | 10 Haunted Castle | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, then new passages in its style, over heavy drums |
   | 11 Neon City | `city.mid` | 162 | futuristic racing synths |
   | 12 In the Clouds | `wind.mid` | 164 | a breezy woodwind waltz |
-  | 13 Electric | `electric.mid` | 168 | ambient electronic synths over quick, broken drums |
-  | 14 Extra-Terrestrial | `space.mid` | 170 | classical, like the film *2001*: Richard Strauss's sunrise fanfare, then Johann Strauss's *Blue Danube* waltz (both public domain) |
-  | 15 Abandoned Laboratory | `lab.mid` | 176 | two and a half minutes: the title and cure songs link a journey through a motif from every earlier level, then play together at the climax |
+  | 13 Electric | `electric.mid` | 168 | ambient electronic synths over quick, broken drums, with a crackling Tesla coil that sings the tune |
+  | 14 Extra-Terrestrial | `space.mid` | 170 | classical, like the film *2001*: Richard Strauss's sunrise fanfare, then Johann Strauss's *Blue Danube* waltz (both public domain), with new waltzes and a weightless stretch before the waltz returns |
+  | 15 Abandoned Laboratory | `lab.mid` | 176 | three and a half minutes: the title and cure songs link a journey through a motif from every earlier level (the Tesla coil included), then play together at two climaxes |
 
 - **Parts:** a word in each MIDI track's name picks its sound: **Lead** (or Melody), **Bass**, **Sub** (deep bass),
   **Pulse** (short and thin), **Reed**, **Saw** (synth), **Fuzz** (electric guitar), **Guitar** (twangy), **Goo**,
-  **Deep** (underwater), **Flute**, **Glass**, **Metal** (clanging), **Bell**, **Organ** or **Far** (distant organ). How each one sounds is
+  **Deep** (underwater), **Flute**, **Glass**, **Metal** (clanging), **Bell**, **Organ**, **Far** (distant organ) or **Coil** (a buzzing, crackling Tesla coil). How each one sounds is
   set in `PARTS` in `js/audio/audio.js`.
   - **Drums** (MIDI channel 10, or a track named Drums): kick on notes up to 36, snare/clap on 37-40,
     toms on 41, 43, 45 and 47, bongos and congas on 60-64, and hi-hat/cymbal on the rest (46 and 49 ring longer)
