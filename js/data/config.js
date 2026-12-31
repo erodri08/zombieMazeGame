@@ -24,7 +24,9 @@ const CORNER_ASSIST_PX   = 8;     // how far the game nudges you around corners
 // Invisibility: zombies lose track of you and stand still, confused.
 const INVIS_FRAMES       = 180;   // 3 seconds
 const INVIS_COOLDOWN     = 3600;  // 1 minute before it can be used again...
-const INVIS_COOLDOWN_STEP = 90;   // ...and 1.5 seconds less for each level after the first
+const INVIS_COOLDOWN_STEP = 90;   // ...and 1.5 seconds less for each level after the first...
+const INVIS_FAST_LEVEL   = 6;     // ...and from this level on (the water one)...
+const INVIS_FAST_BONUS   = 750;   // ...another 12.5 seconds less: 40 seconds there, 26.5 by the last level
 const FLEE_TILES         = 7;     // with the cure, zombies this close run from you
 
 // Each level's song is written a little faster than the last, and

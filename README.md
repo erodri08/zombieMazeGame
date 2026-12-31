@@ -30,7 +30,7 @@ then open <http://localhost:8765>.
 | Arrows / WASD | Move |
 | Enter / Space / Z | Confirm |
 | E | Use what's next to you: switches, hopping off the train, the note and machine in the lab |
-| Shift / X | Turn invisible for 3 seconds (recharges in 1 minute, faster in later levels) |
+| Shift / X | Turn invisible for 3 seconds (recharges in 1 minute, a little faster each level and much faster from level 6 on) |
 | Esc / P | Pause (or click the II button in the status bar) |
 | M | Toggle minimap |
 | N | Toggle sound |

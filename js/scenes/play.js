@@ -39,7 +39,8 @@ class PlayScene extends PlayView {
     Settings.set('map', true); // every level starts with the minimap on (M hides it)
     this.ambience = new Ambience();
     this.effects = new Effects();
-    this.player = new Player(tileCentre(1), tileCentre(L.entry.y), L.cfg.theme, INVIS_COOLDOWN - run.index * INVIS_COOLDOWN_STEP);
+    const recharge = INVIS_COOLDOWN - run.index * INVIS_COOLDOWN_STEP - (run.index + 1 >= INVIS_FAST_LEVEL ? INVIS_FAST_BONUS : 0);
+    this.player = new Player(tileCentre(1), tileCentre(L.entry.y), L.cfg.theme, recharge);
     this.zombies = L.zombieSpawns.map((spawn, i) => new Zombie(spawn, i, L));
     this.totalZombies = this.zombies.length;
 
