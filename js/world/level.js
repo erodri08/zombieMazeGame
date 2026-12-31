@@ -451,6 +451,29 @@ class Level {
       this.zombieSpawns = spreadPick(open.filter((c) => c.d >= 8), cfg.zombies, start, rng)
         .map((c) => ({ x: c.x, y: c.y, zone: 0 }));
     }
+    for (const k of this.keys) if (this.underMinimap(k.x, k.y)) this.moveKey(k, cells);
+  }
+
+  /** Does the minimap cover this tile when you're standing by it, in the map's top right corner? */
+  underMinimap(tx, ty) { return (this.w - tx - 1) * TILE < this.w + 7 && ty * TILE < this.h + 6; }
+
+  /**
+   * Move a key to another part of the map that's as hard to reach: about as far from the start (on
+   * foot, and with shortcuts), in a dead end if possible, and in the same section (no door, jet,
+   * portal or train between the two).
+   */
+  moveKey(key, cells) {
+    const walk = this.distanceField(key.x, key.y), onFoot = this.distanceField(1, this.entry.y);
+    const foot = (c) => onFoot[c.y * this.w + c.x];
+    const from = cells.find((c) => c.x === key.x && c.y === key.y);
+    const taken = [...this.keys, ...this.hearts, ...this.portals.flatMap((pt) => [pt.a, pt.b]), ...this.doors.filter((d) => d.switch).map((d) => ({ x: d.switch.fx, y: d.switch.fy }))];
+    const apart = (c, o) => Math.abs(c.x - o.x) + Math.abs(c.y - o.y);
+    const free = cells.filter((c) => c.zone === from.zone && walk[c.y * this.w + c.x] >= 0 && !this.underMinimap(c.x, c.y) &&
+      taken.every((o) => apart(c, o) >= 2) && this.keys.every((k) => apart(c, k) >= 6));
+    const score = (c) => Math.abs(c.d - from.d) + Math.abs(foot(c) - foot(from)) + (c.deadEnd ? 0 : 15);
+    const to = free.reduce((a, b) => (score(b) < score(a) ? b : a));
+    key.x = to.x;
+    key.y = to.y;
   }
 
   /**
