@@ -1,6 +1,6 @@
 'use strict';
 // The last room of the game: the lab, where the fourteen pieces become the cure.
-// Zombies come for you as soon as you walk in, so shut the door (its switch is
+// A zombie comes for you as soon as you walk in, so shut the door (its switch is
 // beside it), load the pieces into the machine, start it and wait. It only
 // runs with the door shut.
 //
@@ -32,8 +32,8 @@ class CureLab {
     const L = this.level, p = scene.player;
     if (!this.entered && L.inLab(p.tx, p.ty)) {
       this.entered = true;
-      for (const z of scene.zombies) if (L.zones[z.zone].theme === 'space') z.hunting = true;
-      scene.say('THEY FOLLOWED YOU! SHUT THE DOOR WITH ITS SWITCH!', UI.red, 300);
+      for (const z of scene.zombies) if (z.chaser) z.hunting = true;
+      scene.say('YOU WERE FOLLOWED! SHUT THE DOOR WITH ITS SWITCH!', UI.red, 300);
       Sound.sfx('hunter');
     }
     if (this.at(p, this.room.table)) {

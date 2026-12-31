@@ -218,7 +218,7 @@ class Level {
       const cols = z.cols || L.blockCols, rows = z.rows || L.blockRows;
       return {
         ...z, index: i, cols, rows,
-        x0: z.bx * (L.blockCols + L.gap),
+        x0: z.bx * (L.blockCols + L.gap) + (z.shift || 0),
         y0: z.by * (L.blockRows + L.gap) + Math.floor((L.blockRows - rows) / 2),
       };
     });
@@ -279,7 +279,6 @@ class Level {
     this.floorVariant = new Uint8Array(this.w * this.h).map(() => rng.int(4));
     this.doors = [];
     this.zones = zones;
-    this.secret = null;
 
     // Wind zone: a wall down the middle that only the wind jets cross, one
     // each way. Electric zone: a wall down the middle with one locked door,
@@ -303,6 +302,26 @@ class Level {
     const door = { x: spot.cx * 2 + 2, y: spot.cy * 2 + 1, open: false, switch: null, before: elecA };
     this.grid[door.y * this.w + door.x] = FLOOR;
     this.doors.push(door);
+
+    // Space zone: a wall down the middle that only a portal crosses.
+    const [spaceA, spaceB] = [half('space', false), half('space', true)];
+    this.divide(spaceA, spaceB, rng);
+    this.secret = spaceB; // gets the zone's key, a heart and one zombie
+    const space = zones.find((z) => z.theme === 'space');
+    // The way over is hidden: the longest walk from where you come in, in a dead end if there is one.
+    const wayIn = tunnels.find((t) => t.b === space);
+    const walk = this.distanceField(space.x0 * 2 + 1, wayIn.row * 2 + 1);
+    const nearSpots = [], farSpots = [];
+    for (let cy = space.y0; cy < space.y0 + space.rows; cy++) {
+      for (let cx = space.x0; cx < space.x0 + space.cols; cx++) {
+        const x = cx * 2 + 1, y = cy * 2 + 1;
+        const exits = DIRS.filter((d) => !this.isWallTile(x + d.x, y + d.y)).length;
+        if (spaceA(cx, cy)) nearSpots.push({ x, y, score: walk[y * this.w + x] + (exits === 1 ? 20 : 0) });
+        else if (spaceB(cx, cy) && cx === space.x0 + space.cols / 2) farSpots.push({ x, y });
+      }
+    }
+    const hidden = nearSpots.reduce((a, b) => (b.score > a.score ? b : a));
+    this.addPortal({ x: hidden.x, y: hidden.y }, rng.pick(farSpots), rng);
 
     // The lab's entrance is locked until you have every key.
     // After that it's an electric door, worked from either side by a switch beside it.
@@ -405,8 +424,9 @@ class Level {
     const keyCount = cfg.keys - hidden;
     let keyCells;
     if (cfg.final) {
-      // One key in each zone before the lab.
+      // One key in each zone before the lab (the space zone's is across the portal).
       keyCells = this.zones.slice(0, -1).flatMap((z, zi) => {
+        if (z.theme === 'space') return [];
         const ends = deadEnds.filter((c) => c.zone === zi);
         return spreadPick(ends.length ? ends : anyFar.filter((c) => c.zone === zi), 1, reserved, rng);
       });
@@ -423,7 +443,12 @@ class Level {
       this.zombieSpawns = [];
       this.zones.forEach((z, zi) => {
         const pool = open.filter((c) => c.zone === zi && c.d >= 8);
-        for (const c of spreadPick(pool, z.zombies, start, rng)) this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi });
+        const across = z.theme === 'space' ? 1 : 0;
+        for (const c of spreadPick(pool, z.zombies - across, start, rng)) this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi });
+        if (across) { // well away from the key and from where the portal puts you
+          const [c] = spreadPick(secretCells, 1, [this.portals[0].b, this.keys.at(-1)], rng);
+          this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi, chaser: true });
+        }
       });
     } else {
       this.zombieSpawns = spreadPick(open.filter((c) => c.d >= 8), cfg.zombies, start, rng)

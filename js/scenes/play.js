@@ -439,13 +439,17 @@ class PlayScene extends PlayView {
     }
   }
 
-  /** The final lab's door opens and shuts as often as you like. */
+  /** The final lab's door opens and shuts as often as you like. It shoves any zombie in the doorway back out. */
   toggleLabDoor(door) {
     const inDoorway = (e) => (e.tx === door.x && e.ty === door.y) || (Math.abs(e.x - tileCentre(door.x)) < 13 && Math.abs(e.y - tileCentre(door.y)) < 13);
-    if (door.open && (inDoorway(this.player) || this.zombies.some(inDoorway))) {
-      this.say('SOMETHING IS IN THE DOORWAY!', UI.yellow, 120);
+    if (door.open && inDoorway(this.player)) {
+      this.say('YOU ARE IN THE DOORWAY!', UI.yellow, 120);
       Sound.sfx('hurt');
       return;
+    }
+    if (door.open) {
+      const away = this.player.x > tileCentre(door.x) ? -1 : 1; // to the side you're not on
+      for (const z of this.zombies.filter(inDoorway)) z.moveTo(door.x + away, door.y);
     }
     door.open = !door.open;
     door.switch.on = door.open;

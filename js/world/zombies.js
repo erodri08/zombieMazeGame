@@ -10,22 +10,19 @@ class Zombie {
    * Until the cure is found each one stays inside its own zone.
    */
   constructor(spawn, index, level) {
-    this.x = tileCentre(spawn.x);
-    this.y = tileCentre(spawn.y);
-    this.tx = spawn.x;
-    this.ty = spawn.y;
+    this.moveTo(spawn.x, spawn.y);
     this.index = index;
     this.zone = spawn.zone;
     this.theme = level.zones[spawn.zone].theme;
     this.shoots = THEMES[this.theme].shoot; // what it throws: a key of SHOTS
     this.reload = this.shoots ? 60 + Math.floor(Math.random() * SHOTS[this.shoots].reload) : 0;
-    this.hunting = false; // coming for you in the final lab, from anywhere
+    this.chaser = !!spawn.chaser; // it follows you into the final lab...
+    this.hunting = false; // ...from the moment you walk in
     this.ghost = !!THEMES[this.theme].ghost;
     this.phasing = false; // a ghost on its way through a wall
     this.confused = false; // standing still, puzzled, while you're invisible
     this.speed = level.cfg.zombieSpeed;
     this.aggroRange = level.cfg.aggro;
-    this.dir = null;
     this.alerted = false;
     this.facing = ['down', 'left', 'right'][Math.floor(Math.random() * 3)];
     this.walkTime = Math.floor(Math.random() * 32);
@@ -36,6 +33,14 @@ class Zombie {
   }
 
   get isZombie() { return this.state === 'zombie'; }
+
+  moveTo(tx, ty) {
+    this.x = tileCentre(tx);
+    this.y = tileCentre(ty);
+    this.tx = tx;
+    this.ty = ty;
+    this.dir = null;
+  }
 
   heal() {
     this.state = 'human';
