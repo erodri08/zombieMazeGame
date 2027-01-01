@@ -414,25 +414,26 @@ class Level {
     const anyFar = open.filter((c) => c.d >= 6 && c.zone !== lab);
     // The walled-off area gets one of the keys and one of the hearts.
     const hidden = secretCells.length ? 1 : 0;
-    const hiddenPick = () => spreadPick(secretCells, hidden, reserved, rng);
 
     this.cure = null; // the final level's machine makes it (see lab.js)
     const asItem = (c) => ({ x: c.x, y: c.y, taken: false });
     const keyCount = cfg.keys - hidden;
+    const secretKey = this.hideKeys(secretCells, hidden, reserved, rng, []);
     let keyCells;
     if (cfg.final) {
       // One key in each zone before the lab (the space zone's is across the portal).
       keyCells = this.zones.slice(0, -1).flatMap((z, zi) => {
         if (z.theme === 'space') return [];
         const ends = deadEnds.filter((c) => c.zone === zi);
-        return spreadPick(ends.length ? ends : anyFar.filter((c) => c.zone === zi), 1, reserved, rng);
+        return this.hideKeys(ends.length ? ends : anyFar.filter((c) => c.zone === zi), 1, reserved, rng, secretKey);
       });
     } else {
-      keyCells = spreadPick(deadEnds.length >= keyCount ? deadEnds : anyFar, keyCount, reserved, rng);
+      keyCells = this.hideKeys(deadEnds.length >= keyCount ? deadEnds : anyFar, keyCount, reserved, rng, secretKey);
     }
-    this.keys = keyCells.concat(hiddenPick()).map(asItem);
-    this.hearts = spreadPick(deadEnds.concat(anyFar), cfg.hearts - hidden, reserved, rng)
-      .concat(hiddenPick()).map(asItem);
+    this.keys = keyCells.concat(secretKey).map(asItem);
+    const secretHeart = this.placeHearts(secretCells, hidden, reserved, rng, []);
+    this.hearts = this.placeHearts(deadEnds.concat(anyFar), cfg.hearts - hidden, reserved, rng, secretHeart)
+      .concat(secretHeart).map(asItem);
 
     // Zombies start well away from the entrance, each in its own zone.
     const start = [{ x: 1, y: this.entry.y }];
@@ -452,7 +453,6 @@ class Level {
       this.zombieSpawns = spaceOut(open.filter((c) => c.d >= 8), cfg.zombies, start, rng, roomy)
         .map((c) => ({ x: c.x, y: c.y, zone: 0 }));
     }
-    for (const k of this.keys) if (this.underMinimap(k.x, k.y)) this.moveKey(k, cells);
   }
 
   /** How many tiles a zombie that starts here could ever get to. */
@@ -472,23 +472,88 @@ class Level {
   /** Does the minimap cover this tile when you're standing by it, in the map's top right corner? */
   underMinimap(tx, ty) { return (this.w - tx - 1) * TILE < this.w + 7 && ty * TILE < this.h + 6; }
 
+  /** The dead-end corridor this tile is in, back to its first junction: its `tiles`, and how many `turns` it takes. */
+  nook(tx, ty) {
+    const tiles = new Set();
+    let x = tx, y = ty, dir = null, turns = 0;
+    while (this.isDeadEnd(x, y) || tiles.size) {
+      const exits = DIRS.filter((d) => !this.isWallTile(x + d.x, y + d.y));
+      if (exits.length > 2) break;
+      tiles.add(y * this.w + x);
+      const on = exits.find((d) => !dir || d.x !== -dir.x || d.y !== -dir.y);
+      if (!on) break;
+      if (dir && on !== dir) turns++;
+      dir = on;
+      x += on.x;
+      y += on.y;
+    }
+    return { tiles, turns };
+  }
+
+  /** How well a key is hidden here: best at the end of a long, winding dead end, where you can't see it from outside. */
+  hiddenness({ x, y }) {
+    const { tiles, turns } = this.nook(x, y);
+    let exposed = 0; // tiles you could spot it from without going in
+    for (let ty = y - KEY_SIGHT; ty <= y + KEY_SIGHT; ty++) {
+      for (let tx = x - KEY_SIGHT; tx <= x + KEY_SIGHT; tx++) {
+        if (!this.isWallTile(tx, ty) && !tiles.has(ty * this.w + tx) && this.lineOfSight(tx, ty, x, y)) exposed++;
+      }
+    }
+    return Math.min(turns, 3) * 4 + Math.min(tiles.size, 12) / 2 - exposed;
+  }
+
+  /** Cells an item can go in: not on or beside anything in `reserved`, in front of a jet, or where the minimap would cover it. */
+  freeCells(candidates, reserved) {
+    return [...new Set(candidates)].filter((c) => !this.underMinimap(c.x, c.y) && !this.jetFrom(c.x, c.y) &&
+      reserved.every((o) => Math.hypot(o.x - c.x, o.y - c.y) > 2));
+  }
+
+  /** Choose `count` cells for keys: the best hidden ones, but not all in one place, nor by the keys in `placed`. They're added to `reserved`. */
+  hideKeys(candidates, count, reserved, rng, placed) {
+    const pool = this.freeCells(rng.shuffle(candidates.slice()), reserved).map((c) => ({ c, hidden: this.hiddenness(c) }));
+    const start = { x: 1, y: this.entry.y };
+    const best = (others) => {
+      const score = (o) => {
+        const room = Math.min(KEY_SPREAD, ...[start, ...placed, ...others].map((k) => Math.hypot(k.x - o.c.x, k.y - o.c.y)));
+        return o.hidden + room - 2 * Math.max(0, ITEM_APART - room);
+      };
+      return pool.filter((o) => !others.includes(o.c)).reduce((a, b) => (score(b) > score(a) ? b : a)).c;
+    };
+    const picked = [];
+    while (picked.length < count) picked.push(best(picked));
+    for (let i = 0; i < count * 4; i++) { // the first were picked without knowing where the rest would go
+      picked.shift();
+      picked.push(best(picked));
+    }
+    reserved.push(...picked);
+    return picked;
+  }
+
   /**
-   * Move a key to another part of the map that's as hard to reach: about as far from the start (on
-   * foot, and with shortcuts), in a dead end if possible, and in the same section (no door, jet,
-   * portal or train between the two).
+   * Choose `count` cells for hearts: each in the middle of its own patch of the maze, so you're
+   * never far from one, and close to the way out of a key's hiding place if it can be. The patch
+   * around the entrance goes without, as you start with full health. They keep clear of the hearts
+   * in `placed`, and are added to `reserved`.
    */
-  moveKey(key, cells) {
-    const walk = this.distanceField(key.x, key.y), onFoot = this.distanceField(1, this.entry.y);
-    const foot = (c) => onFoot[c.y * this.w + c.x];
-    const from = cells.find((c) => c.x === key.x && c.y === key.y);
-    const taken = [...this.keys, ...this.hearts, ...this.portals.flatMap((pt) => [pt.a, pt.b]), ...this.doors.filter((d) => d.switch).map((d) => ({ x: d.switch.fx, y: d.switch.fy }))];
-    const apart = (c, o) => Math.abs(c.x - o.x) + Math.abs(c.y - o.y);
-    const free = cells.filter((c) => c.zone === from.zone && walk[c.y * this.w + c.x] >= 0 && !this.underMinimap(c.x, c.y) &&
-      taken.every((o) => apart(c, o) >= 2) && this.keys.every((k) => apart(c, k) >= 6));
-    const score = (c) => Math.abs(c.d - from.d) + Math.abs(foot(c) - foot(from)) + (c.deadEnd ? 0 : 15);
-    const to = free.reduce((a, b) => (score(b) < score(a) ? b : a));
-    key.x = to.x;
-    key.y = to.y;
+  placeHearts(candidates, count, reserved, rng, placed) {
+    const pool = this.freeCells(candidates, reserved);
+    const walks = this.keys.map((k) => this.distanceField(k.x, k.y));
+    const fromKey = new Map(pool.map((c) => [c, Math.min(HEART_FAR, ...walks.map((w) => w[c.y * this.w + c.x]).filter((d) => d >= 0))]));
+    const away = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const least = (list, score) => list.reduce((a, b) => (score(b) < score(a) ? b : a));
+    const start = { x: 1, y: this.entry.y };
+    const picked = spaceOut(candidates, count, [start], rng, (c) => pool.includes(c));
+    for (let i = 0; i < 8; i++) {
+      const centres = [start, ...picked], patches = new Map(centres.map((c) => [c, []]));
+      for (const c of pool) patches.get(least(centres, (o) => away(o, c))).push(c);
+      picked.forEach((p, n) => {
+        const patch = patches.get(p), others = [start, ...placed, ...picked.filter((o) => o !== p)];
+        picked[n] = least(patch, (c) => Math.sqrt(patch.reduce((sum, o) => sum + away(o, c) ** 2, 0) / patch.length) +
+          Math.abs(fromKey.get(c) - HEART_BY_KEY) * HEART_PULL + Math.max(0, ITEM_APART - Math.min(...others.map((o) => away(o, c)))));
+      });
+    }
+    reserved.push(...picked);
+    return picked;
   }
 
   /**
@@ -532,11 +597,12 @@ class Level {
       }
     }
     this.placing = true;
+    const items = [...this.keys, ...this.hearts]; // you'd be blown away as you picked them up
     for (const c of rng.shuffle(candidates)) {
       if (this.jets.length >= count) break;
       const clash = this.jets.some((j) =>
         Math.abs(j.fx - c.fx) + Math.abs(j.fy - c.fy) < 6 || (j.tx === c.fx && j.ty === c.fy) || (j.fx === c.tx && j.fy === c.ty));
-      if (clash) continue;
+      if (clash || items.some((it) => it.x === c.fx && it.y === c.fy)) continue;
       if (this.distanceField(c.fx, c.fy)[c.ty * this.w + c.tx] < 14) continue;
       c.on = rng.chance(0.5);
       this.jets.push(c);
@@ -555,7 +621,9 @@ class Level {
     const pairs = Math.round((ends.length * this.cfg.portals) / 2);
     const inside = (c) => this.secret((c.x - 1) / 2, (c.y - 1) / 2);
     const apart = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
-    const pool = rng.shuffle(ends.filter((c) => !inside(c)));
+    // The best hiding places are left for the keys.
+    const outside = ends.filter((c) => !inside(c)).sort((a, b) => this.hiddenness(a) - this.hiddenness(b));
+    const pool = rng.shuffle(outside.slice(0, -this.cfg.keys));
     for (let n = 0; n < pairs; n++) {
       const a = n === 0 ? rng.pick(ends.filter(inside)) : pool.shift();
       const far = pool.filter((c) => apart(a, c) >= PORTAL_APART);

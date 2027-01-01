@@ -110,17 +110,18 @@ including the ending. Replays play that level's own song.
 ### Hazards and help
 
 - Zombies cost a heart on contact. In later levels they chase you if they see you up close.
-- Wandering zombies mostly keep out of dead ends, unless they see you in one. They start spread out and steer
+- Wandering zombies that pass a dead end go in about half the time, or whenever they see you in one. They start spread out and steer
   away from each other, so you rarely meet two at once.
 - Zombies that **throw things** do it when they can see you from 2 to 5 tiles away. Any closer and they stop
   throwing and come for you.
 - A **shadow with a "!"** means something is about to land there. Move! Rocks, quicksand, lightning and black
   holes come one or two at a time (rarely three), at random distances around you: 1 in 4 right on you, the rest up to 6 steps away.
-- **Hearts** are scattered through every level (more from level 5 on, and more again from level 10). Grab one at full health for a
+- **Keys** are mostly hidden in dead ends, in the most winding ones each maze has.
+- **Hearts** are spread evenly through every level (more from level 5 on, and more again from level 10). Grab one at full health for a
   bonus heart beyond the usual five.
 - **Cornered?** Turn invisible. Zombies lose track of you: they stand still with a "?" over their heads
   and stop throwing things. It lasts 3 seconds, then takes a minute to recharge on level 1, down to
-  39 seconds on the final level (see the meter in the top-left).
+  26.5 seconds on the final level (see the meter in the top-left).
 - Zombies you can't see directly still show faintly in parts of the maze you've walked through.
 - The minimap, meters and messages are slightly see-through, so you can spot keys behind them.
 - The **minimap** fills in only where you've actually walked. **Arrows** at the edge of the screen

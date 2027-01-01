@@ -103,11 +103,13 @@ class Zombie {
     else if (onTrail.length) choice = minBy(onTrail, at);
     else if (this.alerted) choice = minBy(options, (d) => Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
     else {
-      // Wandering. At a junction, keep out of dead ends, even if that means turning back.
-      if ((arriving || exits.length > 2) && Math.random() >= DEAD_END_CHANCE) {
+      // Wandering. At a junction with a dead end, it's down to chance whether to go in; if
+      // not, and there's no other way on, turn back.
+      if (arriving || exits.length > 2) {
         const through = (d) => !this.corridor(d, open, seesYou ? player : null).deadEnd;
-        const ways = options.filter(through);
-        options = ways.length ? ways : exits.filter(through);
+        const ways = options.filter(through), deadEnds = options.filter((d) => !ways.includes(d));
+        if (deadEnds.length && Math.random() < DEAD_END_CHANCE) options = deadEnds;
+        else options = ways.length ? ways : exits.filter(through);
         if (!options.length) options = exits; // nothing but dead ends here
       }
       // Of the ways left, take the one that leads furthest from the other zombies.
