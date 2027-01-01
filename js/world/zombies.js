@@ -6,7 +6,8 @@ const ZOMBIE_STEP = 7; // pixels it shuffles between one picture of its walk and
 class Zombie {
   /**
    * Zombies move tile-to-tile like arcade ghosts: walk to the centre of the
-   * next tile, then pick a new direction (never reversing unless stuck).
+   * next tile, then pick a new direction (never reversing unless stuck, or
+   * to keep out of a dead end).
    * Until the cure is found each one stays inside its own zone.
    */
   constructor(spawn, index, level) {
@@ -74,10 +75,13 @@ class Zombie {
 
   chooseNext(level, player, world) {
     const lock = world.hasCure || this.hunting ? -1 : this.zone;
+    const arriving = !this.dir || this.phasing; // just put here, or just through a wall
     this.phasing = false;
     if (this.ghost && !world.hasCure && Math.random() < GHOST_CHANCE && this.throughWall(level, lock)) return;
     // They know better than to wander onto the train line.
-    let options = DIRS.filter((d) => !level.blocksZombie(this.tx + d.x, this.ty + d.y, lock) && !level.trackAt(this.tx + d.x, this.ty + d.y));
+    const open = (x, y) => !level.blocksZombie(x, y, lock) && !level.trackAt(x, y);
+    const exits = DIRS.filter((d) => open(this.tx + d.x, this.ty + d.y));
+    let options = exits;
     if (options.length === 0) return;
     const ptx = player.tx, pty = player.ty;
     const dist = Math.abs(ptx - this.tx) + Math.abs(pty - this.ty);
@@ -91,17 +95,40 @@ class Zombie {
       options = options.filter((d) => !(d.x === -this.dir.x && d.y === -this.dir.y));
     }
 
-    this.alerted = !world.hasCure && !player.hidden && this.aggroRange > 0 && dist <= this.aggroRange &&
-      level.lineOfSight(this.tx, this.ty, ptx, pty);
+    const seesYou = !player.hidden && level.lineOfSight(this.tx, this.ty, ptx, pty);
+    this.alerted = !world.hasCure && this.aggroRange > 0 && dist <= this.aggroRange && seesYou;
 
     let choice;
     if (fleeing) choice = minBy(options, (d) => -Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
     else if (onTrail.length) choice = minBy(onTrail, at);
     else if (this.alerted) choice = minBy(options, (d) => Math.hypot(this.tx + d.x - ptx, this.ty + d.y - pty));
-    else choice = options[Math.floor(Math.random() * options.length)];
+    else {
+      // Wandering. At a junction, keep out of dead ends, even if that means turning back.
+      if ((arriving || exits.length > 2) && Math.random() >= DEAD_END_CHANCE) {
+        const through = (d) => !this.leadsNowhere(d, open, seesYou ? player : null);
+        const ways = options.filter(through);
+        options = ways.length ? ways : exits.filter(through);
+        if (!options.length) options = exits; // nothing but dead ends here
+      }
+      choice = options[Math.floor(Math.random() * options.length)];
+    }
     this.dir = choice;
     this.tx += choice.x;
     this.ty += choice.y;
+  }
+
+  /** Does the corridor that way come to a dead end before any junction? Not if it has `prey` in it. */
+  leadsNowhere(dir, open, prey) {
+    let x = this.tx + dir.x, y = this.ty + dir.y, d = dir;
+    while (x !== this.tx || y !== this.ty) { // (a loop comes back round to here)
+      if (prey && prey.tx === x && prey.ty === y) return false;
+      const on = DIRS.filter((n) => !(n.x === -d.x && n.y === -d.y) && open(x + n.x, y + n.y));
+      if (on.length !== 1) return on.length === 0;
+      d = on[0];
+      x += d.x;
+      y += d.y;
+    }
+    return false;
   }
 
   /** Ghosts: drift through a wall to the corridor on its other side, if there is one. */
