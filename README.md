@@ -79,8 +79,9 @@ stay large after that. You wear a different outfit in each one.
 | 15 | Abandoned Laboratory | all of them | see below |
 
 **The train** (level 11) crosses the map in alternate directions. Each red lamp along the
-track flashes from 2 seconds before it gets there, and it sounds louder the closer it is. Its front costs a heart, but walk into
-its side and you're aboard. It goes through tunnels to a hidden station with a key and a heart that
+track flashes from 2 seconds before it gets there, with warning beeps if you're on the track or
+within 2 tiles of it. The train itself sounds louder the closer it is. Its front costs a heart,
+but walk into its side and you're aboard. It goes through tunnels to a hidden station with a key and a heart that
 you can only reach and leave by train. Press up, down or E (USE on
 phones) to hop off anywhere outside a tunnel. At the end of the line you're put off.
 

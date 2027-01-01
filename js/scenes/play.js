@@ -65,6 +65,7 @@ class PlayScene extends PlayView {
     this.blackout = new Blackout(L.cfg.final ? BLACKOUT_FIRST_FINAL : BLACKOUT_FIRST);
     this.arrived = null; // the portal pair you've just come through
     this.train = L.track ? new Train(L.track) : null;
+    this.nextBeep = 0;   // frames until the train's next warning beep
     this.lab = L.labRoom ? new CureLab(L) : null;
     this.huntFrom = -1;  // where the final lab's zombies are heading
     this.huntField = null;
@@ -660,6 +661,11 @@ class PlayScene extends PlayView {
     const inCity = this.zoneTheme === 'city';
     const sound = train.update();
     if (sound && inCity) Sound.sfx(sound, train.loudnessAt(p));
+    if (this.nextBeep > 0) this.nextBeep--;
+    else if (inCity && !p.riding && train.warns(p)) {
+      Sound.sfx('bell');
+      this.nextBeep = TRAIN_BEEPS - 1;
+    }
 
     if (p.riding) {
       this.sitOnTrain();

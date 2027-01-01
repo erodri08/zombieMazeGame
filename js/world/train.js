@@ -10,6 +10,8 @@ class Train {
     this.right = (track.x1 + 1) * TILE;
     this.y = tileCentre(track.y);
     this.length = TRAIN_CARS * 32;
+    this.lamps = []; // the tiles along the track with a lamp on each side
+    for (const [a, b] of track.spans) for (let tx = a; tx <= b; tx += 2) this.lamps.push(tx);
     this.dir = 1;
     this.front = this.left;
     this.wait = TRAIN_WAIT; // frames until the next trip; 0 while it's running
@@ -23,6 +25,13 @@ class Train {
   nearing(x) {
     const ahead = (x - this.front) * this.dir;
     return ahead > -this.length && this.wait + ahead / TRAIN_SPEED < TRAIN_WARN;
+  }
+  /** Is it heading for you, with the lamps beside you already flashing? */
+  warns(p) {
+    // The nearest lamp or, halfway between two, the one the train gets to first.
+    const lamp = minBy(this.lamps, (tx) => Math.abs(tx - p.tx) + this.dir * tx / 10);
+    if (Math.abs(lamp - p.tx) > TRAIN_BELL || Math.abs(this.track.y - p.ty) > TRAIN_BELL) return false;
+    return this.nearing(tileCentre(lamp)) && (p.x - this.front) * this.dir > 0;
   }
   /** How loud it is from where you are, 0 to 1. Before a trip, it's at the end it will come from. */
   loudnessAt(p) {
@@ -40,13 +49,13 @@ class Train {
   /** Has the passenger reached the end of the line? */
   get lastStop() { return this.dir > 0 ? this.seatX >= this.right - TILE : this.seatX <= this.left + TILE; }
 
-  /** Returns 'bell' as the first lamp starts flashing, 'train' when it sets off, 'chug' as it runs, or null. */
+  /** Returns 'train' when it sets off, 'chug' as it runs, or null. */
   update() {
     if (this.noBoarding > 0) this.noBoarding--;
     if (this.wait > 0) {
       this.wait--;
       this.trip = 0;
-      return this.wait === TRAIN_WARN ? 'bell' : this.wait === 0 ? 'train' : null;
+      return this.wait === 0 ? 'train' : null;
     }
     this.front += this.dir * TRAIN_SPEED;
     const gone = this.dir > 0 ? this.lo > this.right : this.hi < this.left;
@@ -87,22 +96,20 @@ class Train {
    */
   drawLamps(ctx, camX, camY, frame, visible) {
     const y = Math.round(this.y - camY);
-    for (const [a, b] of this.track.spans) {
-      for (let tx = a; tx <= b; tx += 2) {
-        const near = this.nearing(tileCentre(tx));
-        if (!near && !visible({ x: tileCentre(tx), y: this.y })) continue;
-        const lit = near && ((frame >> 3) + (tx - a) / 2) % 2 === 0;
-        const x = Math.round(tileCentre(tx) - camX);
-        for (const ly of [y - 9, y + 8]) {
-          if (lit) {
-            ctx.fillStyle = 'rgba(255,40,80,0.35)'; // glow
-            ctx.fillRect(x - 4, ly - 3, 8, 8);
-          }
-          ctx.fillStyle = UI.black;
-          ctx.fillRect(x - 2, ly - 1, 4, 4);
-          ctx.fillStyle = lit ? '#ff5a7a' : '#5a1a30';
-          ctx.fillRect(x - 1, ly, 2, 2);
+    for (const tx of this.lamps) {
+      const near = this.nearing(tileCentre(tx));
+      if (!near && !visible({ x: tileCentre(tx), y: this.y })) continue;
+      const lit = near && ((frame >> 3) + (tx >> 1)) % 2 === 0;
+      const x = Math.round(tileCentre(tx) - camX);
+      for (const ly of [y - 9, y + 8]) {
+        if (lit) {
+          ctx.fillStyle = 'rgba(255,40,80,0.35)'; // glow
+          ctx.fillRect(x - 4, ly - 3, 8, 8);
         }
+        ctx.fillStyle = UI.black;
+        ctx.fillRect(x - 2, ly - 1, 4, 4);
+        ctx.fillStyle = lit ? '#ff5a7a' : '#5a1a30';
+        ctx.fillRect(x - 1, ly, 2, 2);
       }
     }
   }
