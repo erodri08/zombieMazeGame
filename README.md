@@ -110,7 +110,8 @@ including the ending. Replays play that level's own song.
 ### Hazards and help
 
 - Zombies cost a heart on contact. In later levels they chase you if they see you up close.
-- Wandering zombies mostly keep out of dead ends, unless they see you in one.
+- Wandering zombies mostly keep out of dead ends, unless they see you in one. They start spread out and steer
+  away from each other, so you rarely meet two at once.
 - Zombies that **throw things** do it when they can see you from 2 to 5 tiles away. Any closer and they stop
   throwing and come for you.
 - A **shadow with a "!"** means something is about to land there. Move! Rocks, quicksand, lightning and black

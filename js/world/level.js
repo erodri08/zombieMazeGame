@@ -436,22 +436,37 @@ class Level {
 
     // Zombies start well away from the entrance, each in its own zone.
     const start = [{ x: 1, y: this.entry.y }];
+    const roomy = (c) => this.roamSize(c) >= ZOMBIE_ROOM;
     if (cfg.final) {
       this.zombieSpawns = [];
       this.zones.forEach((z, zi) => {
         const pool = open.filter((c) => c.zone === zi && c.d >= 8);
         const across = z.theme === 'space' ? 1 : 0;
-        for (const c of spreadPick(pool, z.zombies - across, start, rng)) this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi });
+        for (const c of spaceOut(pool, z.zombies - across, start, rng, roomy)) this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi });
         if (across) { // well away from the key, the hallway and where the portal puts you
           const [c] = spreadPick(secretCells, 1, [this.portals[0].b, this.keys.at(-1), this.hallway], rng);
           this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi, chaser: true });
         }
       });
     } else {
-      this.zombieSpawns = spreadPick(open.filter((c) => c.d >= 8), cfg.zombies, start, rng)
+      this.zombieSpawns = spaceOut(open.filter((c) => c.d >= 8), cfg.zombies, start, rng, roomy)
         .map((c) => ({ x: c.x, y: c.y, zone: 0 }));
     }
     for (const k of this.keys) if (this.underMinimap(k.x, k.y)) this.moveKey(k, cells);
+  }
+
+  /** How many tiles a zombie that starts here could ever get to. */
+  roamSize({ x, y }) {
+    const zone = this.zoneAt(x, y), seen = new Set([y * this.w + x]), queue = [[x, y]];
+    for (const [qx, qy] of queue) {
+      for (const d of DIRS) {
+        const nx = qx + d.x, ny = qy + d.y, i = ny * this.w + nx;
+        if (seen.has(i) || this.blocksZombie(nx, ny, zone) || this.trackAt(nx, ny)) continue;
+        seen.add(i);
+        queue.push([nx, ny]);
+      }
+    }
+    return seen.size;
   }
 
   /** Does the minimap cover this tile when you're standing by it, in the map's top right corner? */
@@ -773,6 +788,25 @@ function spreadPick(candidates, count, taken, rng) {
       const clear = taken.concat(picked).every((o) => Math.abs(o.x - c.x) + Math.abs(o.y - c.y) >= Math.max(spacing, 1));
       if (clear) picked.push(c);
     }
+  }
+  taken.push(...picked);
+  return picked;
+}
+
+/**
+ * Choose `count` cells spread evenly over the candidates, and away from the ones already
+ * `taken`. Only cells that pass `suits` are used. Picked cells are appended to `taken`.
+ */
+function spaceOut(candidates, count, taken, rng, suits) {
+  const pool = rng.shuffle(candidates.slice()).filter(suits);
+  const room = (c, others) => Math.min(...others.map((o) => Math.hypot(o.x - c.x, o.y - c.y)));
+  const roomiest = (others) => pool.reduce((best, c) => (room(c, others) > room(best, others) ? c : best));
+  const picked = [];
+  while (picked.length < count) picked.push(roomiest(taken.concat(picked)));
+  // The first ones were picked without knowing where the rest would go, so let each move to a better spot.
+  for (let i = 0; i < count * 4; i++) {
+    const [c] = picked.splice(0, 1), others = taken.concat(picked), better = roomiest(others);
+    picked.push(room(better, others) > room(c, others) ? better : c);
   }
   taken.push(...picked);
   return picked;

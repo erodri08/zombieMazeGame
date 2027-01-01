@@ -105,30 +105,40 @@ class Zombie {
     else {
       // Wandering. At a junction, keep out of dead ends, even if that means turning back.
       if ((arriving || exits.length > 2) && Math.random() >= DEAD_END_CHANCE) {
-        const through = (d) => !this.leadsNowhere(d, open, seesYou ? player : null);
+        const through = (d) => !this.corridor(d, open, seesYou ? player : null).deadEnd;
         const ways = options.filter(through);
         options = ways.length ? ways : exits.filter(through);
         if (!options.length) options = exits; // nothing but dead ends here
       }
-      choice = options[Math.floor(Math.random() * options.length)];
+      // Of the ways left, take the one that leads furthest from the other zombies.
+      choice = options.length === 1 ? options[0] : minBy(options, (d) => this.crowding(this.corridor(d, open), world.zombies));
     }
     this.dir = choice;
     this.tx += choice.x;
     this.ty += choice.y;
   }
 
-  /** Does the corridor that way come to a dead end before any junction? Not if it has `prey` in it. */
-  leadsNowhere(dir, open, prey) {
+  /** Where the corridor that way comes out: {x, y, deadEnd}. With `prey` in it, it doesn't count as a dead end. */
+  corridor(dir, open, prey) {
     let x = this.tx + dir.x, y = this.ty + dir.y, d = dir;
     while (x !== this.tx || y !== this.ty) { // (a loop comes back round to here)
-      if (prey && prey.tx === x && prey.ty === y) return false;
+      if (prey && prey.tx === x && prey.ty === y) break;
       const on = DIRS.filter((n) => !(n.x === -d.x && n.y === -d.y) && open(x + n.x, y + n.y));
-      if (on.length !== 1) return on.length === 0;
+      if (on.length !== 1) return { x, y, deadEnd: on.length === 0 };
       d = on[0];
       x += d.x;
       y += d.y;
     }
-    return false;
+    return { x, y, deadEnd: false };
+  }
+
+  /** How close the other zombies are to a place: 0 if none is within ZOMBIE_SPACE, more the nearer they are. */
+  crowding(place, zombies) {
+    let sum = 0;
+    for (const z of zombies) {
+      if (z !== this && z.isZombie) sum += Math.max(0, 1 - Math.hypot(z.tx - place.x, z.ty - place.y) / ZOMBIE_SPACE);
+    }
+    return sum;
   }
 
   /** Ghosts: drift through a wall to the corridor on its other side, if there is one. */

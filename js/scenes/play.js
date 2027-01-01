@@ -158,7 +158,7 @@ class PlayScene extends PlayView {
     if (this.lab && !this.run.hasCure) this.lab.update(this);
     if (this.game.scene !== this) return; // reading the note in the lab
 
-    const world = { hasCure: this.run.hasCure, huntField: this.trailToPlayer() };
+    const world = { hasCure: this.run.hasCure, huntField: this.trailToPlayer(), zombies: this.zombies };
     for (const z of this.zombies) z.update(L, p, world);
     this.zombies = this.zombies.filter((z) => z.state !== 'gone');
     this.handleShooting();

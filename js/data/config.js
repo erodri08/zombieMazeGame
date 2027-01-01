@@ -28,6 +28,8 @@ const INVIS_COOLDOWN_STEP = 90;   // ...and 1.5 seconds less for each level afte
 const INVIS_FAST_LEVEL   = 6;     // ...and from this level on (the water one)...
 const INVIS_FAST_BONUS   = 750;   // ...another 12.5 seconds less: 40 seconds there, 26.5 by the last level
 const DEAD_END_CHANCE    = 0.1;   // how often a wandering zombie will consider a dead end it can't see you in
+const ZOMBIE_SPACE       = 14;    // wandering zombies steer away from others within this many tiles
+const ZOMBIE_ROOM        = 30;    // they never start in a walled-off corner with fewer tiles than this
 const FLEE_TILES         = 7;     // with the cure, zombies this close run from you
 
 // Each level's song is written a little faster than the last, and
