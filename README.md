@@ -110,7 +110,7 @@ including the ending. Replays play that level's own song.
 
 ### Hazards and help
 
-- Zombies cost a heart on contact. In later levels they chase you if they see you up close.
+- Zombies cost a heart on contact. They stop for a moment at each corner before turning it, so you can see them coming. In later levels they chase you if they see you up close.
 - Wandering zombies that pass a dead end go in about half the time, or whenever they see you in one. They start spread out and steer
   away from each other, so you rarely meet two at once.
 - Zombies that **throw things** do it when they can see you from 2 to 5 tiles away. Any closer and they stop

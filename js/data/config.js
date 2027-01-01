@@ -34,6 +34,7 @@ const ITEM_APART         = 9;     // two keys, or two hearts, shouldn't be close
 const HEART_BY_KEY       = 6;     // a good place for a heart is this many steps from a key...
 const HEART_FAR          = 20;    // ...and being further than this from one makes no difference
 const HEART_PULL         = 0.2;   // how much that matters next to being in the middle of its patch
+const CORNER_PAUSE       = 24;    // frames a zombie stops at a corner before turning it, so you can see it coming
 const ZOMBIE_SPACE       = 14;    // wandering zombies steer away from others within this many tiles
 const ZOMBIE_ROOM        = 30;    // they never start in a walled-off corner with fewer tiles than this
 const FLEE_TILES         = 7;     // with the cure, zombies this close run from you

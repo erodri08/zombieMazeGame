@@ -21,6 +21,7 @@ class Zombie {
     this.hunting = false; // ...from the moment you walk in
     this.ghost = !!THEMES[this.theme].ghost;
     this.phasing = false; // a ghost on its way through a wall
+    this.pause = 0; // frames left standing at a corner, looking the way it's about to go
     this.confused = false; // standing still, puzzled, while you're invisible
     this.speed = level.cfg.zombieSpeed;
     this.aggroRange = level.cfg.aggro;
@@ -41,6 +42,7 @@ class Zombie {
     this.tx = tx;
     this.ty = ty;
     this.dir = null;
+    this.pause = 0;
   }
 
   heal() {
@@ -57,6 +59,7 @@ class Zombie {
     this.confused = player.hidden && !world.hasCure;
     if (this.confused) return;
     if (this.reload > 0) this.reload--;
+    if (this.pause > 0) { this.pause--; this.walkTime++; return; }
     const speed = this.speed * (world.hasCure ? 0.85 : this.alerted ? 1.3 : 1);
     const goalX = tileCentre(this.tx), goalY = tileCentre(this.ty);
     const dx = goalX - this.x, dy = goalY - this.y;
@@ -114,6 +117,11 @@ class Zombie {
       }
       // Of the ways left, take the one that leads furthest from the other zombies.
       choice = options.length === 1 ? options[0] : minBy(options, (d) => this.crowding(this.corridor(d, open), world.zombies));
+    }
+    const turning = this.dir && !arriving && this.dir.x * choice.x + this.dir.y * choice.y === 0;
+    if (turning && !world.hasCure) {
+      this.pause = CORNER_PAUSE;
+      this.facing = facingFor(choice.x, choice.y, this.facing);
     }
     this.dir = choice;
     this.tx += choice.x;
@@ -174,7 +182,7 @@ class Zombie {
       hop = Math.abs(Math.sin(this.timer * 0.25)) * 4;
       ctx.globalAlpha = Math.min(1, this.timer / 30);
     } else {
-      img = Sprites.sheet.zombies[this.theme][this.facing][this.confused ? 0 : walkFrame(this.walked / ZOMBIE_STEP)];
+      img = Sprites.sheet.zombies[this.theme][this.facing][this.confused || this.pause ? 0 : walkFrame(this.walked / ZOMBIE_STEP)];
       // Shooters glow just before they fire.
       if (this.shoots && this.reload < 20 && (this.reload >> 1) % 2) ctx.globalAlpha = 0.6;
       if (this.ghost) { // see-through and floating, fainter still inside a wall
