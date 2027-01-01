@@ -109,7 +109,10 @@ const ASTEROID_SPEED = 1.9;
 const TRAIN_SPEED    = 1.6;   // city: px per frame
 const TRAIN_CARS     = 3;
 const TRAIN_WAIT     = 300;   // frames between trips across the map
-const TRAIN_WARN     = 150;   // the lamps along the track flash this long before it arrives
+const TRAIN_WARN     = 120;   // each lamp along the track starts flashing 2 seconds before it gets there
+const TRAIN_LOUD     = 3;     // its sounds are at full volume this close (tiles)...
+const TRAIN_HEARD    = 20;    // ...and fade to nothing this far away
+const TRAIN_CHUG     = 40;    // frames between the chugs of its wheels
 
 // The final lab
 const PIECES         = 14;    // pieces of the cure, one from each level before the last

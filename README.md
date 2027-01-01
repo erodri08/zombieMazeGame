@@ -78,8 +78,8 @@ stay large after that. You wear a different outfit in each one.
 | 14 | Extra-Terrestrial | space | asteroids sweep straight across from the top, bottom, left or right, and every 75 s a meteor shower brings many more for 6 s, anywhere on the screen (never while the alien is around); eclipses put out your flashlight, the minimap and the places you've been for 10 s (never during a meteor shower or while the alien is around); black holes open around you; an alien saucer hunts you like the shark; portals (8 s open, 4 s shut) in about 60% of the dead ends link far-apart places, and one pair is the only way to a hidden key |
 | 15 | Abandoned Laboratory | all of them | see below |
 
-**The train** (level 11) crosses the map in alternate directions. Red lamps along the track
-flash when it's coming. Its front costs a heart, but walk into
+**The train** (level 11) crosses the map in alternate directions. Each red lamp along the
+track flashes from 2 seconds before it gets there, and it sounds louder the closer it is. Its front costs a heart, but walk into
 its side and you're aboard. It goes through tunnels to a hidden station with a key and a heart that
 you can only reach and leave by train. Press up, down or E (USE on
 phones) to hop off anywhere outside a tunnel. At the end of the line you're put off.

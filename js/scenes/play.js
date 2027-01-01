@@ -658,8 +658,8 @@ class PlayScene extends PlayView {
     const train = this.train, p = this.player;
     if (!train) return;
     const inCity = this.zoneTheme === 'city';
-    const event = train.update();
-    if (event && inCity) Sound.sfx(event === 'soon' ? 'bell' : 'train');
+    const sound = train.update();
+    if (sound && inCity) Sound.sfx(sound, train.loudnessAt(p));
 
     if (p.riding) {
       this.sitOnTrain();

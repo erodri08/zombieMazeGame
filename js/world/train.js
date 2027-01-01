@@ -13,13 +13,24 @@ class Train {
     this.dir = 1;
     this.front = this.left;
     this.wait = TRAIN_WAIT; // frames until the next trip; 0 while it's running
+    this.trip = 0;          // frames it has been running
     this.bumped = false;    // it has just hit you: you can't board until it has gone by
     this.noBoarding = 0;    // frames after hopping off
   }
 
   get running() { return this.wait === 0; }
-  /** The lamps flash while it's running or about to. */
-  get signals() { return this.wait < TRAIN_WARN; }
+  /** Should a lamp at `x` be flashing? From just before the train gets there until its back has gone by. */
+  nearing(x) {
+    const ahead = (x - this.front) * this.dir;
+    return ahead > -this.length && this.wait + ahead / TRAIN_SPEED < TRAIN_WARN;
+  }
+  /** How loud it is from where you are, 0 to 1. Before a trip, it's at the end it will come from. */
+  loudnessAt(p) {
+    const within = (x) => Math.max(this.left, Math.min(this.right, x));
+    const dx = Math.max(within(this.lo) - p.x, p.x - within(this.hi), 0);
+    const away = Math.hypot(dx, p.y - this.y) / TILE;
+    return Math.max(0, Math.min(1, (TRAIN_HEARD - away) / (TRAIN_HEARD - TRAIN_LOUD))) ** 2;
+  }
   get lo() { return this.dir > 0 ? this.front - this.length : this.front; }
   get hi() { return this.dir > 0 ? this.front : this.front + this.length; }
   /** Where a passenger sits: near the back. */
@@ -29,12 +40,13 @@ class Train {
   /** Has the passenger reached the end of the line? */
   get lastStop() { return this.dir > 0 ? this.seatX >= this.right - TILE : this.seatX <= this.left + TILE; }
 
-  /** Returns 'soon' when the lamps start flashing, 'depart' when it sets off, or null. */
+  /** Returns 'bell' as the first lamp starts flashing, 'train' when it sets off, 'chug' as it runs, or null. */
   update() {
     if (this.noBoarding > 0) this.noBoarding--;
     if (this.wait > 0) {
       this.wait--;
-      return this.wait === TRAIN_WARN ? 'soon' : this.wait === 0 ? 'depart' : null;
+      this.trip = 0;
+      return this.wait === TRAIN_WARN ? 'bell' : this.wait === 0 ? 'train' : null;
     }
     this.front += this.dir * TRAIN_SPEED;
     const gone = this.dir > 0 ? this.lo > this.right : this.hi < this.left;
@@ -42,8 +54,9 @@ class Train {
       this.dir = -this.dir;
       this.front = this.dir > 0 ? this.left : this.right;
       this.wait = TRAIN_WAIT;
+      return null;
     }
-    return null;
+    return ++this.trip % TRAIN_CHUG === 0 ? 'chug' : null;
   }
 
   touches(p) {
@@ -69,15 +82,16 @@ class Train {
   }
 
   /**
-   * Lamps on both sides of the track: dark until a train is due, then flashing red in turn.
+   * Lamps on both sides of the track: dark until the train is nearly there, then flashing red in turn.
    * They're drawn over the darkness, but unlit ones only show where you can see (`visible`).
    */
   drawLamps(ctx, camX, camY, frame, visible) {
     const y = Math.round(this.y - camY);
     for (const [a, b] of this.track.spans) {
       for (let tx = a; tx <= b; tx += 2) {
-        if (!this.signals && !visible({ x: tileCentre(tx), y: this.y })) continue;
-        const lit = this.signals && ((frame >> 3) + (tx - a) / 2) % 2 === 0;
+        const near = this.nearing(tileCentre(tx));
+        if (!near && !visible({ x: tileCentre(tx), y: this.y })) continue;
+        const lit = near && ((frame >> 3) + (tx - a) / 2) % 2 === 0;
         const x = Math.round(tileCentre(tx) - camX);
         for (const ly of [y - 9, y + 8]) {
           if (lit) {
