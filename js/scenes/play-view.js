@@ -33,6 +33,7 @@ class PlayView {
     if (this.lab) this.lab.draw(ctx, ox, oy, this.frame);
     for (const h of this.hazards) if (h instanceof Quicksand) h.draw(ctx, ox, oy);
     for (const f of this.fires) f.draw(ctx, ox, oy);
+    if (this.train) this.train.drawLamps(ctx, ox, oy, this.frame, this.lighting, false);
 
     // Y-sort characters. Zombies show in lit areas and, faintly (under the
     // dither), in places you've walked. They stay hidden everywhere else.
@@ -49,7 +50,7 @@ class PlayView {
     this.drawShelterRoofs(ctx, ox, oy);
 
     this.lighting.draw(ctx, ox, oy);
-    if (this.train) this.train.drawLamps(ctx, ox, oy, this.frame, visible);
+    if (this.train) this.train.drawLamps(ctx, ox, oy, this.frame, this.lighting, true);
     for (const a of this.asteroids) a.draw(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof Strike) h.draw(ctx, ox, oy);
     this.effects.draw(ctx, ox, oy);

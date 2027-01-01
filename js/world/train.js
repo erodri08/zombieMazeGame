@@ -92,13 +92,14 @@ class Train {
 
   /**
    * Lamps on both sides of the track: dark until the train is nearly there, then flashing red in turn.
-   * They're drawn over the darkness, but unlit ones only show where you can see (`visible`).
+   * Drawn in two goes: first the ones in full light, on the ground under everyone. Then, over the
+   * darkness (`overDark`), the rest, so they shine in the dark; unlit ones only show where you can see.
    */
-  drawLamps(ctx, camX, camY, frame, visible) {
+  drawLamps(ctx, camX, camY, frame, lighting, overDark) {
     const y = Math.round(this.y - camY);
     for (const tx of this.lamps) {
-      const near = this.nearing(tileCentre(tx));
-      if (!near && !visible({ x: tileCentre(tx), y: this.y })) continue;
+      const near = this.nearing(tileCentre(tx)), shade = lighting.shadeAt(tx, this.track.y);
+      if (overDark !== shade > 0 || (!near && shade > 3)) continue;
       const lit = near && ((frame >> 3) + (tx >> 1)) % 2 === 0;
       const x = Math.round(tileCentre(tx) - camX);
       for (const ly of [y - 9, y + 8]) {
