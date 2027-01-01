@@ -162,9 +162,9 @@ const Sprites = (() => {
 
     // The scientists, before and after.
     sheet.doctors = {};
-    for (const [theme, { pal, head, body }] of Object.entries(DOCTORS.LOOKS)) {
+    for (const [theme, { pal, head, body, zombie }] of Object.entries(DOCTORS.LOOKS)) {
       const rows = head.concat(body), human = { R: '#202030', D: '#b04848', ...pal };
-      sheet.doctors[theme] = { before: build(rows, human), after: build(rows, { ...human, ...DOCTORS.ZOMBIE_LOOK }) };
+      sheet.doctors[theme] = { before: build(rows, human), after: build(rows, { ...human, ...DOCTORS.ZOMBIE_LOOK, ...zombie }) };
     }
     sheet.cash = build(DOCTORS.CASH.rows, DOCTORS.CASH.pal);
     sheet.helmet = build(DOCTORS.HELMET.rows, DOCTORS.HELMET.pal);

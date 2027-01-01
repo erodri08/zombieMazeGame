@@ -5,6 +5,7 @@
 //    pal    their colours. In every picture: G skin, h hair, R eyes, D mouth,
 //           T jacket, t its lapels, U shirt, N trousers, B shoes
 //    head   7 rows      body   9 rows, down to the shoes
+//    zombie (optional) any more colours of theirs that the infection changes
 const DOCTORS = (() => {
   const SHORT_HAIR = [
     '................',
@@ -53,7 +54,7 @@ const DOCTORS = (() => {
 
     // A sand-coloured jacket and a cowboy hat.
     sand: {
-      pal: { G: '#8d5a32', h: '#1e1410', T: '#e2c684', t: '#b8965a', U: '#b8482c', N: '#5a78a8', B: '#6a3c18', C: '#a8642e', c: '#4a2410' },
+      pal: { G: '#a87046', h: '#1e1410', T: '#e2c684', t: '#b8965a', U: '#b8482c', N: '#5a78a8', B: '#6a3c18', C: '#a8642e', c: '#4a2410' },
       head: [
         '......CCCC......',
         '.....CCCCCC.....',
@@ -64,18 +65,29 @@ const DOCTORS = (() => {
       body: JACKET,
     },
 
-    // A brown jacket and wellington boots.
+    // A brown jacket, wellington boots, and a side ponytail in a green band.
     mud: {
-      pal: { G: '#e0ac7c', h: '#3a2010', T: '#8a5a30', t: '#5e3a1c', U: '#e8d8b0', N: '#4a4a3a', B: '#2e4a2a' },
-      head: LONG_HAIR,
+      pal: { G: '#e0ac7c', h: '#3a2010', T: '#8a5a30', t: '#5e3a1c', U: '#e8d8b0', N: '#4a4a3a', B: '#2e4a2a', o: '#7ab04a' },
+      head: [
+        '................',
+        '.....hhhhhh.hh..',
+        '....hhhhhhhohhh.',
+        '....hhGGGGGh.hh.',
+        '....GRGGGGRG.hh.',
+        '....GGGGGGGG.h..',
+        '.....GDDDDG.....',
+      ],
       body: [...JACKET.slice(0, 6), '....BBB..BBB....', ...JACKET.slice(7)],
     },
 
-    // A pastel pink jacket and sunglasses.
+    // A pastel pink jacket, sunglasses, and a straw sun hat with a ribbon and a flower.
     sunset: {
-      pal: { G: '#f3d0a8', h: '#d8a840', T: '#ffb4d2', t: '#e88ab4', U: '#a8d8f4', N: '#fff4ea', B: '#e07aa0', k: '#2a2040', M: '#ff9a6a' },
+      pal: { G: '#f3d0a8', h: '#d8a840', T: '#ffb4d2', t: '#e88ab4', U: '#a8d8f4', N: '#fff4ea', B: '#e07aa0', k: '#2a2040', M: '#ff9a6a', S: '#f8e8b4', p: '#f0709c', f: '#ffffff' },
       head: [
-        ...LONG_HAIR.slice(0, 4),
+        '.....SSSSSS.....',
+        '....SSSSSSfS....',
+        '....pppppfpf....',
+        '.SSSSSSSSSfSSSS.',
         '...hkkMkkkMkh...',
         ...LONG_HAIR.slice(5),
       ],
@@ -93,15 +105,15 @@ const DOCTORS = (() => {
       body: ['..TTTthhhhtTTT..', ...JACKET.slice(1)],
     },
 
-    // A blue jacket over scuba gear: a mask, snorkel, air tanks and fins.
+    // A blue jacket over scuba gear: a snorkel, air tanks and fins.
     water: {
-      pal: { G: '#c68a56', h: '#8a3418', T: '#3a80dc', t: '#2458a4', U: '#26304a', N: '#26304a', B: '#f08a28', o: '#f08a28', k: '#20242e', M: '#9ae0ff', q: '#f8c830' },
+      pal: { G: '#c68a56', h: '#8a3418', T: '#3a80dc', t: '#2458a4', U: '#26304a', N: '#26304a', B: '#f08a28', o: '#f08a28', q: '#f8c830' },
       head: [
         '.............o..',
         '.....hhhhhh..o..',
         '....hhhhhhhh.o..',
-        '...hkkkkkkkkho..',
-        '...hkMMkkMMkho..',
+        '...hhGGGGGGhho..',
+        '...hGRGGGGRGho..',
         '...hGGGGGGGGho..',
         '...hhGGoooooo...',
       ],
@@ -118,23 +130,31 @@ const DOCTORS = (() => {
       ],
     },
 
-    // A dark green jacket and a wide-brimmed jungle hat.
+    // A dark green jacket, short hair and a wide-brimmed jungle hat.
     jungle: {
-      pal: { G: '#5c3a1e', h: '#1e1410', R: '#f4f4e8', T: '#1f6a38', t: '#124424', U: '#d8bc78', N: '#8a764a', B: '#4a2c14', H: '#d8bc78', n: '#6a3a1a' },
+      pal: { G: '#c68a56', h: '#1e1410', T: '#1f6a38', t: '#124424', U: '#d8bc78', N: '#8a764a', B: '#4a2c14', H: '#d8bc78', n: '#6a3a1a' },
       head: [
         '.....HHHHHH.....',
         '.....HHHHHH.....',
         '.....nnnnnn.....',
         '..HHHHHHHHHHHH..',
-        ...LONG_HAIR.slice(4),
+        '....hRGGGGRh....',
+        ...SHORT_HAIR.slice(5),
       ],
       body: JACKET,
     },
 
-    // A light blue jacket like a winter coat: zipped up, trimmed with fur, and tall snow boots.
+    // A light blue jacket like a winter coat: zipped up, trimmed with fur, tall snow boots, and a bobble hat.
     ice: {
       pal: { G: '#f3d0a8', h: '#5a3a1e', T: '#92d0f2', t: '#5c9cc8', W: '#ffffff', N: '#3a4a6a', B: '#7a4a28', k: '#3a6a94' },
-      head: [...LONG_HAIR.slice(0, 6), '...WWGDDDDGWW...'],
+      head: [
+        '......WWWW......',
+        '.....kkkkkk.....',
+        '....kkTkkTkk....',
+        '...WWWWWWWWWW...',
+        ...LONG_HAIR.slice(4, 6),
+        '...WWGDDDDGWW...',
+      ],
       body: [
         '..TTWWWWWWWWTT..',
         '..TtTTTkkTTTtT..',
@@ -160,21 +180,21 @@ const DOCTORS = (() => {
       body: JACKET,
     },
 
-    // Just a hint of vampire: pale, a widow's peak, a red-lined collar, and a few
-    // spots of blood on his black jacket.
+    // Just a hint of vampire: pale, a high collar, and a few spots of blood on his
+    // black jacket.
     castle: {
-      pal: { G: '#f0d8c4', h: '#241a20', D: '#a04a4a', T: '#34303e', t: '#6a6478', U: '#f0eef4', N: '#1e1a24', B: '#4a4454', r: '#a01020', b: '#c81a2a' },
+      pal: { G: '#f0d8c4', h: '#241a20', D: '#a04a4a', T: '#34303e', t: '#6a6478', U: '#f0eef4', N: '#1e1a24', B: '#4a4454', b: '#c81a2a' },
       head: [
         '................',
         '.....hhhhhh.....',
         '....hhhhhhhh....',
-        '....hGGhhGGh....',
+        '....hGGGGGGh....',
         '....hRGGGGRh....',
         '....GGGGGGGG....',
         '...T.GDDDDG.T...',
       ],
       body: [
-        '..TTTrUUUUrTTT..',
+        '..TTTtUUUUtTTT..',
         '..T.TTtUUtTT.T..',
         '..G.TTTttTbT.G..',
         '....TTTttbbT....',
@@ -183,10 +203,17 @@ const DOCTORS = (() => {
       ],
     },
 
-    // A neon purple and pink jacket, and all the money it made (see CASH).
+    // A slanted high-top fade with a dyed streak, a dusky purple and pink jacket, and all the money it made (see CASH).
     city: {
-      pal: { G: '#8d5a32', h: '#1e1410', T: '#7a48d8', t: '#ff5ac8', U: '#f4f4f8', N: '#2a2840', B: '#ff5ac8', k: '#14121c' },
-      head: SHORT_HAIR,
+      pal: { G: '#8d5a32', h: '#1e1410', T: '#54477c', t: '#a3628c', U: '#dcdce4', N: '#2a2840', B: '#7c4a6c', k: '#14121c', s: '#4e3220', m: '#d070b0' },
+      head: [
+        '.......hhhhhh...',
+        '....hhhhhmmhh...',
+        '....hhhhmmhhh...',
+        '....hhhmmhhh....',
+        '....sRGGGGRs....',
+        ...SHORT_HAIR.slice(5),
+      ],
       body: [
         '..TTTtUkkUtTTT..',
         '..t.TTtkktTT.t..',
@@ -209,9 +236,10 @@ const DOCTORS = (() => {
       body: JACKET,
     },
 
-    // A silver robot helmet whose visor lights up, and an electric yellow and black jacket.
+    // A silver robot helmet whose black visor lights up (the infection turns it green), and an electric yellow and black jacket.
     electric: {
       pal: { G: '#5c3a1e', R: '#f0ff40', T: '#dce43c', t: '#34342a', U: '#1a1a12', N: '#26261e', B: '#14141a', H: '#d4d8e4', n: '#8a90a4', W: '#ffffff', k: '#14141a' },
+      zombie: { k: '#1c4a2c' },
       head: [
         '.....HHHHHH.....',
         '....HWWHHHHH....',
@@ -226,8 +254,16 @@ const DOCTORS = (() => {
 
     // A space suit, with the helmet off (see HELMET).
     space: {
-      pal: { G: '#c68a56', h: '#8a3418', W: '#eef0f8', g: '#a8aec4', n: '#7a82a0', r: '#e04040', b: '#4a8ae0' },
-      head: LONG_HAIR,
+      pal: { G: '#5c3a1e', h: '#1e1410', W: '#eef0f8', g: '#a8aec4', n: '#7a82a0', r: '#e04040', b: '#4a8ae0' },
+      head: [
+        '....hhhhhhhh....',
+        '...hhhhhhhhhh...',
+        '..hhhhhhhhhhhh..',
+        '..hhhGGGGGGhhh..',
+        '..hhGRGGGGRGhh..',
+        '..hhGGGGGGGGhh..',
+        '...hhGDDDDGhh...',
+      ],
       body: [
         '...WWggggggWW...',
         '..WWWgrbggWWWW..',

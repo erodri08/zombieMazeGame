@@ -140,42 +140,31 @@ class PieceScene extends PagedScene {
       const sheet = this.page - 1, sheets = this.pages.length - 3;
       drawNote(ctx, `${n.doctor}, ${n.nation} - DAY ${n.day}`, typed, sheet < sheets ? `PAGE ${sheet} OF ${sheets}` : `- ${n.doctor}`);
     } else {
-      drawStill(ctx, this.theme, (x, y) => (this.page === 0 ? this.paintBefore(ctx, x, y) : this.paintAfter(ctx, x, y)), this.page ? 0.45 : 0);
+      drawStill(ctx, this.theme, (x, y) => this.paintRoom(ctx, x, y, this.page === 1), this.page ? 0.45 : 0);
       typed.draw(ctx, 30, 140, 13, { color: UI.light });
     }
     drawContinue(ctx, this.frame, typed.done);
   }
 
-  /** The scientist's workbench. `y` is where the floor begins. */
-  paintBench(ctx, x, y) {
-    ctx.fillStyle = UI.black; ctx.fillRect(x + 126, y + 8, 66, 24);
+  /**
+   * The scientist at their workbench, `y` being where the floor begins. Everything stays
+   * exactly where it was in the `after` picture, when they and two others are zombies.
+   */
+  paintRoom(ctx, x, y, after) {
+    const s = Sprites.sheet, doctor = s.doctors[this.theme];
+    ctx.fillStyle = UI.black; ctx.fillRect(x + 126, y + 8, 66, 24); // the workbench
     ctx.fillStyle = '#c8d2de'; ctx.fillRect(x + 127, y + 9, 64, 8);
     ctx.fillStyle = '#8a96a8'; ctx.fillRect(x + 127, y + 17, 64, 4);
     ctx.fillStyle = '#5a6678'; ctx.fillRect(x + 129, y + 21, 5, 10); ctx.fillRect(x + 184, y + 21, 5, 10);
-    if (this.theme === 'space') this.drawBig(ctx, Sprites.sheet.helmet, x + 167, y - 4);
-  }
-
-  paintBefore(ctx, x, y) {
-    const s = Sprites.sheet;
-    this.paintBench(ctx, x, y);
+    if (this.theme === 'space') this.drawBig(ctx, s.helmet, x + 167, y - 4);
     if (this.theme === 'city') this.drawBig(ctx, s.cash, x + 14, y - 4);
     ctx.drawImage(s.pieces[this.theme], x + 150, y - 5);
     ctx.fillStyle = this.note.colour; // it's glowing
     for (const [dx, dy] of [[-6, 2], [-3, -5], [8, -8], [18, -4], [21, 3]]) ctx.fillRect(x + 150 + dx, y + dy, 2, 2);
-    ctx.fillStyle = UI.white; ctx.fillRect(x + 132, y + 9, 14, 7); // their papers
+    ctx.fillStyle = UI.white; ctx.fillRect(x + 132, y + 9, 14, 7); // their note
     ctx.fillStyle = '#6a6a8a'; ctx.fillRect(x + 134, y + 11, 9, 1); ctx.fillRect(x + 134, y + 13, 7, 1);
-    this.drawBig(ctx, s.doctors[this.theme].before, x + 78, y - 6);
-  }
-
-  paintAfter(ctx, x, y) {
-    const s = Sprites.sheet;
-    this.paintBench(ctx, x, y);
-    if (this.theme === 'city') this.drawBig(ctx, s.cash, x + 70, y - 4);
-    ctx.drawImage(s.pieces[this.theme], x + 150, y - 5);
-    ctx.fillStyle = '#efe4c4'; ctx.fillRect(x + 104, y + 34, 11, 8); // the note, dropped
-    ctx.fillStyle = '#6a5a3a'; ctx.fillRect(x + 106, y + 36, 7, 1); ctx.fillRect(x + 106, y + 38, 5, 1);
-    this.drawBig(ctx, s.doctors[this.theme].after, x + 30, y - 6);
-    for (let i = 0; i < 2; i++) ctx.drawImage(s.zombies[this.theme].left[i], x + 202 + i * 16, y + 14 + i * 8);
+    this.drawBig(ctx, after ? doctor.after : doctor.before, x + 78, y - 6);
+    if (after) for (let i = 0; i < 2; i++) ctx.drawImage(s.zombies[this.theme].left[i], x + 202 + i * 16, y + 14 + i * 8);
   }
 
   /** People in the pictures are drawn at double size. */
