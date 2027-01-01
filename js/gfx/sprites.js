@@ -7,11 +7,6 @@ const Sprites = (() => {
     return { G: z.skin, g: z.dark, h: z.hair, R: '#ff3030', D: '#401010',
              T: z.shirt, t: shadeHex(z.shirt, 0.75), N: z.pants };
   }
-  function humanPalette(person) {
-    return { G: person.skin, g: shadeHex(person.skin, 0.85), h: person.hair, R: '#202030', D: '#b04848',
-             T: person.shirt, t: shadeHex(person.shirt, 0.75),
-             N: person.body === 'long' ? '#3a2a2a' : '#4060a0' }; // shoes vs. jeans
-  }
 
   // ------------------------------------------------------------- builder ----
   function hexToRgb(hex) {
@@ -88,12 +83,13 @@ const Sprites = (() => {
 
   /** A zombie's walk in all four directions, like the player's: standing, then a step with each foot. */
   function zombieSet(z) {
-    const pal = zombiePalette(z);
+    const pal = { ...zombiePalette(z), ...z.coat };
     const barefoot = (rows) => rows.map((row) => row.replace(/P/g, 'N').replace(/B/g, 'G'));
     // The head lolls: `loll` is how far it moves in each frame.
     const frames = (view, legs, loll) => legs.map((l, i) => {
       const head = z.spiky ? SPIKY_HAIR.concat(ZOMBIE_HEAD[view].slice(3)) : ZOMBIE_HEAD[view];
-      return build(nudge(head, loll[i]).concat(ZOMBIE_BODY[view][i], barefoot(l)), pal);
+      const body = ZOMBIE_BODY[view][i], rows = z.coat ? labCoat(view, head, body, l) : head.concat(body, l);
+      return build(nudge(rows.slice(0, head.length), loll[i]).concat(barefoot(rows.slice(head.length))), pal);
     });
     const right = frames('side', LEGS_SIDE, [0, 1, 0]);
     return { down: frames('front', LEGS_FRONT, [0, -1, 1]), up: frames('back', LEGS_FRONT, [0, -1, 1]), right, left: right.map(flipH) };
@@ -136,10 +132,6 @@ const Sprites = (() => {
       sheet.decor[name] = (DECOR[name] || []).map((rows) => build(rows, DECOR_PAL[name], null)); // none on electric floors
       sheet.themeIcon[name] = build(THEME_ICONS[name], ICON_PAL[name], null);
     }
-    sheet.humans = PEOPLE.map((person) => person.body === 'long'
-      ? walker(HUMAN_LONG_HAIR_TOP, [HUMAN_DRESS_LEGS], humanPalette(person))
-      : walker(HUMAN_TOP, [HUMAN_LEGS], humanPalette(person)));
-
     // Hunters: a list of frames for each direction. `icon` is a 16-pixel crop of the front, to fit an icon slot.
     const hunter = (pal, right, up = right, down = right) => {
       const side = right.map((rows) => build(rows, pal)), first = side[0];
@@ -165,6 +157,14 @@ const Sprites = (() => {
     for (const [theme, { pal, head, body, zombie }] of Object.entries(DOCTORS.LOOKS)) {
       const rows = head.concat(body), human = { R: '#202030', D: '#b04848', ...pal };
       sheet.doctors[theme] = { before: build(rows, human), after: build(rows, { ...human, ...DOCTORS.ZOMBIE_LOOK, ...zombie }) };
+    }
+    // Who each theme's zombies turn back into: its scientist first, then the people who live there.
+    sheet.residents = {};
+    sheet.healed = {};
+    for (const [theme, people] of Object.entries(RESIDENTS)) {
+      sheet.residents[theme] = people.map(({ rows, pal }) => build(rows, pal));
+      const doctor = sheet.doctors[theme]; // the lab has none of its own
+      sheet.healed[theme] = doctor ? [doctor.before, ...sheet.residents[theme]] : sheet.residents[theme];
     }
     sheet.cash = build(DOCTORS.CASH.rows, DOCTORS.CASH.pal);
     sheet.helmet = build(DOCTORS.HELMET.rows, DOCTORS.HELMET.pal);

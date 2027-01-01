@@ -86,16 +86,17 @@ you can only reach and leave by train. Press up, down or E (USE on
 phones) to hop off anywhere outside a tunnel. At the end of the line you're put off.
 
 **The final level** is a winding chain of tunnels through a section of every theme, each with its own
-hazards and zombies, which stay in their section. The lab at the far end is locked until you've found
-the key hidden in each of the fourteen sections before it. The sun doesn't set in its beach section. In the wind section only a wind jet takes
+hazards and zombies, which stay in their section. The room with the cure machine, at the far end, is locked until you've found
+the key hidden in each of the fifteen sections before it. The sun doesn't set in its beach section. In the wind section only a wind jet takes
 you on to the second half, and in the electric section a door opens only once you've flipped its switch.
-In the space section only a portal crosses to the far side, where there's the last key, one zombie and a long
-hallway to the lab.
+In the space section only a portal crosses to the far side, where there's a key, one zombie and the way to the lab.
+The lab is a maze too, with the last key and two zombie scientists.
 
-The lab is one open room, and the zombie from across the portal follows you to it. Shut its electric door with the switch beside
+With every key, unlock the door to the machine's room. The lab's zombies follow you in, so shut the electric door with the switch beside
 it, read the note on the table, load the fourteen pieces into the machine and start it. It needs 15
 seconds with the door shut. Once you have the cure, zombies can't hurt you, they run away and can
-cross sections, and touching one heals it. Heal everyone to win.
+cross sections, and touching one heals it. They turn back into people dressed for their section, and the first
+in each is its scientist. Heal everyone to win.
 
 ### The story
 
@@ -225,7 +226,7 @@ zombieMazeGame/
 │   │                           and the music player, including the tempo speed-up.
 │   │
 │   ├── art/                    The pixel art, drawn as grids of text.
-│   │   ├── people.js           Zombies, the people you heal, and walking legs.
+│   │   ├── people.js           Zombies, walking legs, and the people you heal in each section.
 │   │   ├── costumes.js         The player's outfit for each level.
 │   │   ├── doctors.js          The cutscene scientists and what each one wears.
 │   │   ├── hunters.js          The shark, snake, bloodman and alien saucer.

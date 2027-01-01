@@ -30,7 +30,7 @@ class Zombie {
     this.walked = this.walkTime; // pixels: its feet keep pace with the ground
     this.state = 'zombie'; // 'zombie' -> 'human' -> 'gone'
     this.timer = 0;
-    this.person = index % Sprites.sheet.humans.length;
+    this.person = level.zombieSpawns.filter((s) => s.zone === spawn.zone).indexOf(spawn); // who it is once healed
   }
 
   get isZombie() { return this.state === 'zombie'; }
@@ -169,7 +169,8 @@ class Zombie {
     let img;
     let hop = 0;
     if (this.state === 'human') {
-      img = Sprites.sheet.humans[this.person][this.facing === 'left' ? 'left' : 'right'][0];
+      const people = Sprites.sheet.healed[this.theme];
+      img = people[this.person % people.length];
       hop = Math.abs(Math.sin(this.timer * 0.25)) * 4;
       ctx.globalAlpha = Math.min(1, this.timer / 30);
     } else {

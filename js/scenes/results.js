@@ -208,13 +208,13 @@ class ResultsScene {
     drawMenu(ctx, this.items, this.menu.index, ResultsScene.MENU_Y, this.frame);
   }
 
-  /** Everyone you healed, celebrating along the bottom. */
+  /** Someone you healed from each section, celebrating along the bottom. */
   drawCrowd(ctx) {
-    const crowd = Sprites.sheet.humans;
-    crowd.forEach((h, i) => {
+    const crowd = Object.values(Sprites.sheet.residents);
+    crowd.forEach(([person], i) => {
       const x = Math.round(((i + 1) * VIEW_W) / (crowd.length + 1)) - 8;
       const hop = Math.round(Math.abs(Math.sin(this.frame / 8 + i)) * 5);
-      ctx.drawImage(h[i % 2 ? 'left' : 'right'][0], x, VIEW_H - TILE - 14 - hop);
+      ctx.drawImage(person, x, VIEW_H - TILE - 14 - hop);
     });
   }
 }

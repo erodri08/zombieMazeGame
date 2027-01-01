@@ -1,6 +1,6 @@
 'use strict';
 // The last room of the game: the lab, where the fourteen pieces become the cure.
-// A zombie comes for you as soon as you walk in, so shut the door (its switch is
+// The lab's zombies come for you as soon as you walk in, so shut the door (its switch is
 // beside it), load the pieces into the machine, start it and wait. It only
 // runs with the door shut.
 //
@@ -84,7 +84,7 @@ class CureLab {
 
   /** What the status bar should say, once the lab is open. */
   objective(p) {
-    if (!this.entered) return 'GO TO THE LAB';
+    if (!this.entered) return this.level.labDoor.keyLock ? 'UNLOCK THE LAB DOOR' : 'GO INTO THE LAB';
     if (this.state === 'done') return 'TAKE THE CURE';
     if (this.state === 'mixing') return this.doorShut ? `MIXING... ${this.secondsLeft}` : 'SHUT THE DOOR!';
     if (this.state === 'loading') return `PIECES ${this.pieces}/${PIECES}`;

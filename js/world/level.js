@@ -318,17 +318,17 @@ class Level {
     const hidden = nearSpots.reduce((a, b) => (b.score > a.score ? b : a));
     this.addPortal({ x: hidden.x, y: hidden.y }, rng.pick(farSpots), rng);
 
-    // The lab's entrance is locked until you have every key.
+    // The door to the machine's room is locked until you bring every key to it.
     // After that it's an electric door, worked from either side by a switch beside it.
     const lab = zones[zones.length - 1];
-    const labTunnel = tunnels.find((t) => t.b === lab || t.a === lab);
+    const labTunnel = tunnels.find((t) => t.b === lab);
     const doorX = lab.x0 * 2, doorY = labTunnel.row * 2 + 1;
     this.labDoor = {
       x: doorX, y: doorY, open: false, keyLock: true, toggles: true,
       switch: { x: doorX, y: doorY - 1, fx: doorX + 1, fy: doorY - 1, outside: { x: doorX - 1, y: doorY }, on: false },
     };
     this.doors.push(this.labDoor);
-    this.hallway = { x: (space.x0 + space.cols) * 2 + 1, y: doorY }; // where the way to the lab starts
+    this.hallway = { x: (space.x0 + space.cols) * 2 + 1, y: tunnels.find((t) => t.a === space).row * 2 + 1 }; // where the way to the lab starts
     this.buildLabRoom(lab);
 
     // City zone: the train runs across it, on a row the tunnels don't use.
@@ -421,7 +421,7 @@ class Level {
     const secretKey = this.hideKeys(secretCells, hidden, reserved, rng, []);
     let keyCells;
     if (cfg.final) {
-      // One key in each zone before the lab (the space zone's is across the portal).
+      // One key in each zone before the machine's room (the space zone's is across the portal).
       keyCells = this.zones.slice(0, -1).flatMap((z, zi) => {
         if (z.theme === 'space') return [];
         const ends = deadEnds.filter((c) => c.zone === zi);
@@ -443,10 +443,10 @@ class Level {
       this.zones.forEach((z, zi) => {
         const pool = open.filter((c) => c.zone === zi && c.d >= 8);
         const across = z.theme === 'space' ? 1 : 0;
-        for (const c of spaceOut(pool, z.zombies - across, start, rng, roomy)) this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi });
+        for (const c of spaceOut(pool, z.zombies - across, start, rng, roomy)) this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi, chaser: z.theme === 'lab' });
         if (across) { // well away from the key, the hallway and where the portal puts you
           const [c] = spreadPick(secretCells, 1, [this.portals[0].b, this.keys.at(-1), this.hallway], rng);
-          this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi, chaser: true });
+          this.zombieSpawns.push({ x: c.x, y: c.y, zone: zi });
         }
       });
     } else {
@@ -771,14 +771,11 @@ class Level {
     }
   }
 
-  /** What finding every key does: opens the exit, or the lab in the final level. */
-  openEnd() {
-    if (this.exit) this.exit.open = true;
-    if (this.labDoor) {
-      this.labDoor.open = true;
-      this.labDoor.keyLock = false; // from now on its switch works it
-      this.labDoor.switch.on = true;
-    }
+  /** With every key in hand: open the door to the cure machine. From now on its switch works it. */
+  unlockLab() {
+    this.labDoor.open = true;
+    this.labDoor.keyLock = false;
+    this.labDoor.switch.on = true;
   }
 
   /** Debug: collect every key and open every door. */
@@ -788,7 +785,8 @@ class Level {
       door.open = true;
       if (door.switch) door.switch.on = true;
     }
-    this.openEnd();
+    if (this.exit) this.exit.open = true;
+    if (this.labDoor) this.unlockLab();
   }
 
   keysLeft() { return this.keys.filter((k) => !k.taken).length; }

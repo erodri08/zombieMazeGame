@@ -10,7 +10,7 @@ function levelCards(index) {
   const cards = [], add = (id, icon, title, text, color = t.accent) => cards.push({ id, icon, title, text, color });
 
   if (cfg.final) {
-    add('lab keys', s.key, `FIND ${cfg.keys} KEYS`, 'FIND THEM ALL TO OPEN THE LAB, THEN FOLLOW THE ARROW TO IT.', UI.yellow);
+    add('lab keys', s.key, `FIND ${cfg.keys} KEYS`, 'FIND THEM ALL, THEN FOLLOW THE ARROW TO UNLOCK THE LAB DOOR.', UI.yellow);
     add('sections', s.zombies.ice.right[0], 'EVERY DANGER SO FAR', 'EACH SECTION HAS THE ZOMBIES AND DANGERS OF AN EARLIER LEVEL.', UI.red);
     return cards;
   }

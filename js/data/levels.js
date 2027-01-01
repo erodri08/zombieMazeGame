@@ -42,15 +42,15 @@ const LEVELS = [
   { name: 'EXTRA-TERRESTRIAL', theme: 'space', seed: 10103, cols: 30, rows: 13, braid: 0.5,
     keys: 6, hearts: 11, zombies: 6, zombieSpeed: 0.5, aggro: 4, light: 5, hazardEvery: 260, secret: 'portals', portals: 0.6 },
   { name: 'ABANDONED LABORATORY', theme: 'lab', seed: 10501, final: true, braid: 0.5,
-    keys: 14, hearts: 27, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4 },
+    keys: 15, hearts: 29, zombieSpeed: 0.46, aggro: 4, light: 5, hazardEvery: 380, jets: 4 },
 ];
 
 // The final level is a chain of themed zones joined by tunnels, ending in the
-// lab: one open room, locked until you have every key (one in each other
-// zone). Inside the wind zone only the wind jets cross from one half to the
+// lab: a maze of its own, then the room with the cure machine. That's one open
+// room, locked until you have every key (one in each other zone). Inside the wind zone only the wind jets cross from one half to the
 // other, the electric zone's second half is behind a door with a switch, a train
 // runs through the city zone, and only a portal crosses the space zone. Its far
-// side has the last key, one zombie, and a long hallway to the lab. Zones sit on a grid of blocks (bx, by);
+// side has that zone's key, one zombie, and the way to the lab. Zones sit on a grid of blocks (bx, by);
 // each is blockCols x blockRows maze cells with a gap the tunnels run through (`shift`: extra gap before it).
 const FINAL_LAYOUT = {
   blockCols: 8, blockRows: 5, gap: 2,
@@ -68,7 +68,8 @@ const FINAL_LAYOUT = {
     { theme: 'city',     bx: 0, by: 2, zombies: 2 },
     { theme: 'wind',     bx: 1, by: 2, zombies: 2 },
     { theme: 'electric', bx: 2, by: 2, zombies: 2 },
-    { theme: 'space',    bx: 3, by: 2, zombies: 3 }, // one is across the portal, and comes for you once you're in the lab
-    { theme: 'lab',      bx: 4, by: 2, zombies: 0, cols: 6, rows: 4, shift: 6 },
+    { theme: 'space',    bx: 3, by: 2, zombies: 3 }, // one is across the portal
+    { theme: 'lab',      bx: 4, by: 2, zombies: 2 }, // they come for you once you're in the machine's room
+    { theme: 'lab',      bx: 5, by: 2, zombies: 0, cols: 6, rows: 4, shift: 2 }, // the machine's room
   ],
 };

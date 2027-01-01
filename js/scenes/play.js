@@ -303,13 +303,11 @@ class PlayScene extends PlayView {
       const left = L.keysLeft();
       this.effects.text(p.x, p.y - 22, left ? `${left} TO GO` : 'ALL KEYS!', UI.yellow);
       if (left > 0) continue;
-      L.openEnd();
-      setTimeout(() => Sound.sfx('gate'), 250);
-      if (L.exit) this.say('THE EXIT IS OPEN! FOLLOW THE ARROW →', UI.green);
-      else {
-        this.say('THE LAB IS OPEN! FOLLOW THE ARROW', UI.purple, 260);
-        this.doorHint = { door: L.labDoor, t: 600 };
-      }
+      if (L.exit) {
+        L.exit.open = true;
+        setTimeout(() => Sound.sfx('gate'), 250);
+        this.say('THE EXIT IS OPEN! FOLLOW THE ARROW →', UI.green);
+      } else this.say('NOW UNLOCK THE LAB DOOR! FOLLOW THE ARROW', UI.purple, 260);
     }
 
     for (const h of L.hearts) {
@@ -411,7 +409,7 @@ class PlayScene extends PlayView {
     const L = this.level, p = this.player;
     const click = Input.clicked();
     for (const door of L.doors) {
-      if (!door.switch || door.keyLock || (door.open && !door.toggles)) continue;
+      if (!door.switch || (door.keyLock && L.keysLeft() > 0) || (door.open && !door.toggles)) continue;
       const sw = door.switch;
       // Where you stand to use it (the lab's works from outside too, but not from the doorway).
       const spots = [{ x: sw.fx, y: sw.fy }];
@@ -420,13 +418,23 @@ class PlayScene extends PlayView {
       const beside = !inDoorway && spots.some((f) => Math.abs(p.tx - f.x) + Math.abs(p.ty - f.y) <= 1);
       const onSwitch = (pt) => pt && pt.y > HUD_H && toTile(pt.x + this.camX) === sw.x && toTile(pt.y + this.camY - HUD_H) === sw.y;
       if (onSwitch(Input.pointer)) Input.wantPointerCursor();
-      if (beside) this.prompt = Input.say('PRESS E OR CLICK THE SWITCH', 'TAP USE OR TAP THE SWITCH');
+      if (beside) {
+        this.prompt = door.keyLock ? Input.say('PRESS E TO UNLOCK THE DOOR', 'TAP USE TO UNLOCK THE DOOR')
+          : Input.say('PRESS E OR CLICK THE SWITCH', 'TAP USE OR TAP THE SWITCH');
+      }
       const clicked = onSwitch(click);
       const inReach = clicked && spots.some((f) => { // not through walls
         const walk = L.distanceField(f.x, f.y)[p.ty * L.w + p.tx];
         return walk >= 0 && walk <= 3;
       });
       if ((beside && Input.pressed('confirm')) || inReach) {
+        if (door.keyLock) {
+          L.unlockLab();
+          this.huntFrom = -1;
+          Sound.sfx('gate');
+          this.effects.burst(tileCentre(door.x), tileCentre(door.y), [UI.yellow, UI.white], 16);
+          continue;
+        }
         if (door.toggles) { this.toggleLabDoor(door); continue; }
         door.open = true;
         sw.on = true;

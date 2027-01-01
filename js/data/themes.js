@@ -105,6 +105,7 @@ const THEMES = {
   lab: {
     floor: '#66746a', speck: '#76867a', wall: '#ccdcca', hi: '#e6f2e2', lo: '#8ea48e',
     mortar: '#465448', accent: '#d4ecd0', wallStyle: 'derelict', floorStyle: 'tile',
-    zombie: { skin: '#90b090', dark: '#607a60', shirt: '#f0f0f0', pants: '#4a5a7a', hair: '#5a4a3a' },
+    zombie: { skin: '#90b090', dark: '#607a60', shirt: '#f0f0f0', pants: '#4a5a7a', hair: '#5a4a3a',
+      coat: { S: '#7aa0b8', K: '#a03038', k: '#20282c' } }, // scientists: shirt, tie and goggles
   },
 };
