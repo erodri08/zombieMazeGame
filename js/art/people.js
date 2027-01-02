@@ -75,16 +75,16 @@ const ZOMBIE_OUTFITS = (() => {
   const NONE = '................', HAIR = '.....hhhhhh.....';
   return {
     grass: {
-      head: ['.....SSSSSS.....', '.....SS#SSS.....', '.....ssssss.....', '..SSSSSSSSS.SS..'],
       front: ['TNTTTT#T', 'TNT#TTTT', 'NNNyyNNN', 'N#NNNNNN', 'NNNNNN#N'],
       back: ['TNTTTTNT', 'TTNTTNTT', 'TTTNNT#T', 'NNNNNNNN', 'NNN#NNNN'],
       side: ['.TTNTTT.', 'TTTNT#T.', 'TTNNNNN.', 'NNNNNNN.', '.N#NNN..'],
     },
     sand: {
       head: ['......CCCC......', '.....CCCCCC.....', '.....cccccc..C..', '..CCCCCCCCCCCC..'],
-      front: ['TTTTTTTT', 'tttttttt', 'uuu#uuuu', 'TTTTTT#T', 'tNttNttN'],
-      back: ['TTTTTTTT', 'tttttttt', 'uuuuuu#u', 'TT#TTTTT', 'NttNttNt'],
-      side: ['.TTTTTT.', 'ttttttt.', 'uuu#uuu.', 'TTTTTTT.', '.tNttN..'],
+      front: ['VVrrrrVV', 'VVTrrTV#', 'V#TTTTVV', 'VVTT#TVV', 'kkkyykkk'],
+      back: ['VVrrrrVV', 'VVVVVVVV', 'VVV#VVVV', 'VVVVVV#V', 'kkkkkkkk'],
+      side: ['.VVVrrr.', 'VVVVTTr.', 'VV#VTTT.', 'VVVVTTT.', '.kkkky..'],
+      legs: 'boots',
     },
     mud: {
       head: [NONE, HAIR, '....oooooooo....'],
@@ -285,11 +285,12 @@ const RESIDENTS = (() => {
       hat: ['.....SSSSSS.....', '.....SSSSSS.....', '.....ssssss.....', '..SSSSSSSSSSSS..'],
       body: ['..TTTNTTTTNTTT..', '..G.TNTTTTNT.G..', '..G.NNNyyNNN.G..', '....NNNNNNNN....', '....NNNNNNNN....'],
     })],
-    // A cowboy hat and a striped poncho.
+    // A cowboy: hat, red bandana, leather waistcoat, jeans, and a belt with a big buckle.
     sand: [person({
-      long: true, pal: { G: SKIN.light, h: HAIR.brown, T: '#d8603a', t: '#f0d890', u: '#3a9a98', N: '#8a6a40', B: '#6a3c18', C: '#c89858', c: '#6a3c18' },
+      long: true, pal: { G: SKIN.light, h: HAIR.brown, T: '#f0e4c4', V: '#7e4a22', r: '#d83a2c', k: '#3a2214', y: '#ffd23f', N: '#4468a8', B: '#6a3c18', C: '#c89858', c: '#6a3c18' },
       hat: ['......CCCC......', '.....CCCCCC.....', '..C..cccccc..C..', '..CCCCCCCCCCCC..'],
-      body: ['..GTTTTTTTTTTG..', '..GttttttttttG..', '...uuuuuuuuuu...', '...TTTTTTTTTT...', '....t.tttt.t....'],
+      body: ['..TTVVrrrrVVTT..', '..T.VVTrrTVV.T..', '..G.VVTTTTVV.G..', '....VVTTTTVV....', '....kkkyykkk....'],
+      legs: BOOTS,
     })],
     // A headband, mud-splashed overalls and wellington boots.
     mud: [person({
