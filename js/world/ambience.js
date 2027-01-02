@@ -1,22 +1,26 @@
 'use strict';
 // Ambience: drifting screen-space particles that set each theme's mood
-// (petals, dust, bubbles, snow, embers and gusts). Mud bubbles
-// are the exception: they pop on the ground, so they live in the world and
-// scroll with it, and only on lit mud floor.
+// (petals, dust, bubbles, snow, embers and gusts). Mud bubbles and the garden's
+// butterfly are the exceptions: they live in the world and scroll with it, and
+// only show where it's lit.
 
 class Ambience {
   constructor() {
     this.parts = [];
   }
 
-  /** `floorSpot()`: a random world point on lit floor near the player, or null. */
-  update(theme, floorSpot) {
+  /** `floorSpot()` and `flowerSpot()`: a random world point near the player, on lit floor or a lit flowery hedge, or null. */
+  update(theme, floorSpot, flowerSpot) {
     const r = Math.random;
     const add = (p) => this.parts.push(Object.assign({ life: 400, w: 1, h: 1 }, p));
     const top = HUD_H, bottom = VIEW_H, anyY = () => top + r() * (bottom - top);
     switch (theme) {
       case 'grass':
         if (r() < 0.05) add({ x: r() * VIEW_W, y: top, vx: 0.2 + r() * 0.2, vy: 0.25, color: r() < 0.5 ? '#ffb0c8' : '#ffe080', sway: true });
+        if (r() < 0.006 && !this.parts.some((p) => p.butterfly)) { // one at a time
+          const to = flowerSpot(), side = r() < 0.5 ? -1 : 1;
+          if (to) add({ x: to.x + side * 110, y: to.y - 50, vx: 0, vy: 0, to, rest: 0, visits: 3, color: r() < 0.5 ? '#ffa048' : '#9cc4ff', butterfly: true, life: 3000 });
+        }
         break;
       case 'sand':
         if (r() < 0.3) add({ x: -2, y: anyY(), vx: 1 + r(), vy: (r() - 0.5) * 0.2, color: '#d8c090' });
@@ -62,21 +66,49 @@ class Ambience {
         break;
     }
     for (const p of this.parts) {
+      if (p.butterfly) this.flutter(p, flowerSpot);
       p.x += p.vx + (p.sway ? Math.sin(p.life / 12) * 0.3 : 0);
       p.y += p.vy;
       p.life--;
     }
-    this.parts = this.parts.filter((p) => p.life > 0 && (p.pop || (p.x > -20 && p.x < VIEW_W + 20 && p.y >= HUD_H - 2 && p.y <= VIEW_H + 2)));
+    this.parts = this.parts.filter((p) => p.life > 0 && (p.pop || p.butterfly || (p.x > -20 && p.x < VIEW_W + 20 && p.y >= HUD_H - 2 && p.y <= VIEW_H + 2)));
     if (this.parts.length > 160) this.parts.splice(0, this.parts.length - 160);
   }
 
-  /** The camera offset (screen = world - offset), for the mud bubbles. */
-  draw(ctx, ox, oy) {
+  /** A butterfly goes from flower to flower, resting on each, then away. */
+  flutter(p, flowerSpot) {
+    p.vx = p.vy = 0;
+    if (p.rest > 0) { p.rest--; return; }
+    const dx = p.to.x - p.x, dy = p.to.y - p.y, far = Math.hypot(dx, dy);
+    if (far < 1.5) {
+      if (p.visits === 0) { p.life = 0; return; } // out of sight by now
+      const next = --p.visits ? flowerSpot() : { x: p.x + (p.x % 2 < 1 ? -220 : 220), y: p.y - 120 };
+      p.rest = 90 + Math.random() * 120;
+      if (next) p.to = next;
+      else p.visits++;
+      return;
+    }
+    p.vx = (dx / far) * 0.45 + Math.sin(p.life / 9) * 0.35;
+    p.vy = (dy / far) * 0.45 + Math.cos(p.life / 6) * 0.45;
+    if (far < 8) { p.vx = (dx / far) * 0.45; p.vy = (dy / far) * 0.45; } // it settles
+  }
+
+  /** (ox, oy) is the camera offset (screen = world - offset), for what lives in the world. */
+  draw(ctx, ox, oy, lighting) {
     ctx.globalAlpha = 0.55;
     for (const p of this.parts) {
-      const x = Math.round(p.pop ? p.x - ox : p.x), y = Math.round(p.pop ? p.y - oy : p.y);
+      const inWorld = p.pop || p.butterfly;
+      const x = Math.round(inWorld ? p.x - ox : p.x), y = Math.round(inWorld ? p.y - oy : p.y);
       ctx.fillStyle = p.color;
-      if (p.bat) { // flapping wings
+      if (p.butterfly) {
+        if (!lighting.isLit(toTile(p.x), toTile(p.y))) continue;
+        const open = p.rest > 0 ? (p.life >> 4) % 4 > 0 : (p.life >> 2) % 2, w = open ? 2 : 1;
+        ctx.globalAlpha = 1;
+        ctx.fillRect(x - w, y - 1, w, 2); ctx.fillRect(x + 1, y - 1, w, 2);
+        if (open) { ctx.fillRect(x - 1, y + 1, 1, 1); ctx.fillRect(x + 1, y + 1, 1, 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, y - 1, 1, 1); ctx.fillRect(x + 2, y - 1, 1, 1); }
+        ctx.fillStyle = '#2a1c20'; ctx.fillRect(x, y - 1, 1, 3);
+        ctx.globalAlpha = 0.55;
+      } else if (p.bat) { // flapping wings
         const up = (p.life >> 2) % 2;
         ctx.fillRect(x - 1, y, 3, 2);
         ctx.fillRect(x - 4, y - (up ? 2 : 0), 3, 1);

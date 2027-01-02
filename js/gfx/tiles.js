@@ -1,6 +1,7 @@
 'use strict';
 // Tiles drawn with code: floors and walls for every theme, gates, doors, switches, wind vents,
-// the train and its track, and the lab furniture. All of them are made once, at start-up.
+// the train and its track, and the lab furniture. All of them are made once, at start-up. What moves
+// on the walls is in wall-life.js.
 
 // The neon city's windows, lit and unlit.
 const CITY_LIGHTS = ['#8a4ae0', '#ff5ac8', '#5ad8f0', '#ffd8f0'];
@@ -34,7 +35,7 @@ const Tiles = (() => {
    * The electric level's floor: bolted steel plates: tread, cables or a fan. All of it is dim and bluish, with
    * no yellow or green, so that sparks and the safe mats stand out.
    */
-  function powerPlate(px, g, t, kind) {
+  function powerPlate(px, g, t, kind, turn) {
     const seam = '#101218', steel = t.speck, pale = '#3d4656', blue = '#2c4a68', blueLight = '#4274a0';
     if (kind < 2) { // tread plate: half of them, to keep the floor calm
       for (let y = 2; y < 14; y += 3) {
@@ -58,7 +59,7 @@ const Tiles = (() => {
         for (let x = 2; x < 14; x++) {
           const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy);
           if (d > 6) continue;
-          const blade = Math.sin(Math.atan2(dy, dx) * 4 + d * 0.5) > 0.1;
+          const blade = Math.sin((Math.atan2(dy, dx) - turn) * 4 + d * 0.5) > 0.1;
           g.fillStyle = d > 5 ? pale : d < 1.5 ? blueLight : blade ? steel : seam;
           px(x, y);
         }
@@ -88,12 +89,13 @@ const Tiles = (() => {
     } // and one of clear air
   }
 
-  function floorTile(t, seed) {
+  /** `turn`: how far round the electric floor's fan is. */
+  function floorTile(t, seed, turn = 0) {
     const { c, g, px } = blank();
     const rng = new Rng(seed);
     g.fillStyle = t.floor;
     px(0, 0, TILE, TILE);
-    if (t.floorStyle === 'plates') { powerPlate(px, g, t, FLOOR_SEEDS.indexOf(seed)); return c; }
+    if (t.floorStyle === 'plates') { powerPlate(px, g, t, FLOOR_SEEDS.indexOf(seed), turn); return c; }
     if (t.floorStyle === 'sky') { skyBelow(px, g, t, FLOOR_SEEDS.indexOf(seed)); return c; }
     g.fillStyle = t.speck;
     for (let i = 0; i < 6; i++) px(rng.int(TILE), rng.int(TILE));
@@ -494,10 +496,11 @@ const Tiles = (() => {
     return ((h ^ (h >>> 16)) >>> 0) & 15;
   }
 
-  /** A leafy garden hedge. Where it faces you (`withFace`) there's a flower bed along its foot. */
-  function drawHedge({ g, px }, t, v, withFace) {
+  /** A leafy garden hedge. Where it faces you (`withFace`) there's a flower bed along its foot. `lean`: how far the flowers sway, -1 to 1. */
+  function drawHedge({ g, px }, t, v, withFace, lean) {
     const rng = new Rng(v * 31 + 7), grows = HEDGES[v];
-    const dot = (colour, x, y, w = 1, h = 1) => { g.fillStyle = colour; px(x, y, w, h); };
+    let sway = 0;
+    const dot = (colour, x, y, w = 1, h = 1) => { g.fillStyle = colour; px(x + sway, y, w, h); };
     dot(t.wall, 0, 0, TILE, TILE);
     for (let i = 0; i < 9; i++) { // clumps of leaves, lit from above
       const x = rng.int(14) - 1, y = rng.int(15), w = 3 + rng.int(3);
@@ -512,6 +515,7 @@ const Tiles = (() => {
     const daisy = (x, y) => { dot('#f4f4ec', x - 1, y, 3, 1); dot('#f4f4ec', x, y - 1, 1, 3); dot('#f0c040', x, y); };
     const bell = (x, y, colour) => { dot(colour, x, y, 2, 2); dot('#ffffff', x, y); };
     const RED = ['#d8404c', '#ff8a8a', '#8a2034'], PINK = ['#f088b0', '#ffc8dc', '#a84a78'], PEACH = ['#f4a868', '#ffd8a8', '#b06a3c'];
+    if (!['ivy', 'berries', 'trellis'].includes(grows)) sway = lean;
     if (grows === 'roses') {
       const [a, b] = v < 8 ? [PINK, RED] : [RED, PEACH];
       rose(4, 3, a); rose(11, 5, a); rose(6, 9, b); rose(13, withFace ? 2 : 12, a);
@@ -535,6 +539,7 @@ const Tiles = (() => {
     } else if (grows === 'mixed') {
       rose(4, 4, PEACH); daisy(11, 3); rose(12, 8, PINK); daisy(6, 9); if (!withFace) bell(3, 13, '#a878d8');
     }
+    sway = 0;
     dot(t.hi, 1, 0, 3, 1); dot(t.hi, 7, 0, 2, 1); dot(t.hi, 12, 0, 3, 1); // light along the top
     if (!withFace) return;
 
@@ -546,7 +551,9 @@ const Tiles = (() => {
       const y = 12 + rng.int(2);
       dot('#5f9440', x, y + 1, 1, 15 - y); dot('#4c7c30', x + 1, 14);
       if (i % 3 === 2) continue; // only leaves
+      sway = lean;
       dot(BED[i % 3 + (v & 1)], x, y - 1, 1, 2); dot(BED[i % 3 + (v & 1)], x - 1, y); dot(BED[i % 3 + (v & 1)], x + 1, y);
+      sway = 0;
     }
   }
 
@@ -826,8 +833,8 @@ const Tiles = (() => {
     for (let x = 0; x < TILE; x++) { dot('#cfe2f0', x, x > 3 && x < 11 ? 14 : 15, 1, 2); }
   }
 
-  // What's on each of the castle's 16 walls. Half are bare stone.
-  const CASTLE_WALLS = ['', 'window', '', 'ivy', 'web', '', 'skull', 'window', '', '', 'portrait', 'candles', '', 'bars', '', ''];
+  // What's on each of the castle's 16 walls. Over half are bare stone.
+  const CASTLE_WALLS = ['', 'window', '', 'ivy', 'web', '', 'skull', '', '', '', 'portrait', 'candles', '', 'bars', '', ''];
 
   const CANDLES = [[4, 3], [7, 4], [11, 2]]; // where they stand on the shelf, and how tall
 
@@ -847,7 +854,7 @@ const Tiles = (() => {
       const lit = thing === 'window';
       dot('#8a7078', 4, 3 + y0, 8, 8); dot('#8a7078', 5, 1 + y0, 6, 2); dot('#8a7078', 7, y0, 2, 1);
       dot(lit ? '#d8601c' : BLACK, 5, 3 + y0, 6, 7); dot(lit ? '#d8601c' : BLACK, 6, 2 + y0, 4, 1); dot(lit ? '#d8601c' : BLACK, 7, 1 + y0, 2, 1);
-      if (lit) { dot('#ffb840', 6, 5 + y0, 4, 4); dot(BLACK, 7, 2 + y0, 1, 8); dot(BLACK, 5, 5 + y0, 6, 1); if (v === 7) { dot(BLACK, 8, 7 + y0, 2, 2); dot(BLACK, 7, 6 + y0, 1, 2); dot(BLACK, 10, 6 + y0, 1, 2); } } // a bat at this one
+      if (lit) { dot('#ffb840', 6, 5 + y0, 4, 4); dot(BLACK, 7, 2 + y0, 1, 8); dot(BLACK, 5, 5 + y0, 6, 1); }
       else for (const x of [6, 9]) dot('#6a5a62', x, 2 + y0, 1, 8);
     } else if (thing === 'ivy') {
       for (const x0 of [2, 7, 12]) for (let y = 0, x = x0; y < 6 + rng.int(5); y++) { dot('#1c060a', x, y); if (y % 2) { dot('#8a1624', x - 1, y); dot('#b8283a', x + 1, y); } if (rng.chance(0.4)) x += rng.chance(0.5) ? 1 : -1; }
@@ -858,7 +865,7 @@ const Tiles = (() => {
       dot('#8a7078', 3, 1 + y0, 10, 10); dot(BLACK, 4, 2 + y0, 8, 9);
       dot('#cfc4b4', 5, 4 + y0, 6, 4); dot('#cfc4b4', 6, 8 + y0, 4, 2); dot(BLACK, 6, 5 + y0, 1, 2); dot(BLACK, 9, 5 + y0, 1, 2); dot(BLACK, 7, 9 + y0); dot('#ece4d4', 5, 3 + y0, 5, 1);
     } else if (thing === 'portrait') { // an ancestor, who seems to be watching
-      dot('#8a6a30', 3, 1 + y0, 10, 10); dot('#1c1420', 4, 2 + y0, 8, 8); dot('#b8a898', 6, 3 + y0, 4, 4); dot('#3a2a3a', 5, 7 + y0, 6, 3); dot('#3a2a3a', 6, 2 + y0, 4, 1); dot('#e8283a', 6, 5 + y0); dot('#e8283a', 9, 5 + y0);
+      dot('#8a6a30', 3, 1 + y0, 10, 10); dot('#1c1420', 4, 2 + y0, 8, 8); dot('#b8a898', 6, 3 + y0, 4, 4); dot('#3a2a3a', 5, 7 + y0, 6, 3); dot('#b8a898', 7, 7 + y0, 2, 1); dot('#3a2a3a', 6, 2 + y0, 4, 1); dot('#e8283a', 6, 5 + y0); dot('#e8283a', 9, 5 + y0);
     } else if (thing === 'candles') {
       dot('#6a5a62', 3, 9 + y0, 10, 1); dot('#6a5a62', 7, 10 + y0, 2, 1);
       for (const [x, h] of CANDLES) { dot('#e0d4bc', x, 9 - h + y0, 1, h); dot('#ffb840', x, 8 - h + y0); dot('#fff0b0', x, 7 - h + y0); }
@@ -867,20 +874,6 @@ const Tiles = (() => {
     dot('#22080e', 0, 11, TILE, 5); dot(BLACK, 0, 11, TILE, 1);
     for (const x of [v % 2 ? 4 : 7, 13]) dot(BLACK, x, 12, 1, 4);
     dot('#340e18', 0, 12, 3, 1); dot('#340e18', 8, 12, 4, 1);
-  }
-
-  /** The castle's candles: each flame jumps, leans and sinks in its own time. */
-  function candleLight(dot, v, y0, seed, frame) {
-    if (CASTLE_WALLS[v] !== 'candles') return;
-    CANDLES.forEach(([x, h], i) => {
-      const n = seed + i * 37, beat = (frame + n) >> 3; // a new shape every 8 frames
-      const shape = (Math.imul(beat * 31 + n, 374761393) >>> 15) & 7, y = 7 - h + y0;
-      const glow = shape === 7 ? 'rgba(255,170,60,0.08)' : shape > 2 ? 'rgba(255,170,60,0.22)' : 'rgba(255,170,60,0.15)';
-      dot(glow, x - 2, y, 5, 2); dot(glow, x - 1, y - 1, 3, 4);
-      if (shape === 7) { dot('#8a3c14', x, y); dot('#d8701c', x, y + 1); } // nearly out
-      else if (shape > 4) dot('#ffb840', x + (shape === 5 ? -1 : 1), y); // leaning
-      else if (shape > 2) dot('#ffb840', x, y - 1); // tall
-    });
   }
 
   // What's fitted to each of the space station's 16 walls. Most are plates with only bolts or lines.
@@ -918,40 +911,21 @@ const Tiles = (() => {
     dot(dark, 0, 11, TILE, 5); dot('#3a5096', 0, 11, TILE, 1);
   }
 
-  /** The station's lights: a failing lamp in each row, screens that jitter, and hatch lights that take turns. */
-  function stationLight(dot, v, y0, seed, frame) {
-    const thing = STATION[v], t = (frame + seed * 7) % (170 + (seed & 127));
-    const out = t < 46 ? (t >> 2) % 3 !== 1 : t < 80 && (seed & 1); // it stutters, and may go dark for a moment
-    if (thing === 'lamps') {
-      if (out) dot('#1e3350', LAMPS[seed % 3], 5 + y0, 1, 2);
-    } else if (thing === 'screen') {
-      dot('#06102a', 3, 3 + y0, 9, 6);
-      const jitter = (k) => (Math.imul(((frame + seed) >> 4) * 7 + k + seed, 374761393) >>> 15) & 3, [line, mark] = out ? ['#2a6a86', '#7a3c78'] : ['#6ae0ff', '#ff7ae0'];
-      dot(line, 4, 4 + y0, 2 + (jitter(1) >> 1), 1); dot(line, 4, 6 + y0, 3 + jitter(2), 1); dot(mark, 9, 4 + y0, 2, 1); dot('#8aa4ff', 4, 8 + y0, 1 + jitter(3), 1);
-    } else if (thing === 'hatch') {
-      dot('#5a4050', ((frame + seed) >> 5) % 2 ? 5 : 9, 6 + y0, 1, 2);
-    }
-  }
-
   // Walls drawn a tile at a time, each in 16 versions: (dot, theme, version, withFace, rng).
   const WALL_PAINTERS = { huts: drawBeachHut, ice: drawIceWall, castle: drawCastleWall, station: drawStation };
-  // The ones with lights that flicker: (dot, version, top row, seed, frame).
-  const WALL_LIGHTS = { castle: candleLight, station: stationLight };
 
-  /** Draws the moving lights, if it has any, over a wall tile already drawn at (x, y). */
-  function drawWallLights(ctx, theme, v, withFace, tx, ty, x, y, frame) {
-    const light = WALL_LIGHTS[THEMES[theme].wallStyle];
-    if (!light) return;
-    const seed = ((Math.imul(tx, 73856093) ^ Math.imul(ty, 19349663)) >>> 4) & 1023;
-    light((colour, px, py, w = 1, h = 1) => { ctx.fillStyle = colour; ctx.fillRect(x + px, y + py, w, h); }, v, withFace ? 0 : 2, seed, frame);
-  }
+  // What the scattered walls have on them, by variant.
+  const ON_WALLS = { garden: HEDGES, brick: RUINS, panel: FITTINGS, neon: CITY_BUILDINGS.map((b) => b.extra), huts: BEACH_HUTS, ice: FROZEN, castle: CASTLE_WALLS, station: STATION };
+  const onWall = (theme, v) => (ON_WALLS[THEMES[theme].wallStyle] || [])[v];
 
   const WALL_SEEDS = [5, 17, 29, 43];
 
   /**
    * Wall variant `v`: 0-3, or 0-15 in the garden, desert, city and electric level or when
-   * the theme has a 64x64 `picture`. In the caves, 16 and up add a crystal cluster to the picture. */
-  function wallTile(t, withFace, v, picture) {
+   * the theme has a 64x64 `picture`. In the caves, 16 and up add a crystal cluster to the picture.
+   * `lean`: how far the garden's flowers sway.
+   */
+  function wallTile(t, withFace, v, picture, lean = 0) {
     const seed = WALL_SEEDS[v & 3];
     const { c, g, px } = blank();
     const rng = new Rng(seed + (v >> 2) * 101);
@@ -965,7 +939,7 @@ const Tiles = (() => {
     if (picture) g.drawImage(picture, -(v & 3) * TILE, -((v >> 2) & 3) * TILE);
     else switch (t.wallStyle) {
       case 'garden':
-        drawHedge({ g, px }, t, v, withFace);
+        drawHedge({ g, px }, t, v, withFace, lean);
         return c; // with its own flower bed for a face
       case 'trees':
         drawTree({ g, px }, t, TREES[v & 3], withFace, rng);
@@ -1130,10 +1104,14 @@ const Tiles = (() => {
     return c;
   }
 
-  /** The cure machine in the final lab (48x36): racks for the pieces, a glass tank and a tray. */
+  /** The cure machine in the final lab (48x36): racks for the pieces (see machineSocket), a glass tank and a tray. */
   function machineSprite() {
     const { c, g, px } = blank(48, 36);
     const box = (x, y, w, h, fill) => { g.fillStyle = UI.black; px(x - 1, y - 1, w + 2, h + 2); g.fillStyle = fill; px(x, y, w, h); };
+    for (const x of [1, 34]) { // a solid panel behind each rack
+      box(x, 3, 13, 10, '#18222e');
+      g.fillStyle = '#8a96a8'; px(x, 3, 13, 1);
+    }
     box(1, 13, 46, 21, '#8a96a8');
     g.fillStyle = '#c8d2de'; px(1, 13, 46, 2);
     g.fillStyle = '#5a6678'; px(1, 30, 46, 4);
@@ -1271,6 +1249,12 @@ const Tiles = (() => {
     return {
       floors, walls, faces,
       roads,
+      /** The garden's walls with their flowers leaning left, then right. */
+      swayed: t.wallStyle === 'garden' && [-1, 1].map((lean) => ({
+        walls: variants.map((v) => wallTile(t, false, v, picture, lean)), faces: variants.map((v) => wallTile(t, true, v, picture, lean)),
+      })),
+      /** The electric floor's fan (its last variant) as it turns. */
+      fans: t.floorStyle === 'plates' && [0, 1, 2].map((n) => floorTile(t, FLOOR_SEEDS[3], n * Math.PI / 6)),
       /** Which floor tile goes at (tx, ty). `variant` is a random 0-3; for `sides`, see roadTile. */
       floorAt: (tx, ty, variant, sides = STRAIGHT) => floors[roads ? 4 * (sides ^ STRAIGHT) + variant : ground ? (tx & 3) + 4 * (ty & 3) : variant],
       /** Which wall variant goes at (tx, ty). */
@@ -1282,5 +1266,5 @@ const Tiles = (() => {
     };
   }
 
-  return { tilesFor, drawWallLights, tunnelTile, switchOverlay, jetOverlay, railTile, trainSprite, machineSprite, tableSprite, shelfSprites, shelfAt };
+  return { tilesFor, onWall, drawCrystals, CRYSTALS, CANDLES, LAMPS, tunnelTile, switchOverlay, jetOverlay, railTile, trainSprite, machineSprite, tableSprite, shelfSprites, shelfAt };
 })();

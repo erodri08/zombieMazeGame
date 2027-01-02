@@ -236,6 +236,7 @@ zombieMazeGame/
 │   ├── gfx/                    Drawing.
 │   │   ├── font.js             The hand-made 5x7 pixel font: draws text and wraps it to a width.
 │   │   ├── tiles.js            Floors, walls, doors, switches, the train and lab furniture, drawn by code.
+│   │   ├── wall-life.js        What moves on the walls: candles, swaying flowers, glowing lava and so on.
 │   │   ├── sprites.js          Turns the text art into images when the game starts.
 │   │   ├── lighting.js         The flashlight: which tiles you can see, shadows from walls, extra
 │   │   │                       light from fires and lightning, and the dithered darkness.

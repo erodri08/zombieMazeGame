@@ -172,7 +172,7 @@ class PlayScene extends PlayView {
     this.updateAsteroids();
     this.updateFires();
     this.effects.update();
-    this.ambience.update(this.zoneTheme, () => this.litFloorSpot());
+    this.ambience.update(this.zoneTheme, () => this.litSpot(false), () => this.litSpot(true));
     this.handleExit();
 
     if (this.finishTimer > 0 && --this.finishTimer === 0) this.finish();
@@ -344,12 +344,13 @@ class PlayScene extends PlayView {
     Sound.sfx('win');
   }
 
-  /** A random point on lit floor near the player, in the zone you're in, or null. */
-  litFloorSpot() {
+  /** A random lit spot near the player: on the floor, or on a flowery hedge. Null if it picks a bad one. */
+  litSpot(flowers) {
     const L = this.level, p = this.player, reach = 4 * TILE;
     const x = p.x + (Math.random() * 2 - 1) * reach, y = p.y + (Math.random() * 2 - 1) * reach;
     const tx = toTile(x), ty = toTile(y);
-    if (L.isWallTile(tx, ty) || !this.lighting.isLit(tx, ty) || L.themeNameAt(tx, ty) !== this.zoneTheme) return null;
+    if (L.isWallTile(tx, ty) !== flowers || !this.lighting.isLit(tx, ty) || L.themeNameAt(tx, ty) !== this.zoneTheme) return null;
+    if (flowers && !Tiles.onWall(this.zoneTheme, Sprites.sheet.tiles[this.zoneTheme].wallAt(tx, ty))) return null;
     return { x, y };
   }
 

@@ -8,7 +8,7 @@
 /** Where piece `i` sits on the machine sprite: a rack of seven (four over three) each side of the tank. */
 function machineSocket(i) {
   const k = i % 7;
-  return { x: (i < 7 ? 1 : 35) + (k % 4) * 3, y: k < 4 ? 4 : 8, w: 2, h: 3 };
+  return { x: (i < 7 ? 2 : 35) + (k % 4) * 3, y: k < 4 ? 5 : 9, w: 2, h: 3 };
 }
 
 class CureLab {
@@ -111,7 +111,7 @@ class CureLab {
     // The sockets light up as the pieces go in.
     for (let i = 0; i < PIECES; i++) {
       const at = machineSocket(i);
-      ctx.fillStyle = i < this.pieces ? notes[i].colour : '#2a3440';
+      ctx.fillStyle = i < this.pieces ? notes[i].colour : '#3e4c5e';
       ctx.fillRect(x + at.x, y + at.y, at.w, at.h);
     }
     // The tank fills as it mixes.

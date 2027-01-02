@@ -54,7 +54,7 @@ class PlayView {
     for (const a of this.asteroids) a.draw(ctx, ox, oy);
     for (const h of this.hazards) if (h instanceof Strike) h.draw(ctx, ox, oy);
     this.effects.draw(ctx, ox, oy);
-    this.ambience.draw(ctx, ox, oy);
+    this.ambience.draw(ctx, ox, oy, this.lighting);
     if (this.raining) this.rain.draw(ctx, ox, oy);
     this.drawStorm(ctx);
     if (dark) this.blackout.draw(ctx, THEMES[this.zoneTheme].blackout);
@@ -155,11 +155,7 @@ class PlayView {
           const v = tiles.wallAt(tx, ty);
           const mouth = L.track && ty === L.track.y && (L.trackAt(tx + 1, ty) ? 'right' : L.trackAt(tx - 1, ty) ? 'left' : null);
           if (mouth) ctx.drawImage(s.tunnel[mouth], sx, sy);
-          else {
-            const face = !L.isWallTile(tx, ty + 1);
-            ctx.drawImage((face ? tiles.faces : tiles.walls)[v], sx, sy);
-            Tiles.drawWallLights(ctx, name, v, face, tx, ty, sx, sy, this.frame);
-          }
+          else ctx.drawImage((L.isWallTile(tx, ty + 1) ? tiles.walls : tiles.faces)[v], sx, sy);
           if (name === 'city' && !mouth) this.drawWindows(ctx, tx, ty, sx, sy);
           const sw = L.switchAt(tx, ty);
           if (name === 'lab' && !sw && !L.isWallTile(tx, ty + 1) && !L.isSolid(tx, ty + 1)) {
@@ -182,10 +178,21 @@ class PlayView {
         else {
           const sides = !tiles.roads ? undefined : L.trackAt(tx, ty) ? 0 : L.openSides(tx, ty);
           ctx.drawImage(tiles.floorAt(tx, ty, L.floorVariant[i], sides), sx, sy);
+          if (tiles.fans && L.floorVariant[i] === 3) ctx.drawImage(tiles.fans[WallLife.fanTurn(tx, ty, this.frame)], sx, sy);
           if (L.trackAt(tx, ty)) ctx.drawImage(s.rail, sx, sy);
           if (L.decor[i]) ctx.drawImage(s.decor[name][L.decor[i] - 1], sx + 4, sy + 4);
           if (L.safe && L.safe[i] && L.surgeAt(tx, ty) === 'shock') this.drawMat(ctx, sx, sy, THEMES[name].floor);
         }
+      }
+    }
+    // What moves on the walls goes on last, as some of it reaches over the floor.
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        if (!L.inBounds(tx, ty) || !L.isWallTile(tx, ty) || L.switchAt(tx, ty) || L.jetAt(tx, ty)) continue;
+        if (L.track && ty === L.track.y) continue; // a tunnel's mouth
+        WallLife.draw(ctx, L.themeNameAt(tx, ty), tx, ty, tx * TILE - ox, ty * TILE - oy, {
+          frame: this.frame, player: this.player, sides: L.openSides(tx, ty), dusk: L.cfg.sunset ? this.dusk : 1,
+        });
       }
     }
   }
