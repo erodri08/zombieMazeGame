@@ -85,8 +85,8 @@ const THEMES = {
     zombie: { skin: '#b0a0c0', dark: '#7a6a90', hair: '#2a2036' },
   },
   wind: {
-    floor: '#525252', speck: '#626262', wall: '#ececec', hi: '#ffffff', lo: '#a8a8a8',
-    mortar: '#6c6c6c', accent: '#ffffff', wallStyle: 'hedge', floorStyle: 'grass', fall: 'rock', drift: true, jets: true, surge: 'storm', shoot: 'stone',
+    floor: '#44464a', speck: '#56585d', wall: '#ececec', hi: '#ffffff', lo: '#a8a8a8',
+    mortar: '#6c6c6c', accent: '#ffffff', wallStyle: 'clouds', floorStyle: 'sky', fall: 'rock', drift: true, jets: true, surge: 'storm', shoot: 'stone',
     rock: ['#b8b8b8', '#727272', '#ececec'],
     zombie: { skin: '#b0c8b8', dark: '#7a9484', hair: '#f4f4f4' },
   },

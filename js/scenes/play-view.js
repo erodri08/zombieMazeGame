@@ -227,7 +227,7 @@ class PlayView {
       for (let tx = x0; tx <= x0 + Math.ceil(VIEW_W / TILE) + 1; tx++) {
         if (!L.safeAt(tx, ty) || L.surgeAt(tx, ty) !== 'storm') continue;
         const sx = tx * TILE - ox, sy = ty * TILE - oy;
-        ctx.fillStyle = '#26455e'; // posts
+        ctx.fillStyle = '#86a8c4'; // posts
         ctx.fillRect(sx + 1, sy + 4, 2, 11);
         ctx.fillRect(sx + 13, sy + 4, 2, 11);
         ctx.globalAlpha = p.tx === tx && p.ty === ty ? 0.6 : 1;

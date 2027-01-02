@@ -55,12 +55,32 @@ const Tiles = (() => {
     g.fillStyle = pale; px(1, 1); px(13, 1); px(1, 13); px(13, 13); // bolts
   }
 
+  /**
+   * The cloud level's floor: clear air, with dim clouds drifting far below. They stay inside their
+   * tile, so no joins show, and well darker than the walls.
+   */
+  function skyBelow(px, g, t, kind) {
+    const far = t.speck, near = '#6b6e74';
+    const rows = (colour, list) => { g.fillStyle = colour; for (const [x, y, w] of list) px(x, y, w, 1); };
+    if (kind === 1) { // a puffy cloud
+      rows(far, [[6, 3, 4], [5, 4, 6], [3, 5, 9], [2, 6, 12], [1, 7, 14], [1, 8, 14], [2, 9, 12]]);
+      rows(near, [[6, 3, 3], [5, 4, 4], [3, 5, 2], [6, 5, 2], [11, 6, 2], [2, 6, 3], [1, 7, 2]]);
+    } else if (kind === 2) { // two little ones
+      rows(far, [[3, 2, 3], [2, 3, 5], [1, 4, 7], [10, 10, 3], [8, 11, 6], [7, 12, 8]]);
+      rows(near, [[3, 2, 2], [2, 3, 2], [10, 10, 2], [8, 11, 3]]);
+    } else if (kind === 3) { // a longer one, lower down
+      rows(far, [[9, 7, 3], [4, 8, 9], [3, 9, 11], [1, 10, 14], [1, 11, 14], [3, 12, 10]]);
+      rows(near, [[9, 7, 2], [4, 8, 2], [8, 8, 3], [3, 9, 3], [1, 10, 2]]);
+    } // and one of clear air
+  }
+
   function floorTile(t, seed) {
     const { c, g, px } = blank();
     const rng = new Rng(seed);
     g.fillStyle = t.floor;
     px(0, 0, TILE, TILE);
     if (t.floorStyle === 'plates') { powerPlate(px, g, t, FLOOR_SEEDS.indexOf(seed)); return c; }
+    if (t.floorStyle === 'sky') { skyBelow(px, g, t, FLOOR_SEEDS.indexOf(seed)); return c; }
     g.fillStyle = t.speck;
     for (let i = 0; i < 6; i++) px(rng.int(TILE), rng.int(TILE));
 
@@ -158,7 +178,7 @@ const Tiles = (() => {
    * edges, so stones and cracks run on from tile to tile.
    */
   const BIG = 4 * TILE;
-  const WALL_PICTURES = { stones: stoneWall, snowballs: snowWall, obsidian: obsidianWall, derelict: labWall, coral: coralWall };
+  const WALL_PICTURES = { stones: stoneWall, snowballs: snowWall, obsidian: obsidianWall, derelict: labWall, coral: coralWall, clouds: cloudWall };
 
   /** Shortest distance from a to b on something that wraps every BIG pixels. */
   const wrapped = (a, b) => ((a - b + BIG * 1.5) % BIG) - BIG / 2;
@@ -219,6 +239,37 @@ const Tiles = (() => {
   }
 
   /** Black volcanic glass in sharp facets, with lava glowing in some of the cracks. */
+  /** Banks of billowing cloud, lit from the top left: mostly white, with a few grey storm clouds. */
+  function cloudWall(t) {
+    const rng = new Rng(21), clouds = [];
+    for (let row = 0; row < 6; row++) {
+      for (let k = 0; k < 3; k++) {
+        const wide = rng.int(3);
+        clouds.push({
+          x: Math.round((k + (row % 2) / 2) * BIG / 3) + rng.int(3) - 1, base: Math.round(row * BIG / 6) + rng.int(2), storm: (row * 3 + k) % 7 === 3,
+          puffs: [[-8 - wide, -3, 3.6], [8 + wide, -3, 3.6], [-3, -6, 5.2], [4, -5 - rng.int(2), 4.6], [0, -3, 5]],
+        });
+      }
+    }
+    /** The puff of cloud `c` at a pixel, or null. Clouds have flat bases. */
+    const puffAt = (c, x, y) => {
+      const dx = wrapped(x, c.x), dy = wrapped(y, c.base);
+      if (dy > 0) return null;
+      return c.puffs.find(([px, py, r]) => Math.hypot(dx - px, dy - py) <= r) || null;
+    };
+    return paintBig((x, y) => {
+      // The cloud in front is the one whose base is lowest.
+      const c = clouds.filter((n) => puffAt(n, x, y)).sort((a, b) => wrapped(y, a.base) - wrapped(y, b.base))[0];
+      if (!c) return '#cacacc';
+      const [light, mid, soft, rim] = c.storm ? ['#d8d8da', '#c4c4c6', '#b0b0b3', '#9c9ca0'] : [t.hi, '#f4f4f5', '#dededf', '#b8b8bb'];
+      if (!puffAt(c, x, y - 1) || !puffAt(c, x - 1, y) || !puffAt(c, x + 1, y)) return rim;
+      const [px, py, r] = puffAt(c, x, y), up = -wrapped(y, c.base);
+      if (up < 2) return soft;
+      const lit = Math.hypot(wrapped(x, c.x) - px + r * 0.3, -up - py + r * 0.4) / r;
+      return lit < 0.85 ? light : lit < 1.15 ? mid : soft;
+    });
+  }
+
   function obsidianWall(t) {
     const rng = new Rng(21);
     const facets = [];
@@ -500,9 +551,65 @@ const Tiles = (() => {
     }
   }
 
+  // What's fitted to each of the electric level's 16 walls. Half are bare panels, to keep it calm.
+  const FITTINGS = ['', 'coil', 'sign', '', 'pipes', 'dial', '', '', 'fins', '', '', 'lamps', 'screen', '', '', 'hazard'];
+
+  /** A power-station wall: a steel panel with a lit top edge. Nothing here looks like a switch or a safe mat. */
+  function drawPanel({ g, px }, t, v, withFace) {
+    const dot = (colour, x, y, w = 1, h = 1) => { g.fillStyle = colour; px(x, y, w, h); };
+    const dark = t.mortar, trim = '#8e9434', amber = '#d8a830', copper = '#c87838', copperLight = '#f0b070', grey = '#8a8c80';
+    const fitting = FITTINGS[v], y0 = withFace ? 0 : 2; // fittings sit a little lower where there's no foot
+    dot(t.wall, 0, 0, TILE, TILE);
+    dot('#5c5c30', 1, 2, 14, 1);
+    dot(t.lo, 15, 0, 1, TILE); dot(t.lo, 0, 15, TILE, 1);
+    dot(trim, 0, 1, 1, 14);
+    dot(t.hi, 0, 0, TILE, 1);
+    if (fitting === '') {
+      dot(t.lo, 1, 7 + y0, 14, 1); dot(trim, 1, 8 + y0, 14, 1);
+    }
+    if (['', 'dial', 'sign', 'lamps'].includes(fitting)) for (const [x, y] of [[2, 3], [13, 3], [2, withFace ? 9 : 13], [13, withFace ? 9 : 13]]) dot(trim, x, y); // rivets
+
+    if (fitting === 'coil') { // a copper coil between two insulators
+      dot(dark, 2, 3 + y0, 12, 6);
+      dot(grey, 2, 4 + y0, 2, 4); dot(grey, 12, 4 + y0, 2, 4); dot('#d8d8cc', 2, 4 + y0, 2, 1); dot('#d8d8cc', 12, 4 + y0, 2, 1);
+      for (let x = 4; x < 12; x += 2) { dot(copper, x, 3 + y0, 1, 6); dot(copperLight, x, 4 + y0, 1, 2); dot('#6e3c1a', x + 1, 4 + y0, 1, 4); }
+    } else if (fitting === 'sign') { // a high-voltage warning
+      [2, 2, 4, 6, 6, 8, 10, 10].forEach((w, k) => dot(k === 7 ? amber : '#f0c840', 8 - w / 2, 2 + k + (y0 >> 1), w, 1));
+      const y = 4 + (y0 >> 1);
+      dot(dark, 8, y); dot(dark, 7, y + 1, 1, 1); dot(dark, 7, y + 2, 2, 1); dot(dark, 8, y + 3); dot(dark, 7, y + 4);
+    } else if (fitting === 'pipes') { // pipes in clamps
+      for (const [y, mid, light] of [[3, '#6c6e62', '#a4a698'], [6, copper, copperLight]]) {
+        dot(dark, 2, y + y0, 12, 3); dot(mid, 2, y + y0, 12, 2); dot(light, 2, y + y0, 12, 1);
+      }
+      for (const x of [2, 11]) { dot(dark, x, 2 + y0, 3, 7); dot(trim, x, 2 + y0, 2, 7); }
+    } else if (fitting === 'dial') { // a meter, its needle well up
+      dot(dark, 4, 2 + y0, 8, 8); dot('#e4dcc0', 5, 3 + y0, 6, 6);
+      dot(dark, 5, 3 + y0); dot(dark, 10, 3 + y0); dot(dark, 5, 8 + y0); dot(dark, 10, 8 + y0);
+      dot('#a89c78', 5, 5 + y0); dot('#a89c78', 7, 3 + y0); dot('#c83c28', 10, 5 + y0);
+      dot('#c83c28', 9, 4 + y0); dot('#c83c28', 8, 5 + y0); dot(dark, 7, 6 + y0, 2, 1);
+    } else if (fitting === 'hazard') { // worn warning stripes
+      for (let y = 3; y < 8; y++) for (let x = 0; x < TILE; x++) dot((x + y) % 8 < 4 ? '#c8a428' : '#1c1a10', x, y + y0);
+      dot(t.lo, 0, 8 + y0, TILE, 1);
+      for (const [x, y] of [[1, 6], [7, 3], [8, 3], [12, 5]]) dot('#6e5c20', x, y + y0);
+    } else if (fitting === 'fins') { // a transformer's cooling fins
+      dot(dark, 2, 3 + y0, 12, 7);
+      for (let x = 2; x < 14; x += 3) { dot('#6c6e3c', x, 3 + y0, 2, 7); dot('#a0a450', x, 3 + y0, 1, 7); }
+    } else if (fitting === 'lamps') { // a row of fuses, one of them blown
+      dot(dark, 3, 4 + y0, 10, 5);
+      for (const [x, colour, light] of [[4, '#e89030', '#ffd890'], [7, '#4a3418', '#6a4c24'], [10, '#e89030', '#ffd890']]) { dot(colour, x, 5 + y0, 2, 3); dot(light, x, 5 + y0); }
+    } else if (fitting === 'screen') { // a wave on a small blue screen
+      dot(dark, 2, 2 + y0, 12, 8); dot('#12283c', 3, 3 + y0, 10, 6);
+      [6, 5, 4, 5, 6, 7, 7, 6, 5, 4].forEach((y, x) => dot('#6ac8f8', 3 + x, y + y0));
+    }
+    if (!withFace) return;
+    dot(t.lo, 0, 11, TILE, 5); // the shaded foot: a grille
+    dot(dark, 0, 11, TILE, 1); dot(dark, 0, 15, TILE, 1);
+    for (let x = 1; x < TILE; x += 3) dot('#3e3e1c', x, 12, 2, 3);
+  }
+
   const WALL_SEEDS = [5, 17, 29, 43];
 
-  /** Wall variant `v`: 0-3, or 0-15 in the garden and desert or when the theme has a 64x64 `picture`. */
+  /** Wall variant `v`: 0-3, or 0-15 in the garden, desert and electric level or when the theme has a 64x64 `picture`. */
   function wallTile(t, withFace, v, picture) {
     const seed = WALL_SEEDS[v & 3];
     const { c, g, px } = blank();
@@ -510,16 +617,6 @@ const Tiles = (() => {
 
     if (picture) g.drawImage(picture, -(v & 3) * TILE, -(v >> 2) * TILE);
     else switch (t.wallStyle) {
-      case 'hedge': // leafy bush
-        g.fillStyle = t.wall;
-        px(0, 0, TILE, TILE);
-        for (let i = 0; i < 26; i++) {
-          g.fillStyle = rng.chance(0.5) ? t.hi : t.lo;
-          px(rng.int(TILE), rng.int(TILE), rng.chance(0.5) ? 2 : 1, 1);
-        }
-        g.fillStyle = t.hi;
-        for (let x = 0; x < TILE; x += 4) px(x + 1, 0, 2, 1);
-        break;
       case 'garden':
         drawHedge({ g, px }, t, v, withFace);
         return c; // with its own flower bed for a face
@@ -602,15 +699,9 @@ const Tiles = (() => {
         }
         break;
       }
-      case 'panel': // metal / lab panels
-        g.fillStyle = t.wall;
-        px(0, 0, TILE, TILE);
-        g.fillStyle = t.lo;
-        px(0, 15, TILE, 1); px(15, 0, 1, TILE); px(0, 7, TILE, 1);
-        g.fillStyle = t.hi;
-        px(0, 0, TILE, 1); px(0, 0, 1, TILE); px(0, 8, TILE, 1);
-        px(3, 3); px(12, 3); px(3, 11); px(12, 11);
-        break;
+      case 'panel':
+        drawPanel({ g, px }, t, v, withFace);
+        return c; // with its own foot for a face
       case 'hull': // space station: rounded plates with portholes, vents and lamps
         g.fillStyle = t.mortar;
         px(0, 0, TILE, TILE);
@@ -640,6 +731,17 @@ const Tiles = (() => {
     }
     if (withFace) {
       // Darker front face where a wall meets the floor below: fake depth.
+      if (t.wallStyle === 'clouds') { // billowing undersides, with the floor showing beneath
+        for (let y = 10; y < TILE; y++) {
+          for (let x = 0; x < TILE; x++) {
+            const d = Math.min(...[[-3, 10, 3.5], [5, 10, 5.5], [13, 10, 3.5], [21, 10, 5.5]].map(([cx, cy, r]) => Math.hypot(x + 0.5 - cx, y - cy) - r));
+            if (d <= 0 && y < 11) continue;
+            g.fillStyle = d > 0 ? t.floor : d > -1.2 ? '#8e8e90' : y < 13 ? '#bcbcbe' : t.lo;
+            px(x, y);
+          }
+        }
+        return c;
+      }
       if (picture) { // keep the stones and cracks, in shadow
         g.globalAlpha = 0.5;
         g.fillStyle = t.lo;
@@ -811,7 +913,7 @@ const Tiles = (() => {
   function tilesFor(t) {
     const floors = FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
-    const scattered = t.wallStyle === 'garden' || t.wallStyle === 'brick';
+    const scattered = ['garden', 'brick', 'panel'].includes(t.wallStyle);
     const variants = [...Array(picture || scattered ? 16 : 4).keys()];
     const walls = variants.map((v) => wallTile(t, false, v, picture));
     const faces = variants.map((v) => wallTile(t, true, v, picture));
