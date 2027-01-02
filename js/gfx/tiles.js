@@ -388,9 +388,75 @@ const Tiles = (() => {
     }
   }
 
+  // What grows in each of the garden's 16 hedges. About a third are only leaves.
+  const HEDGES = ['', 'roses', 'daisies', '', 'hydrangea', 'ivy', 'lavender', '', 'roses', 'berries', '', 'daisies', 'trellis', 'hydrangea', '', 'mixed'];
+
+  /** Which hedge grows at a tile: in no order, but always the same one. */
+  function hedgeAt(tx, ty) {
+    let h = Math.imul(tx + 1, 374761393) + Math.imul(ty + 1, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) & 15;
+  }
+
+  /** A leafy garden hedge. Where it faces you (`withFace`) there's a flower bed along its foot. */
+  function drawHedge({ g, px }, t, v, withFace) {
+    const rng = new Rng(v * 31 + 7), grows = HEDGES[v];
+    const dot = (colour, x, y, w = 1, h = 1) => { g.fillStyle = colour; px(x, y, w, h); };
+    dot(t.wall, 0, 0, TILE, TILE);
+    for (let i = 0; i < 9; i++) { // clumps of leaves, lit from above
+      const x = rng.int(14) - 1, y = rng.int(15), w = 3 + rng.int(3);
+      dot(t.lo, x, y + 2, w, 1);
+      dot('#4c7c30', x, y, w, 2);
+      dot(t.hi, x + 1, y, w - 2, 1);
+    }
+    for (let i = 0; i < 12; i++) dot(rng.chance(0.5) ? t.hi : t.lo, rng.int(TILE), rng.int(TILE));
+
+    // Flowers. Each is drawn round its middle, clear of the tile's edges.
+    const rose = (x, y, [mid, light, dark]) => { dot(dark, x - 1, y - 1, 3, 3); dot(mid, x - 1, y - 1, 2, 2); dot(light, x, y - 1); dot(mid, x + 1, y); };
+    const daisy = (x, y) => { dot('#f4f4ec', x - 1, y, 3, 1); dot('#f4f4ec', x, y - 1, 1, 3); dot('#f0c040', x, y); };
+    const bell = (x, y, colour) => { dot(colour, x, y, 2, 2); dot('#ffffff', x, y); };
+    const RED = ['#d8404c', '#ff8a8a', '#8a2034'], PINK = ['#f088b0', '#ffc8dc', '#a84a78'], PEACH = ['#f4a868', '#ffd8a8', '#b06a3c'];
+    if (grows === 'roses') {
+      const [a, b] = v < 8 ? [PINK, RED] : [RED, PEACH];
+      rose(4, 3, a); rose(11, 5, a); rose(6, 9, b); rose(13, withFace ? 2 : 12, a);
+    } else if (grows === 'daisies') {
+      for (const [x, y] of [[3, 4], [8, 2], [12, 6], [6, 8], [2, 12], [10, 12]]) if (!withFace || y < 10) daisy(x, y);
+    } else if (grows === 'hydrangea') {
+      const tones = v === 4 ? ['#6a8ae0', '#a8bcf8', '#4a5cac'] : ['#a878d8', '#d4b0f4', '#70489c'];
+      for (const [cx, cy] of withFace ? [[4, 4], [11, 6]] : [[4, 4], [12, 7], [5, 12]]) {
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y) < 4) dot(tones[y === 2 || (x + y) % 2 && y > 0 ? 2 : (x * 2 + y + 9) % 3 === 0 ? 1 : 0], cx + x, cy + y);
+      }
+    } else if (grows === 'lavender') {
+      for (const [x, y] of [[2, 3], [5, 1], [8, 4], [11, 2], [14, 4], [4, 9], [10, 9]]) { if (withFace && y > 7) continue; dot('#9a78d8', x, y, 1, 5); dot('#c8a8f4', x, y, 1, 2); dot('#9a78d8', x - 1, y + 2); dot('#6a4aa8', x + 1, y + 3); }
+    } else if (grows === 'ivy') { // trailing ivy with little white flowers
+      for (const x0 of [3, 9, 13]) for (let y = 0, x = x0; y < TILE; y++) { dot('#234a1c', x, y); if (y % 3 === 0) { dot('#8ab858', x - 1, y); dot('#8ab858', x + 1, y + 1); } x = x0 + ((y >> 2) % 2); }
+      for (const [x, y] of [[4, 5], [12, 3], [10, 9]]) bell(x, y, '#dfe8f4');
+    } else if (grows === 'berries') {
+      for (const [x, y] of [[3, 2], [4, 4], [10, 3], [12, 4], [7, 7], [5, 9], [12, 9], [2, 13], [9, 13]]) if (!withFace || y < 10) { dot('#c83444', x, y, 2, 2); dot('#ff9a9a', x, y); }
+    } else if (grows === 'trellis') { // white lattice with morning glories climbing it
+      for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) if ((x + y) % 8 === 0 || (x - y + 16) % 8 === 0) dot(y % 4 ? '#b8ae94' : '#d8d0b8', x, y);
+      for (const [x, y] of [[3, 3], [11, 2], [8, 7], [13, 9], [3, 12]]) if (!withFace || y < 9) { dot('#5a78e0', x - 1, y - 1, 3, 3); dot('#9ab4ff', x - 1, y - 1, 2, 1); dot('#fff4c8', x, y); }
+    } else if (grows === 'mixed') {
+      rose(4, 4, PEACH); daisy(11, 3); rose(12, 8, PINK); daisy(6, 9); if (!withFace) bell(3, 13, '#a878d8');
+    }
+    dot(t.hi, 1, 0, 3, 1); dot(t.hi, 7, 0, 2, 1); dot(t.hi, 12, 0, 3, 1); // light along the top
+    if (!withFace) return;
+
+    dot(t.lo, 0, 11, TILE, 5); // the shady foot of the hedge
+    for (let x = 0; x < TILE; x += 3) dot(t.wall, x + rng.int(2), 11, 2, 1 + rng.int(2));
+    dot('#3a2616', 0, 15, TILE, 1); // soil
+    const BED = [['#f4d050', '#ff9aba', '#f4f4ec'], ['#e85a5a', '#f4d050', '#c8a0f0'], ['#9ab0f8', '#f4f4ec', '#ff9aba'], ['#ffa860', '#c8a0f0', '#f4d050']][v & 3];
+    for (let i = 0, x = 1 + rng.int(2); x < 15; x += 3 + rng.int(2), i++) { // tulips and the like
+      const y = 12 + rng.int(2);
+      dot('#5f9440', x, y + 1, 1, 15 - y); dot('#4c7c30', x + 1, 14);
+      if (i % 3 === 2) continue; // only leaves
+      dot(BED[i % 3 + (v & 1)], x, y - 1, 1, 2); dot(BED[i % 3 + (v & 1)], x - 1, y); dot(BED[i % 3 + (v & 1)], x + 1, y);
+    }
+  }
+
   const WALL_SEEDS = [5, 17, 29, 43];
 
-  /** Wall variant `v`: 0-3, or 0-15 when the theme has a 64x64 `picture`. */
+  /** Wall variant `v`: 0-3, or 0-15 in the garden or when the theme has a 64x64 `picture`. */
   function wallTile(t, withFace, v, picture) {
     const seed = WALL_SEEDS[v & 3];
     const { c, g, px } = blank();
@@ -408,6 +474,9 @@ const Tiles = (() => {
         g.fillStyle = t.hi;
         for (let x = 0; x < TILE; x += 4) px(x + 1, 0, 2, 1);
         break;
+      case 'garden':
+        drawHedge({ g, px }, t, v, withFace);
+        return c; // with its own flower bed for a face
       case 'trees':
         drawTree({ g, px }, t, TREES[v & 3], withFace, rng);
         return c; // with its own trunks for a face
@@ -710,13 +779,15 @@ const Tiles = (() => {
   function tilesFor(t) {
     const floors = FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
-    const variants = [...Array(picture ? 16 : 4).keys()];
+    const garden = t.wallStyle === 'garden';
+    const variants = [...Array(picture || garden ? 16 : 4).keys()];
     const walls = variants.map((v) => wallTile(t, false, v, picture));
     const faces = variants.map((v) => wallTile(t, true, v, picture));
     return {
       floors, walls, faces,
       /** Which wall variant goes at (tx, ty). */
-      wallAt: picture ? (tx, ty) => (tx & 3) + 4 * (ty & 3) : (tx, ty) => (tx * 7 + ty * 13) & 3,
+      wallAt: garden ? hedgeAt
+        : picture ? (tx, ty) => (tx & 3) + 4 * (ty & 3) : (tx, ty) => (tx * 7 + ty * 13) & 3,
       gate: gateTile(floors[0]),
       door: [doorTile(floors[0], 0), doorTile(floors[0], 1)],
     };

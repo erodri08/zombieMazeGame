@@ -20,7 +20,7 @@
 const THEMES = {
   grass: {
     floor: '#24361c', speck: '#2e4424', wall: '#3e6a28', hi: '#5f9440', lo: '#1f3a14',
-    mortar: '#142010', accent: '#7dd050', wallStyle: 'hedge', floorStyle: 'grass',
+    mortar: '#142010', accent: '#7dd050', wallStyle: 'garden', floorStyle: 'grass',
     zombie: { skin: '#6ab04c', dark: '#477a30', hair: '#2e4a22' },
   },
   sand: {
