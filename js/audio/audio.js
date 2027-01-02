@@ -102,6 +102,7 @@ const Sound = (() => {
     quicksand: () => { tone(110, 0.5, { type: 'triangle', slide: -60, vol: 0.3 }); noise(0.4, { vol: 0.2, filter: 300 }); },
     ice:     () => { tone(1400, 0.12, { type: 'triangle', slide: 600, vol: 0.12 }); noise(0.08, { vol: 0.08, filter: 5000 }); },
     zap:     () => { tone(1600, 0.1, { slide: -1200, vol: 0.08 }); tone(900, 0.1, { slide: 700, vol: 0.06, at: 0.03 }); },
+    laser:   () => { tone(1100, 0.22, { slide: -900, vol: 0.08 }); tone(1110, 0.22, { type: 'sawtooth', slide: -920, vol: 0.05 }); },
     fire:    () => noise(0.5, { vol: 0.15, filter: 900 }),
     fireball: () => { noise(0.25, { vol: 0.2, filter: 1400 }); tone(180, 0.2, { type: 'triangle', slide: -90, vol: 0.12 }); },
     stone:   () => { tone(420, 0.08, { type: 'triangle', slide: -200, vol: 0.14 }); noise(0.12, { vol: 0.1, filter: 2600, at: 0.02 }); },

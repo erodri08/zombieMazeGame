@@ -74,6 +74,7 @@ const SHOTS = {
   zap:      { range: 5, reload: 120, speed: 2.6 },
   fireball: { range: 5, reload: 120, speed: 2.2 },
   stone:    { range: 6, reload: 240, speed: 2.4 }, // wind zombies: farther, but less often
+  laser:    { range: 5, reload: 120, speed: 2.8 },
   rubble:   { range: 5, reload: 120, speed: 2.2 }, // city zombies
 };
 const FIRE_EVERY     = 300;   // frames between new fires (volcano)

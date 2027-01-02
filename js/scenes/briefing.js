@@ -18,9 +18,9 @@ function levelCards(index) {
   add('keys', s.key, `FIND ${cfg.keys} KEYS`, 'FIND THEM ALL TO OPEN THE EXIT, THEN FOLLOW THE ARROW TO IT.', UI.yellow);
 
   const zombie = s.zombies[theme].right[0];
-  const thrown = { ice: 'ICE', fireball: 'FIREBALLS', rubble: 'ROCKS', stone: 'STONES', zap: 'SPARKS' }[t.shoot];
+  const thrown = { ice: 'ICE', fireball: 'FIREBALLS', rubble: 'ROCKS', stone: 'STONES', zap: 'SPARKS', laser: 'LASERS' }[t.shoot], verb = t.shoot === 'laser' ? 'SHOOT' : 'THROW';
   if (t.ghost) add('ghosts', zombie, 'GHOSTS', 'THEY CHASE YOU LIKE ZOMBIES, AND SOMETIMES DRIFT THROUGH WALLS.');
-  else if (thrown) add(`throw ${t.shoot}`, zombie, `ZOMBIES THROW ${thrown}`, 'THEY THROW WHEN THEY SEE YOU FROM A DISTANCE. EACH HIT COSTS A QUARTER OF A HEART.');
+  else if (thrown) add(`throw ${t.shoot}`, zombie, `ZOMBIES ${verb} ${thrown}`, `THEY ${verb} WHEN THEY SEE YOU FROM A DISTANCE. EACH HIT COSTS A QUARTER OF A HEART.`);
   else if (cfg.aggro) add('chase', zombie, 'ZOMBIES', 'IF ONE SEES YOU UP CLOSE, IT CHASES YOU. TOUCHING IT COSTS A HEART.');
   else add('zombies', zombie, 'ZOMBIES', 'TOUCHING ONE COSTS A HEART. KEEP AWAY FROM THEM.');
   if (index === 0) add('hearts', s.heart, 'HEARTS', 'PICK ONE UP TO GET A HEART BACK, OR A BONUS HEART IF YOU HAVE THEM ALL.', UI.red);

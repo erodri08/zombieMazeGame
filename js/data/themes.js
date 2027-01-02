@@ -98,7 +98,7 @@ const THEMES = {
   space: {
     floor: '#070a1e', speck: '#1c2450', wall: '#1c2a5c', hi: '#4460b0', lo: '#0e1636',
     mortar: '#04060f', accent: '#8aa4ff', wallStyle: 'hull', floorStyle: 'stars', fall: ['asteroid', 'blackhole'],
-    hunter: 'alien', portals: true, meteors: true, blackout: 'eclipse',
+    shoot: 'laser', hunter: 'alien', portals: true, meteors: true, blackout: 'eclipse',
     rock: ['#6a6078', '#383246', '#a89cb8'],
     zombie: { skin: '#8ac0a0', dark: '#5a8a70', hair: '#5a6a9a' },
   },

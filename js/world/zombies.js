@@ -225,7 +225,7 @@ class Projectile {
 
   /** Colours for the little burst when it hits something. */
   get debris() {
-    return { ice: ['#e8f8ff', '#9ad8f8'], zap: [UI.electric, UI.white], fireball: ['#ffd040', '#ff6a20'], stone: ['#b0b8bc', '#6a7478'], rubble: ['#b0a8c0', '#5a5468'] }[this.kind];
+    return { ice: ['#e8f8ff', '#9ad8f8'], zap: [UI.electric, UI.white], laser: ['#ff4a6a', '#ffd0d8'], fireball: ['#ffd040', '#ff6a20'], stone: ['#b0b8bc', '#6a7478'], rubble: ['#b0a8c0', '#5a5468'] }[this.kind];
   }
 
   draw(ctx, camX, camY) {
@@ -253,6 +253,14 @@ class Projectile {
       ctx.fillRect(sx - 1, sy - 1, 2, 1);
       ctx.fillStyle = this.kind === 'stone' ? 'rgba(255,255,255,0.6)' : 'rgba(255,90,200,0.6)'; // wind, or a neon glint
       ctx.fillRect(...back(3), 2, 1);
+    } else if (this.kind === 'laser') { // a straight beam, white-hot in the middle
+      for (let n = 0; n <= 4; n += 0.5) {
+        const [bx, by] = back(n);
+        ctx.fillStyle = '#ff2a50';
+        ctx.fillRect(bx - 1, by - 1, 3, 3);
+      }
+      ctx.fillStyle = '#ffe0e6';
+      for (let n = 0; n <= 3; n += 0.5) ctx.fillRect(...back(n), 1, 1);
     } else {
       // A crackling bolt: a jagged line back along its path, with a white-hot head.
       ctx.fillStyle = UI.electric;
