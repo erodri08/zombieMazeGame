@@ -182,9 +182,12 @@ const Sound = (() => {
   //   hold     true: stays at full volume until the note ends. Otherwise it dies away
   //   ring     without `hold`: seconds it takes to die away, whatever the note's length
   //   slide    starts this many cents off (100 = one semitone) and slides to the note
+  //   fall     starts this many cents above the note and drops to it over the note's length
+  //   fly      true: flies past you, from one ear to the other
   //   vibrato  how far the pitch wobbles, in cents
   //   echo     [seconds, loudness] of each repeat; it repeats twice
   //   filter   muffles everything above this frequency
+  //   sweep    [from, to, seconds]: a filter that closes as the note sounds; `bite` sharpens its edge
   //   crackle  loudness of sparks: bursts of noise in time with the note's own buzz
   const PARTS = {
     lead:   { waves: [['triangle', 1, 1]], vol: 0.18 },
@@ -204,6 +207,9 @@ const Sound = (() => {
     far:    { waves: [['square', 1, 0.5], ['square', 2, 0.25], ['triangle', 0.5, 0.5]], vol: 0.07, attack: 0.2, hold: true, vibrato: 10, echo: [0.45, 0.5], filter: 1300 },
     organ:  { waves: [['square', 1, 0.5], ['square', 2, 0.3], ['triangle', 0.5, 0.5]], vol: 0.075, attack: 0.01, hold: true, filter: 3000 },
     coil:   { waves: [['pulse4', 1, 1]], vol: 0.13, attack: 0.003, hold: true, crackle: 0.9, echo: [0.09, 0.22], filter: 5500 }, // a singing Tesla coil
+    synth:  { waves: [['sawtooth', 0.992, 0.4], ['sawtooth', 1, 0.4], ['sawtooth', 1.008, 0.4]], vol: 0.07, attack: 0.008, hold: true, sweep: [6500, 1500, 0.35], bite: 5, echo: [0.185, 0.35] },
+    acid:   { waves: [['sawtooth', 1, 0.8], ['square', 0.5, 0.35]], vol: 0.12, ring: 0.2, sweep: [2600, 260, 0.14], bite: 9 }, // a squelchy synth bass
+    laser:  { waves: [['sawtooth', 1, 0.6], ['pulse25', 1.01, 0.6]], vol: 0.055, hold: true, fall: 2600, fly: true, filter: 4200, echo: [0.13, 0.3] }, // pew!
   };
 
   /** A square wave that is "up" for only part of each cycle (`duty`), which sounds thinner and reedier. */
@@ -219,7 +225,9 @@ const Sound = (() => {
   }
 
   /** One note of a song, and its echoes. */
+  let flySide = 1; // each one that flies past comes from the other side to the last
   function playNote(freq, dur, part, velocity, at) {
+    flySide = -flySide;
     playOnce(freq, dur, part, velocity, at);
     if (!part.echo) return;
     const [delay, loudness] = part.echo;
@@ -228,7 +236,7 @@ const Sound = (() => {
   }
 
   function playOnce(freq, dur, part, velocity, at) {
-    const { waves, vol, attack = 0.005, hold, ring, slide, slideTime = 0.06, vibrato, filter, crackle } = part;
+    const { waves, vol, attack = 0.005, hold, ring, slide, slideTime = 0.06, fall, fly, vibrato, filter, sweep, bite = 1, crackle } = part;
     const t = ctx.currentTime + at, peak = Math.max(0.0002, (vol * velocity) / 100);
     const end = t + (hold ? dur + 0.06 : ring || dur);
     const gain = ctx.createGain();
@@ -240,11 +248,22 @@ const Sound = (() => {
     } else gain.gain.exponentialRampToValueAtTime(peak, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, end);
     let out = gain;
-    if (filter) {
+    if (filter || sweep) {
       out = ctx.createBiquadFilter();
       out.type = 'lowpass';
-      out.frequency.value = filter;
+      out.Q.value = bite;
+      if (sweep) {
+        out.frequency.setValueAtTime(sweep[0], t);
+        out.frequency.exponentialRampToValueAtTime(sweep[1], t + sweep[2]);
+      } else out.frequency.value = filter;
       gain.connect(out);
+    }
+    if (fly && ctx.createStereoPanner) { // (very old browsers have none)
+      const pan = ctx.createStereoPanner();
+      pan.pan.setValueAtTime(-0.9 * flySide, t);
+      pan.pan.linearRampToValueAtTime(0.9 * flySide, end);
+      out.connect(pan);
+      out = pan;
     }
     out.connect(musicBus);
     let wobble = null;
@@ -265,6 +284,10 @@ const Sound = (() => {
       if (slide) {
         osc.detune.setValueAtTime(slide, t);
         osc.detune.linearRampToValueAtTime(0, t + slideTime);
+      }
+      if (fall) {
+        osc.detune.setValueAtTime(fall, t);
+        osc.detune.linearRampToValueAtTime(0, t + dur * 0.7);
       }
       if (wobble) wobble.connect(osc.detune);
       level.gain.value = loudness;

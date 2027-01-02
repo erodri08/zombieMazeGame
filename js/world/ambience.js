@@ -44,9 +44,6 @@ class Ambience {
         if (r() < 0.06) add({ x: r() * VIEW_W, y: anyY(), vx: (r() - 0.5) * 0.3, vy: (r() - 0.5) * 0.3, color: '#d8ff70', life: 120, sway: true });
         if (r() < 0.05) add({ x: r() * VIEW_W, y: top, vx: 0.2, vy: 0.4, color: '#3a8a3a', w: 2, sway: true });
         break;
-      case 'city': // neon drizzle
-        if (r() < 0.3) add({ x: r() * VIEW_W, y: top, vx: -0.3, vy: 2.4 + r(), color: ['#ff5ac8', '#7af0ff', '#c77dff'][Math.floor(r() * 3)], h: 2 });
-        break;
       case 'space': // drifting starlight
         if (r() < 0.12) add({ x: VIEW_W, y: anyY(), vx: -0.2 - r() * 0.6, vy: 0, color: r() < 0.7 ? '#ffffff' : '#8aa4ff', life: 900 });
         break;

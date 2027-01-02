@@ -2,6 +2,11 @@
 // Tiles drawn with code: floors and walls for every theme, gates, doors, switches, wind vents,
 // the train and its track, and the lab furniture. All of them are made once, at start-up.
 
+// The neon city's windows, lit and unlit, and which of its wall pictures is the one with a sign.
+const CITY_LIGHTS = ['#8a4ae0', '#ff5ac8', '#5ad8f0', '#ffd8f0'];
+const CITY_DARK = '#171026';
+const CITY_SIGN = 2;
+
 const Tiles = (() => {
   /** A new picture: its canvas, its context, and a quick way to fill a rectangle on it. */
   function blank(width = TILE, height = TILE) {
@@ -313,14 +318,14 @@ const Tiles = (() => {
         px(0, 0, TILE, TILE);
         g.fillStyle = t.wall;
         px(0, 0, TILE, 1); px(0, 0, 1, TILE);
-        const lights = ['#171026', '#171026', '#171026', '#8a4ae0', '#ff5ac8', '#5ad8f0', '#ffd8f0'];
+        const lights = [CITY_DARK, CITY_DARK, CITY_DARK, ...CITY_LIGHTS];
         for (let y = 2; y < 14; y += 4) {
           for (let x = 2; x < 14; x += 4) {
             g.fillStyle = lights[rng.int(lights.length)];
             px(x, y, 2, 2);
           }
         }
-        if (seed === 29) { // one tile in four carries an upright sign
+        if (v === CITY_SIGN) { // one tile in four carries an upright sign
           g.fillStyle = '#120c1e';
           px(4, 1, 8, 13);
           g.fillStyle = '#ff5ac8';
