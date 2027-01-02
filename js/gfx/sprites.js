@@ -3,11 +3,6 @@
 // key and '.' is transparent; sprites get a dark outline and are recoloured for each theme.
 
 const Sprites = (() => {
-  function zombiePalette(z) {
-    return { G: z.skin, g: z.dark, h: z.hair, R: '#ff3030', D: '#401010',
-             T: z.shirt, t: shadeHex(z.shirt, 0.75), N: z.pants };
-  }
-
   // ------------------------------------------------------------- builder ----
   function hexToRgb(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -17,6 +12,12 @@ const Sprites = (() => {
     const [r, g, b] = hexToRgb(hex);
     const c = (v) => Math.max(0, Math.min(255, Math.round(v * f))).toString(16).padStart(2, '0');
     return '#' + c(r) + c(g) + c(b);
+  }
+
+  /** Part of the way (0-1) from one colour to another. */
+  function mixHex(from, to, part) {
+    const b = hexToRgb(to);
+    return '#' + hexToRgb(from).map((v, i) => Math.round(v + (b[i] - v) * part).toString(16).padStart(2, '0')).join('');
   }
 
   /** Rasterise rows of palette keys into a canvas, adding a 1px outline. */
@@ -81,15 +82,33 @@ const Sprites = (() => {
   /** Move a picture `dx` pixels sideways. */
   const nudge = (rows, dx) => rows.map((row) => (dx > 0 ? '.'.repeat(dx) + row.slice(0, -dx) : dx < 0 ? row.slice(-dx) + '.'.repeat(-dx) : row));
 
+  /** Lay rows over others, wherever they aren't see-through. */
+  const overlay = (rows, top) => rows.map((row, y) => [...row].map((ch, x) => (top[y] && top[y][x] !== '.' ? top[y][x] : ch)).join(''));
+
   /** A zombie's walk in all four directions, like the player's: standing, then a step with each foot. */
-  function zombieSet(z) {
-    const pal = { ...zombiePalette(z), ...z.coat };
-    const barefoot = (rows) => rows.map((row) => row.replace(/P/g, 'N').replace(/B/g, 'G'));
+  function zombieSet(theme, { skin, dark, hair }) {
+    const outfit = ZOMBIE_OUTFITS[theme];
+    const worn = Object.entries(RESIDENTS[theme][0].pal).map(([key, colour]) => [key, mixHex(colour, outfit.stain || '#4a4236', 0.3)]);
+    const pal = { g: dark, ...Object.fromEntries(worn), ...outfit.pal, G: skin, '#': dark, h: hair, R: '#ff3030', D: '#401010' };
+    pal.A = pal[outfit.sleeve || 'T'];
+    pal.a = shadeHex(pal.A, 0.75);
+    // One shoe is gone and one trouser leg torn: on the right as you face them.
+    const dress = (view, rows) => rows.map((row, y) => [...row].map((ch, x) => {
+      const ragged = view === 'back' ? x < 8 : x > 7;
+      if (ch === 'P') return y === 0 && outfit.tails ? 'T' : y === 1 && (outfit.legs === 'bare' || ragged) ? 'G' : 'N';
+      if (ch === 'B') return ragged ? 'G' : 'B';
+      return ch;
+    }).join('')).map((row, y, all) => {
+      const shoe = all[y + 1] && all[y + 1].indexOf('B');
+      if (outfit.legs === 'boots' && shoe > 0) return row.slice(0, shoe) + row.slice(shoe, 8).replace(/N/g, 'B') + row.slice(8);
+      return outfit.legs === 'fins' && view === 'front' ? row.replace('..BBB', 'BBBBB') : row;
+    });
     // The head lolls: `loll` is how far it moves in each frame.
     const frames = (view, legs, loll) => legs.map((l, i) => {
-      const head = z.spiky ? SPIKY_HAIR.concat(ZOMBIE_HEAD[view].slice(3)) : ZOMBIE_HEAD[view];
-      const body = ZOMBIE_BODY[view][i], rows = z.coat ? labCoat(view, head, body, l) : head.concat(body, l);
-      return build(nudge(rows.slice(0, head.length), loll[i]).concat(barefoot(rows.slice(head.length))), pal);
+      const hat = outfit.head ? outfit.head[view] || outfit.head : [];
+      const head = hat.concat(ZOMBIE_HEAD[view].slice(hat.length));
+      const body = overlay(outfit[view].map((row) => `....${row}....`), ZOMBIE_ARMS[view][i]);
+      return build([...nudge(head, loll[i]), ...body, ...dress(view, l)], pal);
     });
     const right = frames('side', LEGS_SIDE, [0, 1, 0]);
     return { down: frames('front', LEGS_FRONT, [0, -1, 1]), up: frames('back', LEGS_FRONT, [0, -1, 1]), right, left: right.map(flipH) };
@@ -122,7 +141,7 @@ const Sprites = (() => {
     sheet.decor = {};
     sheet.themeIcon = {};
     for (const [name, t] of Object.entries(THEMES)) {
-      sheet.zombies[name] = zombieSet(t.zombie);
+      sheet.zombies[name] = zombieSet(name, t.zombie);
       if (t.ghost) for (const [dir, frames] of Object.entries(sheet.zombies[name])) sheet.zombies[name][dir] = frames.map((img) => faded(img, 0.78));
       sheet.tiles[name] = Tiles.tilesFor(t);
       if (t.rock) {

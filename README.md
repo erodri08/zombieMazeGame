@@ -226,7 +226,7 @@ zombieMazeGame/
 │   │                           and the music player, including the tempo speed-up.
 │   │
 │   ├── art/                    The pixel art, drawn as grids of text.
-│   │   ├── people.js           Zombies, walking legs, and the people you heal in each section.
+│   │   ├── people.js           Zombies, walking legs, and the people you heal. Each level's zombies wear a ragged copy of their healed outfit.
 │   │   ├── costumes.js         The player's outfit for each level.
 │   │   ├── doctors.js          The cutscene scientists and what each one wears.
 │   │   ├── hunters.js          The shark, snake, bloodman and alien saucer.

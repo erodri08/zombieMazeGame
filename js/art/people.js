@@ -13,8 +13,8 @@ const LEGS_SIDE = [
   ['.....PPPPP......', '.....PPPP.......', '....BBBBBB......', '................'],
 ];
 
-// Heads seen from the front, behind and the side (facing right). Zombies walk on
-// the player's legs, barefoot, lurching from side to side with their arms out.
+// Zombies' heads seen from the front, behind and the side (facing right). They walk on
+// the player's legs, lurching from side to side with their arms out.
 const ZOMBIE_HEAD = {
   front: [
     '................',
@@ -44,95 +44,172 @@ const ZOMBIE_HEAD = {
     '.....GGGGDD.....',
   ],
 };
-const SPIKY_HAIR = [
-  '.....h..h..h....',
-  '....hhh.hh.hh...',
-  '....hhhhghhh....',
-];
-// Bodies: standing, then a step with each foot. One arm reaches as the other drops.
-const ZOMBIE_BODY = {
+// Their arms in each pose, laid over the outfit's body: standing, then a step with each foot. One
+// reaches as the other drops. `A` is sleeve, and one sleeve has been torn off.
+const ZOMBIE_ARMS = {
   front: [
-    [
-      '..GGTTTTTTTTGG..',
-      '..G.TTtTTTTT.G..',
-      '....TTTTTtTT....',
-      '....TtTTTTTT....',
-      '....NNNNNNNN....',
-    ],
-    [
-      '..GGTTTTTTTTG...',
-      '..G.TTtTTTTTGGG.',
-      '..G.TTTTTtTT....',
-      '....TtTTTTTT....',
-      '....NNNNNNNN....',
-    ],
-    [
-      '...GTTTTTTTTGG..',
-      '.GGGTTtTTTTT.G..',
-      '....TTTTTtTT.G..',
-      '....TtTTTTTT....',
-      '....NNNNNNNN....',
-    ],
+    ['..GA........AA..', '..G..........G..'],
+    ['..GA........A...', '..G.........AGG.', '..G.............'],
+    ['...A........AA..', '.GGG.........A..', '.............G..'],
   ],
   back: [ // hands held out ahead, so they show above the shoulders
-    [
-      '..GGTTTTTTTTGG..',
-      '..GGTTTTTTTTGG..',
-      '....TTTtTTTT....',
-      '....TTTTTTtT....',
-      '....NNNNNNNN....',
-    ],
-    [
-      '..GGTTTTTTTTGG..',
-      '....TTTTTTTTGG..',
-      '....TTTtTTTT.G..',
-      '....TTTTTTtT....',
-      '....NNNNNNNN....',
-    ],
-    [
-      '..GGTTTTTTTTGG..',
-      '..GGTTTTTTTT....',
-      '..G.TTTtTTTT....',
-      '....TTTTTTtT....',
-      '....NNNNNNNN....',
-    ],
+    ['..GA........GA..', '..AA........GG..'],
+    ['..GA........GA..', '............GG..', '.............G..'],
+    ['..GA........GA..', '..AA............', '..A.............'],
   ],
   side: [
-    [
-      '.....TTTTTT.....',
-      '....TTtTTTttGGG.',
-      '....TTTTTtTGG...',
-      '....TtTTTTT.....',
-      '.....NNNNN......',
-    ],
-    [
-      '.....TTTTTT.....',
-      '....TTtTTttGGGG.',
-      '....TTTTTTt.....',
-      '....TtTTTTTGG...',
-      '.....NNNNN......',
-    ],
-    [
-      '.....TTTTTT.....',
-      '....TTtTTTTGG...',
-      '....TTTTTttGGGG.',
-      '....TtTTTTT.....',
-      '.....NNNNN......',
-    ],
+    ['................', '..........aaGGG.', '..........aGG...'],
+    ['................', '.........aaGGGG.', '................', '..........aGG...'],
+    ['................', '..........aGG...', '.........aaGGGG.'],
   ],
 };
-/** Dress a zombie as a scientist: goggles, and a long lab coat hanging open over a shirt and tie. */
-function labCoat(view, head, body, legs) {
-  const paint = (row, x, keys) => row.slice(0, x) + keys + row.slice(x + keys.length);
-  const coatTails = legs.map((row, i) => (i === 0 ? row.replace(/P/g, 'T') : row));
-  const long = [...body.slice(0, 4), body[4].replace(/N/g, 'T')];
-  const goggles = { front: [4, 4, 'kRkkkkRk'], side: [4, 4, 'kkkkkkRk'], back: [3, 4, 'kkkkkkkk'] }[view];
-  const face = head.map((row, i) => (i === goggles[0] ? paint(row, goggles[1], goggles[2]) : row));
-  if (view !== 'front') return [...face, ...long, ...coatTails];
-  const open = ['SKKS', 'SKKS', '.KS.', '.NN.', '.NN.']; // what shows between the two sides of the coat
-  const front = long.map((row, i) => [...row].map((ch, x) => (x > 5 && x < 10 && open[i][x - 6] !== '.' ? open[i][x - 6] : ch)).join(''));
-  return [...face, ...front, ...coatTails];
-}
+
+// What each theme's zombies wear: whatever the first of its RESIDENTS (below) does, in the same
+// palette keys, but dirty, torn (# is skin showing through) and short of a shoe.
+//    head     rows that replace ZOMBIE_HEAD's from the top: one list for every view, or one for each
+//    front / back / side    the body, 5 rows of the middle 8 columns
+//    sleeve   the sleeves' colour, if not T          tails    a coat that hangs down over the legs
+//    legs     'boots', 'bare' or 'fins'              pal      extra colours
+//    stain    what their clothes have faded towards, if not dirt
+const ZOMBIE_OUTFITS = (() => {
+  const NONE = '................', HAIR = '.....hhhhhh.....';
+  return {
+    grass: {
+      head: ['.....SSSSSS.....', '.....SS#SSS.....', '.....ssssss.....', '..SSSSSSSSS.SS..'],
+      front: ['TNTTTT#T', 'TNT#TTTT', 'NNNyyNNN', 'N#NNNNNN', 'NNNNNN#N'],
+      back: ['TNTTTTNT', 'TTNTTNTT', 'TTTNNT#T', 'NNNNNNNN', 'NNN#NNNN'],
+      side: ['.TTNTTT.', 'TTTNT#T.', 'TTNNNNN.', 'NNNNNNN.', '.N#NNN..'],
+    },
+    sand: {
+      head: ['......CCCC......', '.....CCCCCC.....', '.....cccccc..C..', '..CCCCCCCCCCCC..'],
+      front: ['TTTTTTTT', 'tttttttt', 'uuu#uuuu', 'TTTTTT#T', 'tNttNttN'],
+      back: ['TTTTTTTT', 'tttttttt', 'uuuuuu#u', 'TT#TTTTT', 'NttNttNt'],
+      side: ['.TTTTTT.', 'ttttttt.', 'uuu#uuu.', 'TTTTTTT.', '.tNttN..'],
+    },
+    mud: {
+      head: [NONE, HAIR, '....oooooooo....'],
+      front: ['TNTTTTNT', 'TNTmTT#T', 'NNNNmNNN', 'NmNNNmmN', 'NNmNNNNN'],
+      back: ['TNTTTTNT', 'TTNTTNTT', 'TmNNNNTT', 'NmmNN#NN', 'NNNNmmNN'],
+      side: ['.TTNTTT.', 'TTmNTTT.', 'TNNNNNm.', 'NNmmN#N.', '.NNNmN..'],
+      legs: 'boots',
+    },
+    sunset: { // one lens has fallen out of the sunglasses
+      head: {
+        front: [NONE, '.....hhhhhhff...', '....hhhhghfyf...', '....GgGGGGff....', '....kkMkGGRG....'],
+        back: [NONE, '...ffhhhhhh.....', '...fyfhhghhh....', '....ffghhhhh....'],
+        side: [NONE, '.....hffhhh.....', '....hfyfhhhh....', '....hhffGGGG....', '....hhkkGGRG....'],
+      },
+      front: ['tTGGGTtT', 'TTGGTTtT', 'TtTGTTTT', 'TTT#TtTT', 'NNNNNNNN'],
+      back: ['TtTTTTtT', 'TTTTtTTT', 'TtT#TTTT', 'TTTTTtTT', 'NNNNNNNN'],
+      side: ['.TtTTTG.', 'TTTTtTG.', 'TtT#TTT.', 'TTTtTTT.', '.NNNNN..'],
+      legs: 'bare',
+    },
+    stone: {
+      head: {
+        front: ['.......LL.......', '.....OOLkOO.....', '....OOkOOOOO....', '....oooooooo....'],
+        back: [NONE, '.....OOOOOO.....', '....OOOOOkOO....', '....oooooooo....'],
+        side: [NONE, '.....OOOOOO.....', '....OOkOOOOLL...', '....oooooooLk...'],
+      },
+      front: ['TkTTTTkT', 'TkT#TTkT', 'TTkTTkTT', 'kkkOOkkk', 'NNNNNNNN'],
+      back: ['TkTTTTkT', 'TTkTTkTT', 'TTTkkT#T', 'kkkkkkkk', 'NNNNNNNN'],
+      side: ['.TTkTTT.', 'TTTkTTT.', 'TT#TkTT.', 'kkkkkkO.', '.NN#NN..'],
+    },
+    water: {
+      head: {
+        front: [NONE, HAIR, '....kMMkkMkk....', '....kMMkkkMk....'],
+        back: [NONE, HAIR, '....kkkkkkkk....'],
+        side: [NONE, HAIR, '....hhhhkMMk....', '....kkkkkMMk....'],
+      },
+      front: ['TtTTTTtT', 'TtTT#TtT', 'TTttttTT', 'T#TTTTTT', 'TtTTTTtT'],
+      back: ['TtTTTTtT', 'TtTTTTtT', 'TTttttTT', 'TTTT#TTT', 'TtTTTTtT'],
+      side: ['.TTtTTT.', 'TTTtTTT.', 'TTttttT.', 'T#TTTTT.', '.TtTTT..'],
+      legs: 'fins',
+    },
+    jungle: {
+      head: {
+        front: [NONE, '.....rrrrrr.....', '....rrrrrrrrrr..'],
+        back: [NONE, '.....rrrrrr.....', '..rrrrrrrrrr....'],
+        side: [NONE, '.....rrrrrr.....', '..rrrrrrrrrr....'],
+      },
+      front: ['TtTTTtTT', 'TTtTT#Tt', 'tTTTtTTT', 'T#TtTTTT', 'uuuuuuuu'],
+      back: ['TTtTTTtT', 'tTTTtTTT', 'TT#TTTtT', 'TtTTtTTT', 'uuuuuuuu'],
+      side: ['.TtTTtT.', 'TTTtTTT.', 'TtTT#Tt.', 'TTTtTTT.', '.uuuuu..'],
+      legs: 'boots',
+    },
+    ice: { // the padding is coming out of the coat
+      head: ['......WW........', '.....rrrrrr.....', '....rWrr#rrW....', '....WWWWWWWW....'],
+      front: ['rrrrrrrr', 'TTTTrrTT', 'tWttrrtt', 'TTTTT#rT', 'WWWWWWWW'],
+      back: ['rrrrrrrr', 'TTTTTTTT', 'tttWWttt', 'TTTTTT#T', 'WWWWWWWW'],
+      side: ['.rrrrrr.', 'TTTTTrr.', 'ttWttrt.', 'TT#TTTT.', '.WWWWW..'],
+      legs: 'boots',
+    },
+    fire: {
+      front: ['TTTnnTTT', 'TTTnn#TT', 'tttttttt', 'NTTnnTTT', 'tttt#ttt'],
+      back: ['TTTTTTTT', 'TTTTNTTT', 'tttttttt', 'TTNNTT#T', 'tttttttt'],
+      side: ['.TTTTTn.', 'TTTTTTn.', 'ttttttt.', 'TT#TNTn.', '.ttttt..'],
+      stain: '#100010', // soot
+    },
+    castle: { // ghosts, so pale rather than dirty
+      front: ['tUUjjUUt', 'tUU#UUUt', 'ttUUUUtt', 'tNNNNNNt', 'tN#NNNNt'],
+      back: ['TTTTTTTT', 'TTTTTTTT', 'TTtTTTTT', 'TTTTTT#T', 'TTTTTTTT'],
+      side: ['.TTTTtU.', 'TTTTTtU.', 'TTTTTtt.', 'TT#TTTN.', 'TTTTNN..'],
+      tails: true, stain: '#dce6ff',
+    },
+    city: { // a lens gone from the shades, and the tie pulled loose
+      head: {
+        front: [NONE, '.....hhsshh.....', '....hhsshghh....', '....GgGGGGGG....', '....kvvkGGRG....'],
+        back: [NONE, '.....hhsshh.....', '....hhhsshhh....'],
+        side: [NONE, '.....hhsshh.....', '....hhhhsshh....', '....hhhGGGGG....', '....hhkkGGRG....'],
+      },
+      front: ['TtUjjUtT', 'TTtUjtTT', 'TTTtjTmT', 'T#TtTTTT', 'NNNNNNNN'],
+      back: ['TTTTTTTT', 'TTTTTTTT', 'TTTTTT#T', 'TTTtTTTT', 'TTTtTTTT'],
+      side: ['.TTTTtj.', 'TTTTTtj.', 'TTTTTTt.', 'T#TTTTT.', '.NNNNN..'],
+      stain: '#1e1e26',
+    },
+    wind: {
+      head: {
+        front: ['.....HHHHHH.....', '....HHHHHHHH....', '....kMMkkMkk....'],
+        back: ['.....HHHHHH.....', '....HHHHHHHH....', '....kkkkkkkk....', '....HHHHH#HH....', '....HHHHHHHH....'],
+        side: ['.....HHHHHH.....', '....HHHHHHHH....', '....kkkkkkMk....', '....HHHGGGGG....', '....HHgGGGRG....'],
+      },
+      front: ['ssssssss', 'TTTTssTT', 'T#TTssTT', 'TtTTTsTT', 'WWWWWWWW'],
+      back: ['ssssssss', 'TTTTTTTT', 'TTTT#TTT', 'TtTTTTtT', 'WWWWWWWW'],
+      side: ['.ssssss.', 'TssTTTT.', 'sTTTTTT.', 'TtT#TTT.', '.WWWWW..'],
+    },
+    electric: { // a crack down the helmet
+      head: {
+        front: ['.....YYkkYY.....', '....YWYkkYkY....', '....YYYkkkYY....', '....kkkkkkkk....', '....YRGGGGRY....', '....YGGGGGGY....', '.....yDDDDy.....'],
+        back: ['.....YYkkYY.....', '....YYYkkYYY....', '....YkYkkYYY....', '....YYkkkYYY....', '....YYYkkYYY....', '....YYYkkYYY....', '.....yyyyyy.....'],
+        side: ['.....YYYYYY.....', '....YYWYYkYY....', '....YYYYkYYY....', '....YYYkkkkk....', '....YYYGGGRG....', '....YYYGGGGG....', '.....yyGGDD.....'],
+      },
+      front: ['ttttYttt', 'tttYYttt', 'ttYYYYtt', 't#tYYttt', 'TTTYTTTT'],
+      back: ['tttttttt', 'tttttttt', 'tt#ttttt', 'tttttttt', 'TTTTTTTT'],
+      side: ['.tttttY.', 'ttttttt.', 'ttttYtt.', 't#ttttt.', '.TTTTT..'],
+    },
+    space: {
+      head: {
+        front: ['.....WWWWWW.....', '....WWWWWgWW....', '...WWhhhhhhWW...', '...WhGGGGGGhW...', '...WGRGGGGRGW...', '...gGGGGGGGGW...', '....WGDDDDGW....'],
+        back: ['.....WWWWWW.....', '....WWWWWWWW....', '...WWgWWWWWWW...', '...WWWgWWWWWW...', '...WWWgWWWWWW...', '...WWWWWWWWWW...', '....WWWWWWWW....'],
+        side: ['.....WWWWWW.....', '....WWWgWWWW....', '...WWWWhhhhWW...', '...WWWhGGGGGW...', '...WWWhGGGRGW...', '...WWWGGGGGGW...', '....WWGGGDDW....'],
+      },
+      front: ['TggggggT', 'WgrbggWW', 'W#ggggWW', 'WWWWWW#W', 'gTWWWWTg'],
+      back: ['TBBBBBBT', 'WBBBBBBW', 'WBBBBBBW', 'WBBBBBBW', 'gTWW#WTg'],
+      side: ['.WTgggg.', 'BBWWgrg.', 'BBWWWWW.', 'BB#WWWW.', '.gTWWg..'],
+      sleeve: 'W',
+    },
+    lab: { // goggles, and a long lab coat hanging open over a shirt and tie
+      head: {
+        front: [...ZOMBIE_HEAD.front.slice(0, 4), '....kRkkkkRk....'],
+        back: [...ZOMBIE_HEAD.back.slice(0, 3), '....kkkkkkkk....'],
+        side: [...ZOMBIE_HEAD.side.slice(0, 4), '....kkkkkkRk....'],
+      },
+      front: ['TTUKKUTT', 'TTUKKUTT', 'TTtKUtTT', 'T#TNNTTT', 'TTTNNTTT'],
+      back: ['TTTTTTTT', 'TTTTTTTT', 'TTTtTT#T', 'TTTTTTTT', 'TTTTTTTT'],
+      side: ['.TTTTTU.', 'TTTTTTK.', 'TTTTTTT.', 'T#TTTTT.', 'TTTTTT..'],
+      tails: true, pal: { k: '#2c3438' },
+    },
+  };
+})();
 
 // The people you heal, arms out for a hug, dressed for where they live. Keyed by theme: each
 // section's zombies turn into its scientist (see doctors.js) and then these, in order.
@@ -255,10 +332,9 @@ const RESIDENTS = (() => {
       body: ['..TTrrrrrrrrTT..', '..TTTTTTrrTTTT..', '..W.tttttrrt.W..', '....TTTTTrrT....', '....WWWWWWWW....'],
       legs: BOOTS,
     })],
-    // A volcano firefighter: a red helmet, and an orange coat with bright stripes.
+    // A volcano firefighter's orange coat with bright stripes.
     fire: [person({
-      pal: { G: SKIN.tan, h: HAIR.black, T: '#e8702a', t: '#ffe870', N: '#3a2a2a', B: '#1a1418', H: '#d82a20', n: '#8a1410', y: '#ffd23f' },
-      hat: ['......HHHH......', '.....HHyyHH.....', '....HHHyyHHH....', '...nnnnnnnnnn...'],
+      pal: { G: SKIN.tan, h: HAIR.black, T: '#e8702a', t: '#ffe870', N: '#3a2a2a', B: '#1a1418', n: '#8a1410' },
       body: ['..TTTTTnnTTTTT..', '..t.TTTnnTTT.t..', '..G.tttttttt.G..', '....TTTnnTTT....', '....tttttttt....'],
     })],
     // A black cape lined with red, over a white ruffled shirt.
@@ -267,11 +343,11 @@ const RESIDENTS = (() => {
       body: ['..TTtUUjjUUtTT..', '..GTtUUUUUUtTG..', '..GTttUUUUttTG..', '...TtNNNNNNtT...', '...TtNNNNNNtT...'],
       legs: ['...TtNN..NNtT...', '...T.NN..NN.T...', '.....BB..BB.....', '................'],
     })],
-    // Dyed hair, a glowing visor and a neon-trimmed jacket.
+    // A black suit with neon-edged lapels, a pink tie, shades and a dyed streak.
     city: [person({
-      pal: { G: SKIN.light, h: '#ff5ac8', T: '#3a2a6a', t: '#40f0f0', U: '#ff6ad0', N: '#1e1a30', B: '#40f0f0', v: '#40f0f0' },
-      hat: ['.......hhh......', '.....hhhhhhh....', '....hhhhhhhh....', '....hGGGGGGh....', '....vvvvvvvv....'],
-      body: ['..TTtTUUUUTtTT..', '..t.TtTUUTtT.t..', '..G.TTtTTtTT.G..', '....TTTttTTT....', '....NNNNNNNN....'],
+      pal: { G: SKIN.light, h: HAIR.black, s: '#ff5ac8', T: '#1e1e28', t: '#40f0f0', U: '#f0f0f8', j: '#ff5ac8', m: '#ff5ac8', N: '#1e1e28', B: '#8a4ae0', k: '#14121c', v: '#40f0f0' },
+      hat: ['.......hhh......', '.....hhsshhh....', '....hhsshhhh....', '....hGGGGGGh....', '....kvvkkvvk....'],
+      body: ['..TTTtUjjUtTTT..', '..T.TTtjjtTT.T..', '..G.TTTjjTmT.G..', '....TTTttTTT....', '....NNNNNNNN....'],
     })],
     // A flyer: a leather cap with goggles, a white scarf and a fleecy jacket.
     wind: [person({
