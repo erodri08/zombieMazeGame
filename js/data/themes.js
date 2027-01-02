@@ -74,7 +74,7 @@ const THEMES = {
   },
   jungle: {
     floor: '#12300f', speck: '#1b4016', wall: '#0f4a1e', hi: '#2c7a34', lo: '#082a10',
-    mortar: '#041608', accent: '#58c060', wallStyle: 'hedge', floorStyle: 'grass', fall: 'quicksand', hunter: 'snake', rain: true,
+    mortar: '#041608', accent: '#58c060', wallStyle: 'trees', floorStyle: 'grass', fall: 'quicksand', hunter: 'snake', rain: true,
     quicksand: ['#1c1006', '#5a3c1c', '#7a5428'], // dark mud
     zombie: { skin: '#7a9a3a', dark: '#4e6a22', hair: '#1e3a14' },
   },

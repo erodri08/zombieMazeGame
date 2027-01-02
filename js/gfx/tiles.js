@@ -287,6 +287,66 @@ const Tiles = (() => {
     });
   }
 
+  // The jungle's trees: one to a tile, as clumps of leaves [x, y, radius], nearest first. Their
+  // colours are middle, light and shadow.
+  const TREES = [
+    { leaves: ['#1f5c2a', '#3f8a3c', '#0c3418'], clumps: [[8, 8.7, 4.6], [3.4, 7.8, 3.7], [12.6, 7.8, 3.7], [8, 4, 4.3]] },
+    { palm: true, leaves: ['#35742a', '#6aa43e', '#123e1a'] },
+    { leaves: ['#164e34', '#2f7a4e', '#082a1c'], clumps: [[4.5, 9, 4.4], [11.5, 9, 4.4], [3.8, 5, 3.8], [12.2, 5, 3.8], [8, 3.6, 4]], vines: [3, 12] },
+    { leaves: ['#2e581f', '#587f30', '#122f10'], clumps: [[8, 8.5, 5], [3.4, 8, 3.8], [12.6, 8, 3.8], [5.3, 4, 3.7], [10.7, 4, 3.7]], flowers: [[4, 4], [12, 7], [7, 8]] },
+  ];
+  const BARK = ['#56391f', '#7e5932', '#2e1e10'];
+
+  /** A tree in thick, dark undergrowth. Its trunk shows where the wall faces you (`withFace`); otherwise the next tree's leaves hide it. */
+  function drawTree({ g, px }, t, { palm, leaves: [mid, light, dark], clumps, vines = [], flowers = [] }, withFace, rng) {
+    g.fillStyle = t.mortar;
+    px(0, 0, TILE, TILE);
+    for (let i = 0; i < 64; i++) { // thick with leaves, right to the edges
+      const x = rng.int(TILE), y = rng.int(TILE);
+      g.fillStyle = '#0a2a14'; px(x, y + 1, 2, 1);
+      g.fillStyle = ['#164a22', '#123c1c', '#1d5628'][rng.int(3)]; px(x, y, 2, 1);
+    }
+    const [bark, barkLight, barkDark] = BARK, wide = palm ? 2 : 4, left = 8 - wide / 2;
+    g.fillStyle = bark; px(left, 6, wide, 10);
+    g.fillStyle = barkLight; px(left, 6, 1, 10);
+    g.fillStyle = barkDark; px(left + wide - 1, 6, 1, 10);
+    if (palm) for (let y = 8; y < TILE; y += 2) px(left, y, wide, 1); // rings
+    else { px(left - 1, 15, 1, 1); px(left + wide, 15, 1, 1); g.fillStyle = bark; px(left - 1, 14); px(left - 2, 15, 2, 1); px(left + wide, 14); px(left + wide, 15, 2, 1); } // roots
+    const stretch = withFace ? 0.9 : 1.2; // the leaves reach lower where there's no trunk to show
+
+    if (palm) {
+      for (const [angle, reach] of [[-2.4, 8], [-0.75, 8], [-1.57, 6], [3.05, 8], [0.1, 8], [2.3, 7.5], [0.85, 7.5], [-2.0, 7], [-1.15, 7], [1.57, 5]]) {
+        for (let s = 1; s <= reach; s += 0.5) { // fronds that arch over and droop
+          const x = Math.round(7.5 + Math.cos(angle) * s), y = Math.round((6 + Math.sin(angle) * s * 0.75 + s * s * 0.045) * stretch - (withFace ? 0 : 1));
+          g.fillStyle = dark; px(x, y + 1, 1, 2);
+          g.fillStyle = s > reach - 2 ? light : mid; px(x, y, 1, 1 + (s > 2 && s < reach - 1 ? 1 : 0));
+          if (s % 2 === 0) { g.fillStyle = light; px(x, y); }
+        }
+      }
+      g.fillStyle = BARK[0]; px(6, Math.round(6 * stretch), 2, 2); px(8, Math.round(7 * stretch), 2, 2); // coconuts
+      g.fillStyle = BARK[1]; px(6, Math.round(6 * stretch)); px(8, Math.round(7 * stretch));
+      return;
+    }
+    for (let y = 0; y < TILE; y++) {
+      for (let x = 0; x < TILE; x++) {
+        for (const [cx, cy, r] of clumps) {
+          const dx = x + 0.5 - cx, dy = ((y + 0.5) / stretch - cy) * 1.1, d = Math.hypot(dx, dy) / r;
+          if (d > 1 + 0.08 * Math.sin(Math.atan2(dy, dx) * 7)) continue;
+          const lit = -(dx * 0.55 + dy) / r + ((x * 3 + y * 5) % 7 < 2 ? 0.3 : 0) - ((x * 5 + y * 3) % 8 < 2 ? 0.3 : 0); // dappled
+          g.fillStyle = lit > 0.55 ? light : lit < -0.45 || d > 0.94 ? dark : mid;
+          px(x, y);
+          break;
+        }
+      }
+    }
+    g.fillStyle = light;
+    for (const x of vines) for (let y = 9; y < (withFace ? 14 : 16); y += 2) px(x + (y % 4 === 1 ? 0 : 1), y, 1, 2);
+    for (const [x, y] of flowers) {
+      g.fillStyle = '#a84e6a'; px(x, Math.round(y * stretch), 2, 1);
+      g.fillStyle = '#b89a50'; px(x, Math.round(y * stretch));
+    }
+  }
+
   const WALL_SEEDS = [5, 17, 29, 43];
 
   /** Wall variant `v`: 0-3, or 0-15 when the theme has a 64x64 `picture`. */
@@ -307,6 +367,9 @@ const Tiles = (() => {
         g.fillStyle = t.hi;
         for (let x = 0; x < TILE; x += 4) px(x + 1, 0, 2, 1);
         break;
+      case 'trees':
+        drawTree({ g, px }, t, TREES[v & 3], withFace, rng);
+        return c; // with its own trunks for a face
       case 'planks': { // a beach-hut fence: upright boards in pastel paint
         const boards = [['#f7b6cc', '#a9d6f4', '#f7b6cc', '#cdb9ee'], ['#a9d6f4', '#f7b6cc', '#fbe6b8', '#a9d6f4'],
           ['#cdb9ee', '#a9d6f4', '#f7b6cc', '#b8e8d0'], ['#f7b6cc', '#fbe6b8', '#a9d6f4', '#f7b6cc']][v & 3];

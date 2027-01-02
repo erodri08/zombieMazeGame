@@ -126,11 +126,6 @@ const ZOMBIE_OUTFITS = (() => {
       legs: 'fins',
     },
     jungle: {
-      head: {
-        front: [NONE, '.....rrrrrr.....', '....rrrrrrrrrr..'],
-        back: [NONE, '.....rrrrrr.....', '..rrrrrrrrrr....'],
-        side: [NONE, '.....rrrrrr.....', '..rrrrrrrrrr....'],
-      },
       front: ['TtTTTtTT', 'TTtTT#Tt', 'tTTTtTTT', 'T#TtTTTT', 'uuuuuuuu'],
       back: ['TTtTTTtT', 'tTTTtTTT', 'TT#TTTtT', 'TtTTtTTT', 'uuuuuuuu'],
       side: ['.TtTTtT.', 'TTTtTTT.', 'TtTT#Tt.', 'TTTtTTT.', '.uuuuu..'],
@@ -319,10 +314,9 @@ const RESIDENTS = (() => {
       body: ['..TTtTTTTTTtTT..', '..T.TtTTTTtT.T..', '..G.TTttttTT.G..', '....TTTTTTTT....', '....TtTTTTtT....'],
       legs: ['....NNN..NNN....', '....NNN..NNN....', '...BBBB..BBBB...', '..BBBBB..BBBBB..'],
     })],
-    // A red headscarf, a leafy green shirt and khaki trousers.
+    // Long hair, a leafy green shirt and khaki trousers.
     jungle: [person({
-      long: true, pal: { G: SKIN.dark, h: HAIR.black, T: '#3a8a3e', t: '#8acc50', N: '#b09a5c', B: '#5a3818', r: '#e0622a', u: '#6a3a1a' },
-      hat: ['................', '.....rrrrrr.....', '....rrrrrrrrrr..'],
+      long: true, pal: { G: SKIN.dark, h: HAIR.black, T: '#3a8a3e', t: '#8acc50', N: '#b09a5c', B: '#5a3818', u: '#6a3a1a' },
       body: ['..TTtTTTTtTTTT..', '..G.TTtTTTTt.G..', '..G.tTTTtTTT.G..', '....TTTtTTTT....', '....uuuuuuuu....'],
       legs: BOOTS,
     })],
