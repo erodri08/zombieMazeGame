@@ -49,7 +49,7 @@ const THEMES = {
   },
   water: {
     floor: '#0e1e3a', speck: '#18304e', wall: '#1e4a7a', hi: '#3a74b0', lo: '#122a4e',
-    mortar: '#081428', accent: '#5aa8f0', wallStyle: 'block', floorStyle: 'ripple', fall: 'rock', hunter: 'shark',
+    mortar: '#081428', accent: '#5aa8f0', wallStyle: 'coral', floorStyle: 'ripple', fall: 'rock', hunter: 'shark',
     rock: ['#4a5a6a', '#22303e', '#7a8a9a'],
     zombie: { skin: '#4cb09a', dark: '#2f7a69', hair: '#2a8a4a' },
   },

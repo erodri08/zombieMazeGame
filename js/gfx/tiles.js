@@ -117,7 +117,7 @@ const Tiles = (() => {
    * edges, so stones and cracks run on from tile to tile.
    */
   const BIG = 4 * TILE;
-  const WALL_PICTURES = { stones: stoneWall, snowballs: snowWall, obsidian: obsidianWall, derelict: labWall };
+  const WALL_PICTURES = { stones: stoneWall, snowballs: snowWall, obsidian: obsidianWall, derelict: labWall, coral: coralWall };
 
   /** Shortest distance from a to b on something that wraps every BIG pixels. */
   const wrapped = (a, b) => ((a - b + BIG * 1.5) % BIG) - BIG / 2;
@@ -239,6 +239,54 @@ const Tiles = (() => {
     return c;
   }
 
+  /** A coral reef: corals of five kinds, mostly blue, crowded together on dark rock. */
+  function coralWall(t) {
+    const rng = new Rng(34);
+    // Each is its middle, light and shadow. Most corals are blue, the big ones above all.
+    const BLUES = [['#3478cc', '#78b6f8', '#20488a'], ['#2c9cc4', '#7adcf0', '#1a5e84'], ['#4a58c4', '#8c9cf4', '#2a3280'], ['#2a8f9c', '#68d0cc', '#1a566c']];
+    const BRIGHTS = [['#d8587e', '#ff9ab4', '#8a3060'], ['#e07a42', '#ffb070', '#944034'], ['#8a5ac0', '#bc92ec', '#523684']];
+    const KINDS = ['brain', 'branches', 'fan', 'star']; // and the smallest are tubes
+    const corals = [];
+    for (const r of [7.5, 6.5, 5.5, 4.5, 3.5, 2.8, 2.2]) {
+      for (let tries = 0; tries < 400; tries++) {
+        const x = rng.int(BIG * 2) / 2, y = rng.int(BIG * 2) / 2;
+        const near = corals.filter((o) => Math.hypot(wrapped(x, o.x), wrapped(y, o.y)) < r + o.r + 5);
+        if (near.some((o) => Math.hypot(wrapped(x, o.x), wrapped(y, o.y)) < (r + o.r) * 0.93)) continue;
+        // Unlike its neighbours, as far as possible.
+        const fresh = (list, key) => { const free = list.filter((v) => !near.some((o) => o[key] === v)); return rng.pick(free.length ? free : list); };
+        corals.push({ x, y, r, colour: fresh(rng.chance(r > 5 ? 0.12 : 0.28) ? BRIGHTS : BLUES, 'colour'), kind: r < 4 ? 'tube' : fresh(KINDS, 'kind'), turn: rng.float() * 6 });
+      }
+    }
+    /** A coral's colour at (dx, dy) from its middle, or null where it has a gap. */
+    const coralAt = ({ r, colour: [mid, light, dark], kind, turn }, dx, dy) => {
+      const d = Math.hypot(dx, dy) / r, angle = Math.atan2(dy, dx) + turn, lit = -(dx * 0.5 + dy) / r;
+      if (kind === 'branches') { // staghorn: forked arms with pale tips
+        const arm = Math.cos(angle * (d > 0.55 ? 10 : 5));
+        if (d > 1.05 || (d > 0.3 && arm < (d > 0.55 ? -0.1 : 0.1))) return null;
+        return d > 0.8 ? light : lit < -0.35 ? dark : mid;
+      }
+      if (kind === 'fan') { // a sea fan: ribs spreading from its foot, with a ruffled edge
+        const fx = dx, fy = dy - r * 0.85, far = Math.hypot(fx, fy) / (r * 1.75), spread = Math.atan2(fx, -fy);
+        if (d > 1.08 || far > 0.96 + 0.05 * Math.cos(spread * 18)) return null;
+        if (far > 0.84) return light;
+        return Math.cos(spread * 13) > 0.25 || Math.abs(far - 0.5) < 0.05 ? mid : dark;
+      }
+      if (d > 1 + 0.06 * Math.sin(angle * 5)) return null;
+      if (kind === 'tube') return d < 0.42 ? '#1a1230' : d < 0.72 ? light : lit < -0.4 ? dark : mid; // a hollow sponge
+      if (d > 0.84 && lit < 0) return dark;
+      if (kind === 'brain') return Math.sin(dx * 1.5 + 1.8 * Math.sin(dy * 0.9 + turn)) > 0.35 ? dark : lit > 0.3 ? light : mid;
+      const dot = (Math.round(dx + 20) % 3 === 0) && (Math.round(dy + 20) % 3 === 0); // star coral: covered in polyps
+      return dot ? light : lit > 0.75 ? light : mid;
+    };
+    return paintBig((x, y) => {
+      for (const c of corals) {
+        const colour = coralAt(c, wrapped(x + 0.5, c.x), wrapped(y + 0.5, c.y));
+        if (colour) return colour;
+      }
+      return rng.chance(0.12) ? t.hi : rng.chance(0.3) ? t.lo : '#15203e';
+    });
+  }
+
   const WALL_SEEDS = [5, 17, 29, 43];
 
   /** Wall variant `v`: 0-3, or 0-15 when the theme has a 64x64 `picture`. */
@@ -335,18 +383,6 @@ const Tiles = (() => {
         }
         break;
       }
-      case 'block': // big cut blocks
-        g.fillStyle = t.mortar;
-        px(0, 0, TILE, TILE);
-        for (const [bx, by] of [[0, 0], [8, 0], [4, 8], [-4, 8], [12, 8]]) {
-          g.fillStyle = t.wall;
-          px(bx, by, 7, 7);
-          g.fillStyle = t.hi;
-          px(bx, by, 7, 1); px(bx, by, 1, 7);
-          g.fillStyle = t.lo;
-          px(bx + 1, by + 6, 6, 1); px(bx + 6, by + 1, 1, 6);
-        }
-        break;
       case 'panel': // metal / lab panels
         g.fillStyle = t.wall;
         px(0, 0, TILE, TILE);
