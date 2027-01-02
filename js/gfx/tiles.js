@@ -14,12 +14,53 @@ const Tiles = (() => {
     return { c, g, px: (x, y, w = 1, h = 1) => g.fillRect(x, y, w, h) };
   }
 
+  const FLOOR_SEEDS = [11, 23, 37, 41]; // one for each floor variant
+
+  /**
+   * The electric level's floor: bolted steel plates: tread, cables or a fan. All of it is dim and bluish, with
+   * no yellow or green, so that sparks and the safe mats stand out.
+   */
+  function powerPlate(px, g, t, kind) {
+    const seam = '#101218', steel = t.speck, pale = '#3d4656', blue = '#2c4a68', blueLight = '#4274a0';
+    if (kind < 2) { // tread plate: half of them, to keep the floor calm
+      for (let y = 2; y < 14; y += 3) {
+        for (let x = 2 + (y % 2) * 2; x < 14; x += 4) {
+          const up = ((x >> 2) + y) % 2;
+          g.fillStyle = steel; px(x, y + (up ? 1 : 0)); px(x + 1, y + (up ? 0 : 1));
+          g.fillStyle = pale; px(x + (up ? 1 : 0), y);
+        }
+      }
+    } else if (kind === 2) { // a channel with power cables in it
+      g.fillStyle = seam; px(0, 4, TILE, 8);
+      g.fillStyle = steel; px(0, 3, TILE, 1); px(0, 12, TILE, 1);
+      for (const [y, colour, light] of [[5, blue, blueLight], [7, '#4a3440', '#6e4a56'], [9, '#333a48', pale]]) {
+        g.fillStyle = colour; px(0, y, TILE, 2);
+        g.fillStyle = light; for (let x = 1; x < TILE; x += 5) px(x, y, 2, 1);
+      }
+      g.fillStyle = pale; px(7, 4, 2, 8); // a clamp
+      g.fillStyle = seam; px(9, 4, 1, 8);
+    } else { // a cooling fan: round, so it's never mistaken for a safe mat
+      for (let y = 2; y < 14; y++) {
+        for (let x = 2; x < 14; x++) {
+          const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy);
+          if (d > 6) continue;
+          const blade = Math.sin(Math.atan2(dy, dx) * 4 + d * 0.5) > 0.1;
+          g.fillStyle = d > 5 ? pale : d < 1.5 ? blueLight : blade ? steel : seam;
+          px(x, y);
+        }
+      }
+    }
+    g.fillStyle = seam; px(0, 15, TILE, 1); px(15, 0, 1, TILE);
+    g.fillStyle = steel; px(0, 0, 15, 1); px(0, 0, 1, 15);
+    g.fillStyle = pale; px(1, 1); px(13, 1); px(1, 13); px(13, 13); // bolts
+  }
+
   function floorTile(t, seed) {
     const { c, g, px } = blank();
     const rng = new Rng(seed);
     g.fillStyle = t.floor;
     px(0, 0, TILE, TILE);
-    if (t.floorStyle === 'plain') return c; // electric: bare floor, so only the safe mats stand out
+    if (t.floorStyle === 'plates') { powerPlate(px, g, t, FLOOR_SEEDS.indexOf(seed)); return c; }
     g.fillStyle = t.speck;
     for (let i = 0; i < 6; i++) px(rng.int(TILE), rng.int(TILE));
 
@@ -667,7 +708,7 @@ const Tiles = (() => {
   }
 
   function tilesFor(t) {
-    const floors = [11, 23, 37, 41].map((seed) => floorTile(t, seed));
+    const floors = FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
     const variants = [...Array(picture ? 16 : 4).keys()];
     const walls = variants.map((v) => wallTile(t, false, v, picture));

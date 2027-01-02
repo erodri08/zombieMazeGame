@@ -679,7 +679,7 @@ class Level {
       for (let x = 0; x < this.w; x++) {
         if (this.isWallTile(x, y) || this.gateAt(x, y) || this.doorAt(x, y) || this.jetFrom(x, y) || this.safeAt(x, y)) continue;
         if (this.trackAt(x, y) || this.portalAt(x, y) || this.isSolid(x, y)) continue;
-        if (this.themeAt(x, y).floorStyle === 'plain') continue; // nothing on the electric floor but safe mats
+        if (this.themeAt(x, y).floorStyle === 'plates') continue; // nothing on the electric floor but safe mats
         if (rng.chance(0.11)) this.decor[y * this.w + x] = 1 + rng.int(3);
       }
     }
