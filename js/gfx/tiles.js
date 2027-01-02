@@ -2,10 +2,24 @@
 // Tiles drawn with code: floors and walls for every theme, gates, doors, switches, wind vents,
 // the train and its track, and the lab furniture. All of them are made once, at start-up.
 
-// The neon city's windows, lit and unlit, and which of its wall pictures is the one with a sign.
+// The neon city's windows, lit and unlit.
 const CITY_LIGHTS = ['#8a4ae0', '#ff5ac8', '#5ad8f0', '#ffd8f0'];
 const CITY_DARK = '#171026';
-const CITY_SIGN = 2;
+// Its 16 buildings: a colour (0 violet, 1 navy, 2 plum, 3 slate), perhaps something on the wall (see
+// drawBuilding), and its windows as [x, y, width, height].
+const CITY_BUILDINGS = (() => {
+  const flats = [2, 6].flatMap((y) => [2, 7, 12].map((x) => [x, y, 2, 2]));
+  const offices = [2, 5, 8].flatMap((y) => [[2, y, 5, 1], [9, y, 5, 1]]);
+  const lofts = [2, 5, 9, 12].map((x) => [x, 2, 2, 6]);
+  const side = [[2, 2, 2, 2], [2, 6, 2, 2], [5, 2, 2, 2], [5, 6, 2, 2]];
+  const building = (colour, windows, extra = null) => ({ colour, windows, extra });
+  return [
+    building(0, flats), building(1, offices), building(2, [], 'noodles'), building(3, lofts),
+    building(1, flats), building(0, side, 'ladder'), building(3, [], 'upright'), building(2, flats, 'balcony'),
+    building(3, side, 'vents'), building(0, offices), building(1, [], 'cocktail'), building(2, lofts),
+    building(3, flats, 'balcony'), building(0, [], 'fish'), building(1, side, 'vents'), building(2, side, 'ladder'),
+  ];
+})();
 
 const Tiles = (() => {
   /** A new picture: its canvas, its context, and a quick way to fill a rectangle on it. */
@@ -681,10 +695,60 @@ const Tiles = (() => {
     for (let x = 1; x < TILE; x += 3) dot('#3e3e1c', x, 12, 2, 3);
   }
 
+  /** A city building at night. Where it faces you (`withFace`) there's a shop or a shutter at street level. */
+  function drawBuilding({ g, px }, t, v, withFace, rng) {
+    const { colour, windows, extra } = CITY_BUILDINGS[v];
+    const dot = (fill, x, y, w = 1, h = 1) => { g.fillStyle = fill; px(x, y, w, h); };
+    const [wall, edge, dark] = [['#30224c', '#54427a', '#1f1634'], ['#212a4c', '#3e5084', '#151b34'], ['#3e2146', '#6c3e74', '#28142e'], ['#2b283a', '#504c66', '#1b1926']][colour];
+    const [PINK, CYAN, VIOLET] = ['#ff5ac8', '#5ad8f0', '#a06af0'];
+    dot(wall, 0, 0, TILE, TILE);
+    dot(edge, 0, 0, TILE, 1); dot(dark, 15, 1, 1, 15); dot(dark, 0, 15, TILE, 1); // the roof's edge, and a gap between buildings
+    const light = () => (rng.chance(0.36) ? rng.pick(CITY_LIGHTS) : CITY_DARK);
+    for (const [x, y, w, h] of windows) { dot(light(), x, y, w, h); dot(edge, x, y + h, w, 1); }
+    if (!withFace && windows.length) for (const [x, , w] of windows.slice(0, windows.length === 6 && windows[0][2] > 2 ? 2 : windows.length === 6 ? 3 : 4)) dot(light(), x, 11, w, 2); // one more floor
+
+    const neon = (fill, list) => { for (const [x, y, w, h] of list) dot(fill, x, y + (withFace ? 0 : 2), w, h); };
+    if (extra === 'ladder') { // a fire escape
+      for (let y = 2; y < (withFace ? 11 : 15); y++) { dot('#7a7490', 9, y); dot('#7a7490', 13, y); if (y % 2 === 0) dot('#7a7490', 9, y, 5, 1); }
+    } else if (extra === 'balcony') {
+      for (const x of [1, 6, 11]) { dot('#8a84a4', x, 8, 4, 1); dot(dark, x, 9, 4, 1); }
+    } else if (extra === 'vents') { // two air-conditioning units
+      for (const y of withFace ? [2, 7] : [3, 9]) { dot('#77738e', 9, y, 5, 3); dot('#9a96b0', 9, y, 5, 1); dot('#2a2638', 10, y + 1, 2, 1); dot(dark, 9, y + 3, 5, 1); }
+    } else if (extra) { // a neon sign on a dark board
+      neon('#0e0a18', extra === 'upright' ? [[4, 1, 8, 10]] : [[1, 1, 13, 9]]);
+      if (extra === 'noodles') { // a bowl, with chopsticks
+        neon(CYAN, [[3, 5, 9, 1], [4, 6, 1, 1], [10, 6, 1, 1], [5, 7, 5, 1], [6, 8, 3, 1]]);
+        neon(PINK, [[8, 4, 1, 1], [9, 3, 1, 1], [10, 2, 1, 1], [10, 4, 1, 1], [11, 3, 1, 1]]);
+      } else if (extra === 'cocktail') {
+        neon(PINK, [[4, 2, 7, 1], [5, 3, 1, 1], [9, 3, 1, 1], [6, 4, 1, 1], [8, 4, 1, 1], [7, 5, 1, 3], [5, 8, 5, 1]]);
+        neon(CYAN, [[6, 3, 3, 1], [7, 4, 1, 1]]);
+      } else if (extra === 'fish') {
+        neon(CYAN, [[5, 3, 5, 1], [4, 4, 1, 1], [3, 5, 1, 1], [4, 6, 1, 1], [5, 7, 5, 1], [10, 4, 1, 1], [10, 6, 1, 1], [11, 5, 1, 1], [12, 3, 1, 2], [12, 6, 1, 2]]);
+        neon(PINK, [[5, 5, 1, 1], [7, 4, 1, 3]]);
+      } else { // upright: a strip of made-up letters
+        neon(VIOLET, [[4, 1, 8, 1], [4, 10, 8, 1], [4, 1, 1, 10], [11, 1, 1, 10]]);
+        neon(PINK, [[6, 3, 4, 1], [7, 4, 1, 1], [6, 5, 1, 1], [9, 5, 1, 1], [6, 7, 1, 2], [9, 7, 1, 2], [7, 8, 2, 1]]);
+      }
+    }
+    if (!withFace) return;
+
+    dot('#120e1c', 0, 11, TILE, 5); // street level, under a neon strip
+    dot([PINK, CYAN, PINK, VIOLET][v & 3], 0, 11, TILE, 1);
+    if (v % 3 === 0) { // a shop: a lit window and a door
+      const glow = ['#6a3a7c', '#2c5a78'][v & 1];
+      dot(glow, 1, 13, 7, 2); dot('#d8b8e8', 2, 13, 2, 1); dot('#2c2640', 10, 12, 4, 4); dot('#8a84a4', 12, 14);
+    } else if (v % 3 === 1) { // a rolled-down shutter
+      for (const y of [12, 14]) dot('#35304a', 1, y, 14, 1);
+    } else { // an awning
+      for (let x = 0; x < TILE; x += 4) { dot('#84406f', x, 12, 2, 2); dot('#8f84a6', x + 2, 12, 2, 2); }
+      dot('#2c2640', 6, 14, 4, 2);
+    }
+  }
+
   const WALL_SEEDS = [5, 17, 29, 43];
 
   /**
-   * Wall variant `v`: 0-3, or 0-15 in the garden, desert and electric level or when
+   * Wall variant `v`: 0-3, or 0-15 in the garden, desert, city and electric level or when
    * the theme has a 64x64 `picture`. In the caves, 16 and up add a crystal cluster to the picture. */
   function wallTile(t, withFace, v, picture) {
     const seed = WALL_SEEDS[v & 3];
@@ -739,28 +803,9 @@ const Tiles = (() => {
           }
         }
         break;
-      case 'neon': { // a tower block at night: lit windows and glowing signs
-        g.fillStyle = t.lo;
-        px(0, 0, TILE, TILE);
-        g.fillStyle = t.wall;
-        px(0, 0, TILE, 1); px(0, 0, 1, TILE);
-        const lights = [CITY_DARK, CITY_DARK, CITY_DARK, ...CITY_LIGHTS];
-        for (let y = 2; y < 14; y += 4) {
-          for (let x = 2; x < 14; x += 4) {
-            g.fillStyle = lights[rng.int(lights.length)];
-            px(x, y, 2, 2);
-          }
-        }
-        if (v === CITY_SIGN) { // one tile in four carries an upright sign
-          g.fillStyle = '#120c1e';
-          px(4, 1, 8, 13);
-          g.fillStyle = '#ff5ac8';
-          px(4, 1, 8, 1); px(4, 13, 8, 1); px(4, 1, 1, 13); px(11, 1, 1, 13);
-          g.fillStyle = '#7af0ff';
-          px(6, 3, 4, 1); px(7, 3, 1, 3); px(6, 7, 4, 1); px(8, 6, 1, 3); px(6, 10, 1, 2); px(9, 10, 1, 2); px(6, 11, 4, 1);
-        }
-        break;
-      }
+      case 'neon':
+        drawBuilding({ g, px }, t, v, withFace, rng);
+        return c; // with its own shopfront for a face
       case 'panel':
         drawPanel({ g, px }, t, v, withFace);
         return c; // with its own foot for a face
@@ -815,9 +860,8 @@ const Tiles = (() => {
       }
       g.fillStyle = t.lo;
       px(0, TILE - 5, TILE, 5);
-      g.fillStyle = t.wallStyle === 'neon' ? t.hi : t.mortar; // neon strip along the shopfronts
-      px(0, TILE - 5, TILE, 1);
       g.fillStyle = t.mortar;
+      px(0, TILE - 5, TILE, 1);
       px(5, TILE - 4, 1, 4);
       px(12, TILE - 4, 1, 4);
     }
@@ -1029,7 +1073,7 @@ const Tiles = (() => {
     const ground = t.floorStyle === 'ropes' && ropyFloor(t); // a 64x64 picture, or else four plain tiles
     const floors = ground ? [...Array(16).keys()].map((v) => cutTile(ground, v)) : FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
-    const scattered = ['garden', 'brick', 'panel'].includes(t.wallStyle);
+    const scattered = ['garden', 'brick', 'panel', 'neon'].includes(t.wallStyle);
     const crystals = t.wallStyle === 'crystal';
     const variants = [...Array(crystals ? 16 * (CRYSTALS.length + 1) : picture || scattered ? 16 : 4).keys()];
     const walls = variants.map((v) => wallTile(t, false, v, picture));

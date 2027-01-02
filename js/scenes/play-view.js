@@ -127,15 +127,17 @@ class PlayView {
 
   /** Neon city: a couple of windows in each block whose lights go on and off, each in its own time. */
   drawWindows(ctx, tx, ty, sx, sy) {
-    if (Sprites.sheet.tiles.city.wallAt(tx, ty) === CITY_SIGN) return; // the sign hangs over its windows
+    const { windows } = CITY_BUILDINGS[Sprites.sheet.tiles.city.wallAt(tx, ty)];
+    if (!windows.length) return; // it has a sign instead
     const h = (Math.imul(tx, 73856093) ^ Math.imul(ty, 19349663)) >>> 0;
-    const first = h % 6;
-    for (const [i, slot] of [first, (first + 1 + (h >> 4) % 5) % 6].entries()) { // windows are three to a row
+    const first = h % windows.length;
+    for (const [i, slot] of [first, (first + 1 + (h >>> 4) % (windows.length - 1)) % windows.length].entries()) {
       const n = (h >> (6 + i * 9)) & 511;
       const period = 200 + n, t = (this.frame + n * 7) % period; // frames
       const on = t < period * 0.6 && !(t < 26 && (t >> 2) % 3 === 1); // it stutters as it comes on
+      const [x, y, w, tall] = windows[slot];
       ctx.fillStyle = on ? CITY_LIGHTS[n % CITY_LIGHTS.length] : CITY_DARK;
-      ctx.fillRect(sx + 2 + (slot % 3) * 4, sy + 2 + (slot > 2 ? 4 : 0), 2, 2);
+      ctx.fillRect(sx + x, sy + y, w, tall);
     }
   }
 
