@@ -292,23 +292,26 @@ and save it back under the same name.
   | 1 The Garden | `grass.mid` | 72 | slow and a little unsure, but comfortable |
   | 2 Deserted | `sand.mid` | 88 | an old western: galloping, twangy guitar and a lonely whistle |
   | 3 The Mudflat | `mud.mid` | 96 | gooey notes that ooze up from below, with popping bubbles |
-  | 4 Sunset Beach | `sunset.mid` | 118 | childish, fun sing-song |
+  | 4 Sunset Beach | `sunset.mid` | 118 | childish, fun sing-song, with waves breaking on the beat |
   | 5 Caving In | `stone.mid` | 120 | ringing crystals and clanging metal over a low guitar riff |
-  | 6 Drowned | `water.mid` | 122 | muffled, distant and somber, with a sonar ping |
-  | 7 Rainforest | `jungle.mid` | 126 | bongos, a low chant and a bone flute |
-  | 8 Frosty | `ice.mid` | 130 | thin, glassy and bare |
-  | 9 Volcanic | `fire.mid` | 142 | rough, blazing disco with electric guitars |
+  | 6 Drowned | `water.mid` | 122 | muffled, distant and somber, with a sonar ping and rising bubbles |
+  | 7 Rainforest | `jungle.mid` | 126 | bongos, a low chant and a bone flute, with the odd cricket and cicada |
+  | 8 Frosty | `ice.mid` | 130 | thin, glassy and bare, with the crackle of ice |
+  | 9 Volcanic | `fire.mid` | 142 | a dark, growling low trumpet and snarling trombones over electric guitars, a deep galloping bass, pounding toms and roaring flames |
   | 10 Haunted Castle | `castle.mid` | 160 | Bach's Toccata in D minor (public domain) on the organ, then new passages in its style, over heavy drums |
   | 11 Neon City | `city.mid` | 162 | racing synths and a squelchy bass, with laser blasts that fly past from ear to ear |
-  | 12 In the Clouds | `wind.mid` | 164 | a breezy woodwind waltz |
+  | 12 In the Clouds | `wind.mid` | 164 | a weightless waltz: breathy flutes over drifting chords, with gusts of wind blowing past |
   | 13 Electric | `electric.mid` | 168 | ambient electronic synths over quick, broken drums, with a crackling Tesla coil that sings the tune |
   | 14 Extra-Terrestrial | `space.mid` | 170 | classical, like the film *2001*: Richard Strauss's sunrise fanfare, then Johann Strauss's *Blue Danube* waltz (both public domain), with new waltzes and a weightless stretch before the waltz returns |
-  | 15 Abandoned Laboratory | `lab.mid` | 176 | three and a half minutes: the title and cure songs link a journey through a motif from every earlier level (the Tesla coil included), then play together at two climaxes |
+  | 15 Abandoned Laboratory | `lab.mid` | 176 | nearly five minutes: the title and cure songs link a journey through a passage from every earlier level (the Tesla coil included), then play together at two climaxes |
 
 - **Parts:** a word in each MIDI track's name picks its sound: **Lead** (or Melody), **Bass**, **Sub** (deep bass),
   **Pulse** (short and thin), **Reed**, **Saw** (synth), **Fuzz** (electric guitar), **Guitar** (twangy), **Goo**,
   **Deep** (underwater), **Flute**, **Glass**, **Metal** (clanging), **Bell**, **Organ**, **Far** (distant organ), **Coil** (a buzzing, crackling Tesla coil),
-  **Synth** (a big, bright one), **Acid** (squelchy bass) or **Laser** (a blast that falls to its note; longer notes fall slower). How each one sounds is
+  **Synth** (a big, bright one), **Acid** (squelchy bass), **Laser** (a blast that falls to its note; longer notes fall slower),
+  **Trumpet**, **Trombone** (low, snarling brass), **Flame** (a roar of fire, whatever the note),
+  **Airy** (a breathy flute), **Float** (soft, drifting chords), **Gust** (wind that swells and blows past; low notes sound like waves),
+  **Bubble**, **Frost** (cracking ice) or **Insect** (a chirp, or a cicada on long notes). How each one sounds is
   set in `PARTS` in `js/audio/audio.js`.
   - **Drums** (MIDI channel 10, or a track named Drums): kick on notes up to 36, snare/clap on 37-40,
     toms on 41, 43, 45 and 47, bongos and congas on 60-64, and hi-hat/cymbal on the rest (46 and 49 ring longer)

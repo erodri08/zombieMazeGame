@@ -180,6 +180,7 @@ const Sound = (() => {
   //   waves    [type, pitch multiple, loudness] for each oscillator
   //   attack   seconds to fade in
   //   hold     true: stays at full volume until the note ends. Otherwise it dies away
+  //   release  with `hold`: seconds it takes to fade once the note ends
   //   ring     without `hold`: seconds it takes to die away, whatever the note's length
   //   slide    starts this many cents off (100 = one semitone) and slides to the note
   //   fall     starts this many cents above the note and drops to it over the note's length
@@ -187,8 +188,10 @@ const Sound = (() => {
   //   vibrato  how far the pitch wobbles, in cents
   //   echo     [seconds, loudness] of each repeat; it repeats twice
   //   filter   muffles everything above this frequency
-  //   sweep    [from, to, seconds]: a filter that closes as the note sounds; `bite` sharpens its edge
+  //   sweep    [from, to, seconds]: a filter that closes (or opens) as the note sounds; `bite` sharpens its edge
+  //   air      loudness of the breath in it: a hiss around the note's own pitch
   //   crackle  loudness of sparks: bursts of noise in time with the note's own buzz
+  //   made     instead of all that: the function that makes the sound, out of noise
   const PARTS = {
     lead:   { waves: [['triangle', 1, 1]], vol: 0.18 },
     bass:   { waves: [['square', 1, 1]], vol: 0.1 },
@@ -210,6 +213,15 @@ const Sound = (() => {
     synth:  { waves: [['sawtooth', 0.992, 0.4], ['sawtooth', 1, 0.4], ['sawtooth', 1.008, 0.4]], vol: 0.07, attack: 0.008, hold: true, sweep: [6500, 1500, 0.35], bite: 5, echo: [0.185, 0.35] },
     acid:   { waves: [['sawtooth', 1, 0.8], ['square', 0.5, 0.35]], vol: 0.12, ring: 0.2, sweep: [2600, 260, 0.14], bite: 9 }, // a squelchy synth bass
     laser:  { waves: [['sawtooth', 1, 0.6], ['pulse25', 1.01, 0.6]], vol: 0.055, hold: true, fall: 2600, fly: true, filter: 4200, echo: [0.13, 0.3] }, // pew!
+    trumpet: { waves: [['sawtooth', 0.994, 0.55], ['sawtooth', 1.006, 0.55], ['square', 1, 0.25]], vol: 0.15, attack: 0.03, hold: true, slide: -150, slideTime: 0.07, sweep: [220, 1700, 0.14], bite: 4, vibrato: 7, echo: [0.16, 0.2] }, // dark and growling
+    trombone: { waves: [['sawtooth', 0.996, 0.6], ['sawtooth', 1.004, 0.6], ['square', 0.5, 0.2]], vol: 0.07, attack: 0.05, hold: true, slide: -200, slideTime: 0.12, sweep: [220, 1700, 0.3], bite: 3 }, // low, snarling brass
+    flame:  { made: flame, vol: 0.38 }, // a roar that swells and dies away over the note, with crackles. It has no pitch
+    airy:   { waves: [['triangle', 1, 0.8], ['sine', 2, 0.15]], vol: 0.054, attack: 0.09, hold: true, release: 0.3, vibrato: 12, air: 2.3, echo: [0.37, 0.4] }, // a breathy flute
+    float:  { waves: [['triangle', 0.996, 0.5], ['triangle', 1.004, 0.5], ['sine', 2, 0.2]], vol: 0.05, attack: 0.45, hold: true, release: 0.9, vibrato: 6, filter: 1800 }, // soft, drifting chords
+    gust:   { made: gust, vol: 0.62 }, // wind that swells, whistles faintly around the note and blows past you (or, on low notes, a wave)
+    bubble: { waves: [['sine', 1, 1]], vol: 0.19, attack: 0.012, ring: 0.17, slide: -1000, slideTime: 0.1, echo: [0.25, 0.3] }, // blips up to its note
+    frost:  { made: frost, vol: 0.36 }, // ice cracking: one sharp snap, then a trickle of smaller ones
+    insect: { made: chirr, vol: 0.8 }, // a dry, rattling chirp around the note; held notes swell like a cicada
   };
 
   /** A square wave that is "up" for only part of each cycle (`duty`), which sounds thinner and reedier. */
@@ -228,6 +240,7 @@ const Sound = (() => {
   let flySide = 1; // each one that flies past comes from the other side to the last
   function playNote(freq, dur, part, velocity, at) {
     flySide = -flySide;
+    if (part.made) { part.made(freq, dur, (part.vol * velocity) / 100, at); return; }
     playOnce(freq, dur, part, velocity, at);
     if (!part.echo) return;
     const [delay, loudness] = part.echo;
@@ -235,10 +248,84 @@ const Sound = (() => {
     playOnce(freq, dur, part, velocity * loudness * loudness, at + delay * 2);
   }
 
+  function flame(freq, dur, vol, at) {
+    const t = ctx.currentTime + at, end = t + dur;
+    const src = ctx.createBufferSource(), roar = ctx.createBiquadFilter(), gain = ctx.createGain();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    roar.type = 'lowpass';
+    roar.frequency.setValueAtTime(180, t);
+    roar.frequency.exponentialRampToValueAtTime(1100, t + dur * 0.6);
+    roar.frequency.exponentialRampToValueAtTime(200, end);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + dur * 0.6);
+    gain.gain.linearRampToValueAtTime(0.0001, end);
+    src.connect(roar).connect(gain).connect(musicBus);
+    src.start(t, Math.random());
+    src.stop(end + 0.02);
+    for (let i = Math.ceil(dur * 7); i > 0; i--) {
+      noise(0.012 + Math.random() * 0.02, { vol: vol * (0.3 + Math.random() * 0.7), filter: 2500 + Math.random() * 4000, from: Math.random() * 0.9, at: at + Math.random() * dur, bus: musicBus });
+    }
+  }
+
+  function gust(freq, dur, vol, at) {
+    const t = ctx.currentTime + at, peak = t + dur * 0.55, end = t + dur;
+    const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), gain = ctx.createGain();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    band.type = 'bandpass';
+    band.Q.value = 3;
+    band.frequency.setValueAtTime(freq * 0.5, t);
+    band.frequency.exponentialRampToValueAtTime(freq, peak);
+    band.frequency.exponentialRampToValueAtTime(freq * 0.4, end);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, peak);
+    gain.gain.linearRampToValueAtTime(0.0001, end);
+    flyPast(src.connect(band).connect(gain), t, end).connect(musicBus);
+    src.start(t, Math.random());
+    src.stop(end + 0.02);
+  }
+
+  function frost(freq, dur, vol, at) {
+    const snaps = Math.ceil(dur * 9);
+    for (let i = 0; i < snaps; i++) {
+      const when = (i / snaps) ** 1.5 * dur, loud = i ? 0.15 + Math.random() * 0.35 : 1;
+      noise(i ? 0.008 + Math.random() * 0.014 : 0.035, { vol: vol * loud, filter: freq * (1 + Math.random()), from: Math.random() * 0.9, at: at + when, bus: musicBus });
+    }
+  }
+
+  function chirr(freq, dur, vol, at) {
+    const t = ctx.currentTime + at, end = t + dur;
+    const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), wings = ctx.createGain(), beat = ctx.createOscillator(), depth = ctx.createGain(), gain = ctx.createGain();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    band.type = 'bandpass';
+    band.Q.value = 9;
+    band.frequency.value = freq;
+    wings.gain.value = 0.5; // the wingbeats open and shut it
+    depth.gain.value = 0.5;
+    beat.frequency.value = 34;
+    beat.connect(depth).connect(wings.gain);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + dur * 0.4);
+    gain.gain.linearRampToValueAtTime(0.0001, end);
+    src.connect(band).connect(wings).connect(gain).connect(musicBus);
+    for (const node of [src, beat]) { node.start(t); node.stop(end + 0.02); }
+  }
+
+  /** Move a sound from one ear to the other. */
+  function flyPast(out, t, end) {
+    if (!ctx.createStereoPanner) return out; // (very old browsers have none)
+    const pan = ctx.createStereoPanner();
+    pan.pan.setValueAtTime(-0.9 * flySide, t);
+    pan.pan.linearRampToValueAtTime(0.9 * flySide, end);
+    return out.connect(pan);
+  }
+
   function playOnce(freq, dur, part, velocity, at) {
-    const { waves, vol, attack = 0.005, hold, ring, slide, slideTime = 0.06, fall, fly, vibrato, filter, sweep, bite = 1, crackle } = part;
+    const { waves, vol, attack = 0.005, hold, release = 0.06, ring, slide, slideTime = 0.06, fall, fly, vibrato, filter, sweep, bite = 1, air, crackle } = part;
     const t = ctx.currentTime + at, peak = Math.max(0.0002, (vol * velocity) / 100);
-    const end = t + (hold ? dur + 0.06 : ring || dur);
+    const end = t + (hold ? dur + release : ring || dur);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, t);
     if (hold) {
@@ -258,14 +345,20 @@ const Sound = (() => {
       } else out.frequency.value = filter;
       gain.connect(out);
     }
-    if (fly && ctx.createStereoPanner) { // (very old browsers have none)
-      const pan = ctx.createStereoPanner();
-      pan.pan.setValueAtTime(-0.9 * flySide, t);
-      pan.pan.linearRampToValueAtTime(0.9 * flySide, end);
-      out.connect(pan);
-      out = pan;
-    }
+    if (fly) out = flyPast(out, t, end);
     out.connect(musicBus);
+    if (air) {
+      const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), level = ctx.createGain();
+      src.buffer = noiseBuffer;
+      src.loop = true;
+      band.type = 'bandpass';
+      band.frequency.value = freq * 2;
+      band.Q.value = 2.5;
+      level.gain.value = air;
+      src.connect(band).connect(level).connect(gain);
+      src.start(t, Math.random());
+      src.stop(end + 0.02);
+    }
     let wobble = null;
     if (vibrato) {
       const lfo = ctx.createOscillator();

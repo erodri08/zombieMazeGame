@@ -14,7 +14,7 @@
 // its first tempo marking. Tempo changes later in the file are ignored.
 const Midi = (() => {
   // A track plays the first of these found in its name.
-  const NAMED_PARTS = ['drum', 'sub', 'bass', 'lead', 'melody', 'pulse', 'reed', 'saw', 'fuzz', 'guitar', 'goo', 'deep', 'flute', 'glass', 'metal', 'bell', 'far', 'organ', 'coil', 'synth', 'acid', 'laser'];
+  const NAMED_PARTS = ['drum', 'sub', 'bass', 'lead', 'melody', 'pulse', 'reed', 'saw', 'fuzz', 'guitar', 'goo', 'deep', 'flute', 'glass', 'metal', 'bell', 'far', 'organ', 'coil', 'synth', 'acid', 'laser', 'trumpet', 'trombone', 'flame', 'airy', 'float', 'gust', 'bubble', 'frost', 'insect'];
   const SAME_AS = { drum: 'drums', melody: 'lead' };
 
   function parse(buffer) {
