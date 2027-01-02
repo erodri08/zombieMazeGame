@@ -391,8 +391,8 @@ const Tiles = (() => {
   // What grows in each of the garden's 16 hedges. About a third are only leaves.
   const HEDGES = ['', 'roses', 'daisies', '', 'hydrangea', 'ivy', 'lavender', '', 'roses', 'berries', '', 'daisies', 'trellis', 'hydrangea', '', 'mixed'];
 
-  /** Which hedge grows at a tile: in no order, but always the same one. */
-  function hedgeAt(tx, ty) {
+  /** Which of 16 wall variants a tile gets: in no order, but always the same one. */
+  function scatterAt(tx, ty) {
     let h = Math.imul(tx + 1, 374761393) + Math.imul(ty + 1, 668265263);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     return ((h ^ (h >>> 16)) >>> 0) & 15;
@@ -454,13 +454,59 @@ const Tiles = (() => {
     }
   }
 
+  // What time has done to each of the desert's 16 walls. About a third are still sound.
+  const RUINS = ['', 'cracked', 'worn', 'split', '', 'hole', 'cracked', 'carved', 'worn', '', 'split', 'sand', 'cracked', '', 'worn', ''];
+
+  /** Old sandstone bricks: 4px courses, 8px bricks. Damage stays above the shaded foot (`withFace`). */
+  function drawBricks({ g, px }, t, v, withFace, rng) {
+    const ruin = RUINS[v], dot = (colour, x, y, w = 1, h = 1) => { g.fillStyle = colour; px(x, y, w, h); };
+    dot(t.mortar, 0, 0, TILE, TILE);
+    for (let row = 0; row < 4; row++) {
+      for (let x = row % 2 ? -4 : 0; x < TILE; x += 8) {
+        const edge = x < 0 || x + 7 > TILE; // half a brick: the other half is on the next tile, so leave it plain
+        const [face, top] = edge || rng.chance(0.6) ? [t.wall, t.hi] : rng.pick([['#b8924e', '#dcc07c'], ['#d4b670', '#f4e4a4'], ['#bc8a54', '#dcb47c']]);
+        const x0 = Math.max(0, x), w = Math.min(TILE, x + 7) - x0;
+        dot(face, x0, row * 4, w, 3);
+        dot(top, x0, row * 4, w, 1);
+      }
+    }
+    const low = withFace ? 10 : 15; // the last row to draw on
+    const crack = (x, y, end) => { // zigzags down, with a lit edge
+      for (; y <= end; y++) {
+        dot('#2e2210', x, y); dot(t.hi, x + 1, y);
+        if (rng.chance(0.55)) { const to = x + (rng.chance(0.5) ? 1 : -1); if (to > 1 && to < 13) { x = to; dot('#2e2210', x, y); } }
+      }
+      return x;
+    };
+    if (ruin === 'cracked') {
+      crack(5 + rng.int(6), 0, low);
+    } else if (ruin === 'split') { // one long crack that forks
+      const x = crack(4 + rng.int(3), 0, 5);
+      crack(x, 6, low);
+      for (let k = 1; k < 6; k++) { dot('#2e2210', x + k, 5 + (k >> 1)); dot(t.hi, x + k, 6 + (k >> 1)); }
+    } else if (ruin === 'hole') { // a brick has fallen out
+      dot('#2e2210', 4, 4, 7, 3); dot('#1e160a', 4, 4, 7, 1);
+      dot(t.lo, 4, 6, 7, 1); dot(t.wall, 8, 6, 2, 1); // the ledge, with a bit of rubble
+    } else if (ruin === 'worn') { // chipped corners and pits
+      for (let i = 0; i < 4; i++) { const x = 1 + rng.int(12), y = rng.int(3) * 4; dot(t.mortar, x, y, 2, 1); dot(t.lo, x, y + 1, 1 + rng.int(2), 1); }
+      for (let i = 0; i < 5; i++) dot(t.lo, 1 + rng.int(14), rng.int(low));
+    } else if (ruin === 'carved') { // a smooth block with an old carving of the sun
+      dot(t.mortar, 2, 0, 12, 11); dot(t.wall, 3, 0, 10, 10); dot(t.hi, 3, 0, 10, 1);
+      const cut = '#7a5c2c';
+      dot(cut, 6, 3, 4, 4); dot(t.hi, 7, 4, 2, 2);
+      for (const [x, y] of [[7, 1], [8, 1], [7, 8], [8, 8], [4, 4], [4, 5], [11, 4], [11, 5], [5, 2], [10, 2], [5, 7], [10, 7]]) dot(cut, x, y);
+    } else if (ruin === 'sand') { // blown sand has settled on the ledges
+      for (const [x, y, w] of [[2, 3, 6], [9, 7, 5], [1, 11, 7]]) if (y <= low) { dot('#e0c888', x, y, w, 1); dot('#f4e4a4', x + 1, y - 1, w - 2, 1); }
+    }
+  }
+
   const WALL_SEEDS = [5, 17, 29, 43];
 
-  /** Wall variant `v`: 0-3, or 0-15 in the garden or when the theme has a 64x64 `picture`. */
+  /** Wall variant `v`: 0-3, or 0-15 in the garden and desert or when the theme has a 64x64 `picture`. */
   function wallTile(t, withFace, v, picture) {
     const seed = WALL_SEEDS[v & 3];
     const { c, g, px } = blank();
-    const rng = new Rng(seed);
+    const rng = new Rng(seed + (v >> 2) * 101);
 
     if (picture) g.drawImage(picture, -(v & 3) * TILE, -(v >> 2) * TILE);
     else switch (t.wallStyle) {
@@ -589,22 +635,8 @@ const Tiles = (() => {
           g.fillStyle = '#9ab0d8'; px(4, 4); px(12, 4); px(4, 9); px(12, 9);
         }
         break;
-      default: // running-bond bricks: 4px courses, 8px bricks
-        g.fillStyle = t.mortar;
-        px(0, 0, TILE, TILE);
-        for (let row = 0; row < 4; row++) {
-          const y = row * 4;
-          const offset = row % 2 === 0 ? 0 : 4;
-          for (let bx = -8; bx < TILE; bx += 8) {
-            const x = bx + offset;
-            const x0 = Math.max(0, x), x1 = Math.min(TILE, x + 7);
-            if (x1 <= x0) continue;
-            g.fillStyle = t.wall;
-            px(x0, y, x1 - x0, 3);
-            g.fillStyle = t.hi;
-            px(x0, y, x1 - x0, 1);
-          }
-        }
+      default: // 'brick'
+        drawBricks({ g, px }, t, v, withFace, rng);
     }
     if (withFace) {
       // Darker front face where a wall meets the floor below: fake depth.
@@ -779,14 +811,14 @@ const Tiles = (() => {
   function tilesFor(t) {
     const floors = FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
-    const garden = t.wallStyle === 'garden';
-    const variants = [...Array(picture || garden ? 16 : 4).keys()];
+    const scattered = t.wallStyle === 'garden' || t.wallStyle === 'brick';
+    const variants = [...Array(picture || scattered ? 16 : 4).keys()];
     const walls = variants.map((v) => wallTile(t, false, v, picture));
     const faces = variants.map((v) => wallTile(t, true, v, picture));
     return {
       floors, walls, faces,
       /** Which wall variant goes at (tx, ty). */
-      wallAt: garden ? hedgeAt
+      wallAt: scattered ? scatterAt
         : picture ? (tx, ty) => (tx & 3) + 4 * (ty & 3) : (tx, ty) => (tx * 7 + ty * 13) & 3,
       gate: gateTile(floors[0]),
       door: [doorTile(floors[0], 0), doorTile(floors[0], 1)],
