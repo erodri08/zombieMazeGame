@@ -156,6 +156,10 @@ class PlayView {
           else ctx.drawImage((L.isWallTile(tx, ty + 1) ? tiles.walls : tiles.faces)[v], sx, sy);
           if (name === 'city' && !mouth) this.drawWindows(ctx, tx, ty, sx, sy);
           const sw = L.switchAt(tx, ty);
+          if (name === 'lab' && !sw && !L.isWallTile(tx, ty + 1) && !L.isSolid(tx, ty + 1)) {
+            const shelf = Tiles.shelfAt(tx, ty);
+            if (shelf !== null) ctx.drawImage(s.shelves[shelf], sx, sy);
+          }
           if (sw) ctx.drawImage(sw.switch.on ? s.switchOn : s.switchOff, sx, sy);
           const jet = L.jetAt(tx, ty);
           if (jet) {

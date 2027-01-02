@@ -200,6 +200,7 @@ const Sprites = (() => {
     sheet.train = { right: train, left: flipH(train) };
     sheet.machine = Tiles.machineSprite();
     sheet.table = Tiles.tableSprite();
+    sheet.shelves = Tiles.shelfSprites();
 
     const fire = build(ITEMS.fire, FIRE_PAL, null);
     sheet.fire = [fire, flipH(fire)];

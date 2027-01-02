@@ -25,6 +25,8 @@ function drawStill(ctx, theme, paint, dark = 0) {
       const wall = tiles.wallAt(i, j);
       const img = j < 2 ? tiles.walls[wall] : j === 2 ? tiles.faces[wall] : tiles.floors[(i * 7 + j * 13) & 3];
       ctx.drawImage(img, x + i * TILE, y + j * TILE);
+      const shelf = theme === 'lab' && j === 2 ? Tiles.shelfAt(i, j) : null;
+      if (shelf !== null) ctx.drawImage(s.shelves[shelf], x + i * TILE, y + j * TILE);
       const decor = s.decor[theme][(i + j) % 3];
       if (j > 3 && (i * 5 + j * 3) % 7 === 0 && decor) ctx.drawImage(decor, x + i * TILE + 4, y + j * TILE + 4);
     }

@@ -898,6 +898,54 @@ const Tiles = (() => {
     return c;
   }
 
+  /**
+   * Shelves of old glass bottles, set into the lab's walls (overlays). There's no green or purple in
+   * them, so they never look like the cure.
+   */
+  function shelfSprites() {
+    const BLUE = ['#4a90d0', '#a8d8f8'], AMBER = ['#b86a20', '#f0b050'], RED = ['#a83a34', '#e88a78'], CLEAR = ['#8fa6a8', '#dcecec'];
+    // Bottles as [shape, x, colours], on a tall shelf or on two short ones.
+    const SHELVES = [
+      { tall: [['flask', 2, BLUE], ['bottle', 8, AMBER], ['jar', 11, CLEAR]] },
+      { top: [['small', 2, AMBER], ['small', 5, BLUE], ['small', 11, CLEAR]], low: [['small', 3, CLEAR], ['small', 8, RED], ['small', 11, BLUE]] },
+      { tall: [['bottle', 2, CLEAR], ['fallen', 5, BLUE], ['bottle', 12, RED]] },
+      { top: [['small', 3, BLUE], ['small', 9, RED]], low: [['small', 2, AMBER], ['small', 5, AMBER], ['small', 10, CLEAR]] },
+    ];
+    return SHELVES.map(({ tall, top, low }) => {
+      const { c, g, px } = blank();
+      const dot = (colour, x, y, w = 1, h = 1) => { g.fillStyle = colour; px(x, y, w, h); };
+      const board = (y) => { dot('#a8b4ac', 1, y, 14, 1); dot('#5c6a62', 1, y + 1, 14, 1); };
+      const stand = (base) => ([shape, x, [glass, shine]]) => { // `base`: the row it stands on
+        if (shape === 'flask') {
+          dot(CLEAR[1], x + 1, base - 7, 3, 1); dot(CLEAR[0], x + 2, base - 6, 1, 2);
+          dot(glass, x + 1, base - 4, 3, 1); dot(glass, x, base - 3, 5, 3); dot(shine, x + 1, base - 3, 1, 2);
+        } else if (shape === 'bottle') {
+          dot('#c8b890', x, base - 8, 1, 1); dot(glass, x, base - 7, 1, 2); dot(glass, x, base - 5, 2, 5); dot(shine, x, base - 5, 1, 3);
+        } else if (shape === 'jar') {
+          dot('#c8b890', x, base - 5, 3, 1); dot(glass, x, base - 4, 3, 4); dot(shine, x, base - 4, 1, 3);
+        } else if (shape === 'fallen') {
+          dot(glass, x, base - 2, 4, 2); dot(glass, x + 4, base - 1, 2, 1); dot(shine, x, base - 2, 3, 1);
+        } else { // small
+          dot(glass, x, base - 3, 2, 3); dot(shine, x, base - 3, 1, 2); dot('#c8b890', x, base - 4, 1, 1);
+        }
+      };
+      dot('#5c6a62', 0, 0, TILE, 13); dot('#2c3832', 1, 1, 14, 11);
+      if (tall) {
+        board(11); tall.forEach(stand(11));
+        dot('#7c8c84', 12, 1, 3, 1); dot('#7c8c84', 14, 2, 1, 2); dot('#7c8c84', 13, 2); // a cobweb
+      } else {
+        board(5); top.forEach(stand(5)); board(11); low.forEach(stand(11));
+      }
+      return c;
+    });
+  }
+
+  /** Which shelf hangs on the lab wall at a tile that faces you, or null: about two in five have one. */
+  function shelfAt(tx, ty) {
+    const n = scatterAt(tx, ty);
+    return n < 6 ? n & 3 : null;
+  }
+
   /** The table in the final lab, with the note on it (32x20). */
   function tableSprite() {
     const { c, g, px } = blank(32, 20);
@@ -927,5 +975,5 @@ const Tiles = (() => {
     };
   }
 
-  return { tilesFor, tunnelTile, switchOverlay, jetOverlay, railTile, trainSprite, machineSprite, tableSprite };
+  return { tilesFor, tunnelTile, switchOverlay, jetOverlay, railTile, trainSprite, machineSprite, tableSprite, shelfSprites, shelfAt };
 })();
