@@ -36,8 +36,8 @@ const THEMES = {
     zombie: { skin: '#8a9a4a', dark: '#5e6a30', hair: '#4a3020' },
   },
   sunset: {
-    floor: '#dfa3a8', speck: '#f0c2b8', wall: '#f7b6cc', hi: '#ffe3ea', lo: '#8f7fb8',
-    mortar: '#64598c', accent: '#ffa8c8', wallStyle: 'planks', floorStyle: 'ripple', fall: 'rock',
+    floor: '#daa08e', speck: '#eab8a0', wall: '#f7b6cc', hi: '#ffe3ea', lo: '#8f7fb8',
+    mortar: '#64598c', accent: '#ffa8c8', wallStyle: 'huts', floorStyle: 'dunes', fall: 'rock',
     rock: ['#8a5a3a', '#4a2c1a', '#c49468'], // coconuts
     zombie: { skin: '#9ccf9a', dark: '#6a9e78', hair: '#fff0b8' },
   },
@@ -55,13 +55,13 @@ const THEMES = {
   },
   ice: {
     floor: '#34495e', speck: '#425a72', wall: '#eaf2fa', hi: '#ffffff', lo: '#5a8ab0',
-    mortar: '#2a4058', accent: '#a8e4ff', wallStyle: 'snowballs', floorStyle: 'shine', fall: 'rock', shoot: 'ice',
+    mortar: '#2a4058', accent: '#a8e4ff', wallStyle: 'ice', floorStyle: 'lake', fall: 'rock', shoot: 'ice',
     rock: ['#9ad8f8', '#5a9ac0', '#e8f8ff'],
     zombie: { skin: '#a0d8e8', dark: '#6aa0b8', hair: '#ffffff' },
   },
   castle: {
     floor: '#1a0c10', speck: '#2a1218', wall: '#48101a', hi: '#981a28', lo: '#28070e',
-    mortar: '#0a0406', accent: '#e8283a', wallStyle: 'castle', floorStyle: 'flag', fall: 'rock', block: true, hunter: 'bloodman',
+    mortar: '#0a0406', accent: '#e8283a', wallStyle: 'castle', floorStyle: 'hall', fall: 'rock', block: true, hunter: 'bloodman',
     ghost: true, blackout: 'haunting',
     rock: ['#5a4a52', '#2c2026', '#ff5a68'], // grey, to show up on the dark floor
     zombie: { skin: '#ffffff', dark: '#ccd6e0', hair: '#dce2f0' },
@@ -97,7 +97,7 @@ const THEMES = {
   },
   space: {
     floor: '#070a1e', speck: '#1c2450', wall: '#1c2a5c', hi: '#4460b0', lo: '#0e1636',
-    mortar: '#04060f', accent: '#8aa4ff', wallStyle: 'hull', floorStyle: 'stars', fall: ['asteroid', 'blackhole'],
+    mortar: '#04060f', accent: '#8aa4ff', wallStyle: 'station', floorStyle: 'stars', fall: ['asteroid', 'blackhole'],
     shoot: 'laser', hunter: 'alien', portals: true, meteors: true, blackout: 'eclipse',
     rock: ['#6a6078', '#383246', '#a89cb8'],
     zombie: { skin: '#8ac0a0', dark: '#5a8a70', hair: '#5a6a9a' },

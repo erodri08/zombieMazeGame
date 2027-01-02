@@ -115,12 +115,6 @@ const Tiles = (() => {
         g.fillStyle = t.speck;
         for (let i = 0; i < 2; i++) px(rng.int(TILE - 3), rng.int(TILE), 3, 1);
         break;
-      case 'flag': // flagstones
-        g.fillStyle = t.mortar;
-        px(0, 7, TILE, 1);
-        px(3 + rng.int(10), 0, 1, 7);
-        px(3 + rng.int(10), 8, 1, 8);
-        break;
       case 'crystal': { // smooth cave stone: some of it cracked, or with a faint vein of crystal
         const kind = FLOOR_SEEDS.indexOf(seed);
         for (const [x, y, w] of [[2, 3, 4], [9, 11, 5]]) { // low ledges
@@ -145,13 +139,6 @@ const Tiles = (() => {
           if (rng.chance(0.7)) px(1 + rng.int(14), 1 + rng.int(14));
         }
         break;
-      case 'shine': // polished ice streaks
-        g.fillStyle = t.speck;
-        for (let i = 0; i < 2; i++) {
-          const x = rng.int(12), y = 2 + rng.int(12);
-          for (let k = 0; k < 4; k++) px(x + k, y - k);
-        }
-        break;
       case 'tile': { // old lab tiles: grimy, cracked, with bits missing
         g.fillStyle = t.speck;
         px(0, 0, TILE, 1); px(0, 8, TILE, 1); px(0, 0, 1, TILE); px(8, 0, 1, TILE);
@@ -174,7 +161,7 @@ const Tiles = (() => {
    * edges, so stones and cracks run on from tile to tile.
    */
   const BIG = 4 * TILE;
-  const WALL_PICTURES = { stones: stoneWall, snowballs: snowWall, obsidian: obsidianWall, derelict: labWall, coral: coralWall, clouds: cloudWall, crystal: crystalWall };
+  const WALL_PICTURES = { stones: stoneWall, obsidian: obsidianWall, derelict: labWall, coral: coralWall, clouds: cloudWall, crystal: crystalWall };
 
   /** Shortest distance from a to b on something that wraps every BIG pixels. */
   const wrapped = (a, b) => ((a - b + BIG * 1.5) % BIG) - BIG / 2;
@@ -210,27 +197,6 @@ const Tiles = (() => {
         return browns[s.shade];
       }
       return rng.chance(0.18) ? '#34481e' : t.mortar;
-    });
-  }
-
-  /** A bank of snowballs of many sizes, piled over each other with no gaps. */
-  function snowWall(t) {
-    const rng = new Rng(12);
-    const balls = []; // the first ones are on top
-    for (let tries = 0; tries < 4000; tries++) {
-      const b = { x: rng.int(BIG * 2) / 2, y: rng.int(BIG * 2) / 2, r: [6.5, 5.5, 5, 4][Math.floor(tries / 1000)] };
-      if (balls.every((o) => Math.hypot(wrapped(b.x, o.x), wrapped(b.y, o.y)) > (b.r + o.r) * 0.74)) balls.push(b);
-    }
-    return paintBig((x, y) => {
-      const at = balls.map((b) => {
-        const dx = wrapped(x + 0.5, b.x), dy = wrapped(y + 0.5, b.y);
-        return { b, dx, dy, d: Math.hypot(dx, dy) / b.r };
-      });
-      // The top ball here, or the nearest one where none quite reaches.
-      const { b, dx, dy, d } = at.find((n) => n.d <= 1) || at.reduce((m, n) => (n.d < m.d ? n : m));
-      if (d > 1 - 0.8 / b.r) return dx + dy > 0 ? '#9dbdd8' : '#c4d8e8'; // a soft rim all the way round
-      const lit = Math.hypot(dx + b.r * 0.3, dy + b.r * 0.35) / b.r; // lit from the top left
-      return lit < 0.6 ? t.hi : lit < 0.98 ? t.wall : '#cfe0ee';
     });
   }
 
@@ -736,6 +702,250 @@ const Tiles = (() => {
     }
   }
 
+  /** Points at least `apart` from each other on something that wraps, each with what `more()` gives. */
+  function spread(rng, apart, more) {
+    const points = [];
+    for (let tries = 0; tries < 600; tries++) {
+      const n = { x: rng.int(BIG), y: rng.int(BIG), ...more() };
+      if (points.every((o) => Math.hypot(wrapped(n.x, o.x), wrapped(n.y, o.y)) >= apart)) points.push(n);
+    }
+    return points;
+  }
+
+  /** The points sorted by distance from (x, y), as { n, dx, dy, d }. */
+  const nearest = (points, x, y) => points.map((n) => {
+    const dx = wrapped(x, n.x), dy = wrapped(y, n.y);
+    return { n, dx, dy, d: Math.hypot(dx, dy) };
+  }).sort((a, b) => a.d - b.d);
+
+  /** Sunset Beach: warm sand, blown into long soft ripples. */
+  function duneFloor(t) {
+    const rng = new Rng(19), wave = (n, by = 0) => Math.sin((n / BIG) * Math.PI * 2 + by);
+    return paintBig((x, y) => {
+      const ripple = (y + wave(x) * 2.6 + wave(x * 3, 1) * 1.1 + BIG) % 8, patch = wave(x + y * 2, 2) + wave(x * 2 - y, 4);
+      if (patch > -0.5 && ripple < 1) return t.speck;
+      if (patch > -0.5 && ripple < 2) return '#cc9484';
+      return rng.chance(0.025) ? '#f2ccb4' : rng.chance(0.02) ? '#c08878' : t.floor;
+    });
+  }
+
+  /** A frozen lake: dark ice, with long pale cracks and bubbles trapped beneath. */
+  function lakeFloor(t) {
+    const rng = new Rng(23), sheets = spread(rng, 21, () => ({ tone: rng.int(2) }));
+    const bubbles = [...Array(9)].map(() => ({ x: rng.int(BIG), y: rng.int(BIG), r: 1 + rng.int(2) }));
+    return paintBig((x, y) => {
+      const [a, b] = nearest(sheets, x, y), gap = b.d - a.d;
+      if (gap < 0.9) return Math.sin(a.dx * 0.9 + a.dy * 0.7) > -0.5 ? '#5b7f9f' : '#46647f';
+      for (const n of bubbles) { const d = Math.hypot(wrapped(x, n.x), wrapped(y, n.y)); if (d <= n.r && d > n.r - 1) return '#466483'; }
+      if ((x + y * 2) % 32 < 2 && Math.sin((x - y) / BIG * Math.PI * 4) > 0.55) return t.speck; // a shine
+      return a.n.tone ? t.floor : '#31465a';
+    });
+  }
+
+  /** The castle's halls: big worn slabs, dark and darker by turns. */
+  function hallFloor(t) {
+    const { c, g, px } = blank(BIG, BIG);
+    const rng = new Rng(13), dot = (fill, x, y, w = 1, h = 1) => { g.fillStyle = fill; px(x, y, w, h); };
+    for (let y = 0; y < BIG; y += TILE) {
+      for (let x = 0; x < BIG; x += TILE) {
+        const pale = ((x + y) / TILE) % 2, [face, edge] = pale ? ['#21131b', '#2c1b25'] : ['#170c12', '#211219'];
+        dot(t.mortar, x, y, TILE, TILE); dot(face, x, y, 15, 15); dot(edge, x, y, 15, 1); dot(edge, x, y, 1, 15);
+        for (let i = 0; i < 4; i++) dot(edge, x + 2 + rng.int(10), y + 2 + rng.int(12), 1 + rng.int(3), 1); // scuffs
+        if (rng.chance(0.3)) for (let k = 0, cx = x + 3 + rng.int(6), cy = y; k < 8 + rng.int(6); k++) { dot(t.mortar, cx, cy++); cx = Math.min(x + 13, cx + rng.int(2)); }
+        if (rng.chance(0.25)) { dot(t.mortar, x + 12, y + 12, 3, 3); dot(t.mortar, x + 11, y + 14); } // a broken corner
+      }
+    }
+    return c;
+  }
+
+  // Floors painted as one 64x64 picture.
+  const FLOOR_PICTURES = { ropes: ropyFloor, dunes: duneFloor, lake: lakeFloor, hall: hallFloor };
+
+  // What's on each of the 16 beach huts. Half are only painted boards.
+  const BEACH_HUTS = ['', 'surfboard', 'window', '', 'ring', '', 'flowers', 'stripes', '', 'bunting', '', 'window', 'towel', '', 'surfboard', ''];
+
+  /** A beach hut of painted boards, each hut in one pastel colour. */
+  function drawBeachHut(dot, t, v, withFace, rng) {
+    const [light, mid, shade] = [['#fbc8d8', '#f4b2c8', '#d890ac'], ['#bce0f6', '#a4d0ee', '#7eb0d6'], ['#fdeecb', '#f6dfae', '#d8ba84'], ['#d8c8f2', '#c6b2ea', '#a08cca'], ['#c8eedb', '#b0e0c8', '#86bea4']][v % 5];
+    for (let x = 0; x < TILE; x += 4) { dot((x >> 2) % 2 ? light : mid, x, 0, 4, TILE); dot(shade, x + 3, 0, 1, TILE); dot(shade, x + 1, 2 + rng.int(9), 1, 2); }
+    dot('#ffffff', 0, 0, TILE, 1); dot('#ffffff', 0, 0, 1, TILE); // white trim
+    const y0 = withFace ? 0 : 2, thing = BEACH_HUTS[v];
+    if (thing === 'surfboard') {
+      const [board, stripe] = v === 1 ? ['#ff8a78', '#fff4d8'] : ['#4ab4c8', '#fff4d8'];
+      dot('#6a5a90', 7, 1 + y0, 4, 10); dot(board, 6, 2 + y0, 4, 8); dot(board, 7, 1 + y0, 2, 10); dot(stripe, 7, 2 + y0, 1, 8); dot('#ffffff', 6, 3 + y0, 1, 2);
+    } else if (thing === 'window') { // a round-topped window with the sunset in it
+      dot('#ffffff', 4, 2 + y0, 8, 8); dot('#ff9a7a', 5, 3 + y0, 6, 6); dot('#ffc88a', 5, 5 + y0, 6, 2); dot('#8a78c0', 5, 7 + y0, 6, 2); dot('#ffffff', 8, 3 + y0, 1, 6);
+    } else if (thing === 'ring') { // a lifebelt
+      dot('#6a5a90', 5, 3 + y0, 8, 7); dot('#ffffff', 5, 2 + y0, 6, 8); dot('#ffffff', 4, 3 + y0, 8, 6); dot(mid, 6, 4 + y0, 4, 4);
+      for (const [x, y, w, h] of [[7, 2, 2, 2], [7, 8, 2, 2], [4, 5, 2, 2], [10, 5, 2, 2]]) dot('#f0806a', x, y + y0, w, h);
+    } else if (thing === 'flowers') { // hibiscus in a window box
+      dot('#8a6a5a', 2, 8 + y0, 12, 2); dot('#5aa47a', 2, 6 + y0, 12, 2);
+      for (const [x, c] of [[3, '#ff7a9a'], [7, '#ffb45a'], [11, '#ff7a9a']]) { dot(c, x - 1, 5 + y0, 3, 1); dot(c, x, 4 + y0, 1, 3); dot('#fff4d8', x, 5 + y0); }
+    } else if (thing === 'stripes') { // an awning
+      for (let x = 1; x < 15; x += 4) { dot('#f0806a', x, 2 + y0, 2, 4); dot('#fff4e8', x + 2, 2 + y0, 2, 4); }
+      dot(shade, 1, 6 + y0, 14, 1);
+    } else if (thing === 'bunting') {
+      dot('#8a78c0', 0, 2, TILE, 1);
+      ['#f0806a', '#4ab4c8', '#ffb45a', '#8a78c0'].forEach((c, i) => { dot(c, i * 4, 3, 3, 2); dot(c, i * 4 + 1, 5, 1, 1); });
+    } else if (thing === 'towel') {
+      dot('#6a5a90', 4, 3 + y0, 9, 8); dot('#fff4e8', 4, 2 + y0, 8, 8);
+      for (let y = 3; y < 10; y += 3) dot('#4ab4c8', 4, y + y0, 8, 1);
+    }
+    if (!withFace) return;
+    dot(t.lo, 0, 11, TILE, 5); dot('#a898cc', 0, 12, TILE, 1); dot(t.mortar, 0, 11, TILE, 1); // stands on a wooden deck
+    for (const x of [3, 11]) dot(t.mortar, x, 13, 1, 3);
+  }
+
+  // What's frozen into each of the 16 ice walls. Over half are plain.
+  const FROZEN = ['', 'crack', '', 'fish', '', 'icicles', '', '', 'drift', '', 'crack', '', 'leaf', '', 'icicles', ''];
+
+  /** Blocks of blue ice under a cap of snow. */
+  function drawIceWall(dot, t, v, withFace, rng) {
+    dot('#5688b0', 0, 0, TILE, TILE);
+    for (const [x, y, w, h] of [[0, 0, 9, 7], [10, 0, 6, 7], [0, 8, 4, 7], [5, 8, 11, 7]]) {
+      const [face, edge] = rng.pick([['#8cc2e2', '#c4e8fa'], ['#9accea', '#d4f0fc'], ['#80b8dc', '#b8e0f6']]);
+      dot(face, x, y, w, h); dot(edge, x, y, w, 1); dot(edge, x, y, 1, h); dot('#6ea6ce', x + 1, y + h - 1, w - 1, 1);
+      if (w > 6) { dot(edge, x + 2, y + 3, 1, 2); dot(edge, x + 3, y + 2); }
+    }
+    const thing = FROZEN[v], y0 = withFace ? 0 : 3;
+    if (thing === 'crack') {
+      for (let y = 3, x = 7 + rng.int(3); y < (withFace ? 11 : 15); y++) { dot('#f4fcff', x, y); dot('#5688b0', x + 1, y); x += rng.int(3) - 1; }
+    } else if (thing === 'fish') {
+      dot('#4a78a0', 4, 5 + y0, 7, 4); dot('#e89a6a', 5, 5 + y0, 5, 3); dot('#e89a6a', 11, 5 + y0, 1, 1); dot('#e89a6a', 11, 7 + y0, 1, 1); dot('#e89a6a', 10, 6 + y0); dot('#f8c8a0', 5, 5 + y0, 4, 1); dot('#1c2c3c', 6, 6 + y0);
+    } else if (thing === 'leaf') {
+      dot('#4a78a0', 6, 4 + y0, 5, 5); dot('#4c8a6a', 6, 5 + y0, 4, 3); dot('#4c8a6a', 8, 4 + y0, 3, 2); dot('#8ac4a0', 7, 6 + y0); dot('#8ac4a0', 8, 5 + y0); dot('#8ac4a0', 9, 4 + y0); dot('#4c8a6a', 5, 8 + y0);
+    }
+    const deep = thing === 'drift' ? 3 : 0; // snow on top, its edge the same where tiles meet
+    for (let x = 0; x < TILE; x++) {
+      const h = 2 + [0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0][x] + Math.round(deep * Math.sin((x / 15) * Math.PI));
+      dot('#ffffff', x, 0, 1, h); dot('#c8deee', x, h);
+    }
+    if (thing === 'icicles') for (const [x, h] of [[2, 4], [5, 7], [9, 5], [12, 8]]) { dot('#e4f6ff', x, 3, 2, h - 2); dot('#e4f6ff', x, 3, 1, h); }
+    if (!withFace) return;
+    dot('#3f6c94', 0, 11, TILE, 5); dot('#7ab0d4', 0, 11, TILE, 1); // a shaded foot, with snow piled against it
+    for (let x = 0; x < TILE; x++) { dot('#cfe2f0', x, x > 3 && x < 11 ? 14 : 15, 1, 2); }
+  }
+
+  // What's on each of the castle's 16 walls. Half are bare stone.
+  const CASTLE_WALLS = ['', 'window', '', 'ivy', 'web', '', 'skull', 'window', '', '', 'portrait', 'candles', '', 'bars', '', ''];
+
+  const CANDLES = [[4, 3], [7, 4], [11, 2]]; // where they stand on the shelf, and how tall
+
+  /** Old castle stone, blood-dark, in blocks of every size. */
+  function drawCastleWall(dot, t, v, withFace, rng) {
+    dot(t.mortar, 0, 0, TILE, TILE);
+    const rows = v % 2 ? [[0, 7, [0, 10]], [8, 7, [0, 5]]] : [[0, 7, [0, 6]], [8, 7, [0, 11]]];
+    for (const [y, h, starts] of rows) {
+      starts.forEach((x, i) => {
+        const w = (starts[i + 1] || 17) - x - 1, [face, top, low] = rng.pick([['#501622', '#7a2434', '#320c15'], ['#45141f', '#6c2030', '#2b0b13'], ['#5c1c28', '#882a3a', '#3a111a']]);
+        dot(face, x, y, w, h); dot(top, x, y, w, 1); dot(low, x, y + h - 1, w, 1);
+        if (rng.chance(0.5)) dot(low, x + 1 + rng.int(Math.max(1, w - 3)), y + 2, 2, 1);
+      });
+    }
+    const y0 = withFace ? 0 : 2, thing = CASTLE_WALLS[v], BLACK = '#0a0406';
+    if (thing === 'window' || thing === 'bars') { // a pointed arch, lit or dark
+      const lit = thing === 'window';
+      dot('#8a7078', 4, 3 + y0, 8, 8); dot('#8a7078', 5, 1 + y0, 6, 2); dot('#8a7078', 7, y0, 2, 1);
+      dot(lit ? '#d8601c' : BLACK, 5, 3 + y0, 6, 7); dot(lit ? '#d8601c' : BLACK, 6, 2 + y0, 4, 1); dot(lit ? '#d8601c' : BLACK, 7, 1 + y0, 2, 1);
+      if (lit) { dot('#ffb840', 6, 5 + y0, 4, 4); dot(BLACK, 7, 2 + y0, 1, 8); dot(BLACK, 5, 5 + y0, 6, 1); if (v === 7) { dot(BLACK, 8, 7 + y0, 2, 2); dot(BLACK, 7, 6 + y0, 1, 2); dot(BLACK, 10, 6 + y0, 1, 2); } } // a bat at this one
+      else for (const x of [6, 9]) dot('#6a5a62', x, 2 + y0, 1, 8);
+    } else if (thing === 'ivy') {
+      for (const x0 of [2, 7, 12]) for (let y = 0, x = x0; y < 6 + rng.int(5); y++) { dot('#1c060a', x, y); if (y % 2) { dot('#8a1624', x - 1, y); dot('#b8283a', x + 1, y); } if (rng.chance(0.4)) x += rng.chance(0.5) ? 1 : -1; }
+    } else if (thing === 'web') {
+      for (let k = 0; k < 9; k++) { dot('#8a7a84', k, 0); dot('#8a7a84', 0, k); if (k < 7) dot('#8a7a84', k, k); }
+      for (const r of [3, 6]) for (let k = 0; k <= r; k++) dot('#6a5a64', k, r - (k > 0 && k < r ? 1 : 0));
+    } else if (thing === 'skull') { // in a niche
+      dot('#8a7078', 3, 1 + y0, 10, 10); dot(BLACK, 4, 2 + y0, 8, 9);
+      dot('#cfc4b4', 5, 4 + y0, 6, 4); dot('#cfc4b4', 6, 8 + y0, 4, 2); dot(BLACK, 6, 5 + y0, 1, 2); dot(BLACK, 9, 5 + y0, 1, 2); dot(BLACK, 7, 9 + y0); dot('#ece4d4', 5, 3 + y0, 5, 1);
+    } else if (thing === 'portrait') { // an ancestor, who seems to be watching
+      dot('#8a6a30', 3, 1 + y0, 10, 10); dot('#1c1420', 4, 2 + y0, 8, 8); dot('#b8a898', 6, 3 + y0, 4, 4); dot('#3a2a3a', 5, 7 + y0, 6, 3); dot('#3a2a3a', 6, 2 + y0, 4, 1); dot('#e8283a', 6, 5 + y0); dot('#e8283a', 9, 5 + y0);
+    } else if (thing === 'candles') {
+      dot('#6a5a62', 3, 9 + y0, 10, 1); dot('#6a5a62', 7, 10 + y0, 2, 1);
+      for (const [x, h] of CANDLES) { dot('#e0d4bc', x, 9 - h + y0, 1, h); dot('#ffb840', x, 8 - h + y0); dot('#fff0b0', x, 7 - h + y0); }
+    }
+    if (!withFace) return;
+    dot('#22080e', 0, 11, TILE, 5); dot(BLACK, 0, 11, TILE, 1);
+    for (const x of [v % 2 ? 4 : 7, 13]) dot(BLACK, x, 12, 1, 4);
+    dot('#340e18', 0, 12, 3, 1); dot('#340e18', 8, 12, 4, 1);
+  }
+
+  /** The castle's candles: each flame jumps, leans and sinks in its own time. */
+  function candleLight(dot, v, y0, seed, frame) {
+    if (CASTLE_WALLS[v] !== 'candles') return;
+    CANDLES.forEach(([x, h], i) => {
+      const n = seed + i * 37, beat = (frame + n) >> 3; // a new shape every 8 frames
+      const shape = (Math.imul(beat * 31 + n, 374761393) >>> 15) & 7, y = 7 - h + y0;
+      const glow = shape === 7 ? 'rgba(255,170,60,0.08)' : shape > 2 ? 'rgba(255,170,60,0.22)' : 'rgba(255,170,60,0.15)';
+      dot(glow, x - 2, y, 5, 2); dot(glow, x - 1, y - 1, 3, 4);
+      if (shape === 7) { dot('#8a3c14', x, y); dot('#d8701c', x, y + 1); } // nearly out
+      else if (shape > 4) dot('#ffb840', x + (shape === 5 ? -1 : 1), y); // leaning
+      else if (shape > 2) dot('#ffb840', x, y - 1); // tall
+    });
+  }
+
+  // What's fitted to each of the space station's 16 walls. Most are plates with only bolts or lines.
+  const STATION = ['', 'porthole', '', '', 'lamps', 'screen', '', '', 'moon', '', 'hatch', '', '', 'vent', '', ''];
+
+  const LAMPS = [3, 7, 11];
+
+  /** The space station's hull: pale-edged plates of blue steel. */
+  function drawStation(dot, t, v, withFace) {
+    const edge = '#4a64ac', dark = '#0e1636', steel = '#9ab0d8', CYAN = '#6ae0ff', y0 = withFace ? 0 : 2;
+    dot(dark, 0, 0, TILE, TILE);
+    dot('#22326c', 0, 0, 15, 15);
+    dot(edge, 0, 0, 15, 1); dot(edge, 0, 0, 1, 15);
+    const thing = STATION[v];
+    if (thing === '') {
+      const low = withFace ? 9 : 12, kind = v % 4, seam = '#172249', bolt = '#6078b4';
+      if (kind === 0 || kind === 3) for (const x of [2, 12]) for (const y of [2, low]) { dot(bolt, x, y); dot(seam, x, y + 1); } // a bolt in each corner
+      if (kind === 1) dot(seam, 1, withFace ? 5 : 7, 14, 1); // a line across
+      if (kind === 2) dot(seam, 7, 1, 1, withFace ? 10 : 14); // a line down
+      if (kind === 3) { dot(seam, 5, withFace ? 4 : 6, 5, 1); dot(seam, 5, withFace ? 7 : 9, 5, 1); } // two short grooves
+    } else if (thing === 'porthole' || thing === 'moon') {
+      dot(steel, 4, 1 + y0, 7, 9); dot(steel, 3, 2 + y0, 9, 7); dot('#04060f', 5, 2 + y0, 5, 7); dot('#04060f', 4, 3 + y0, 7, 5);
+      if (thing === 'moon') { dot('#b8a0e8', 6, 3 + y0, 3, 5); dot('#b8a0e8', 5, 4 + y0, 5, 3); dot('#8a74c0', 8, 5 + y0, 2, 2); dot('#8a74c0', 7, 7 + y0, 2, 1); dot('#8a74c0', 6, 4 + y0); } else { dot(CYAN, 5, 3 + y0, 2, 1); dot('#ffffff', 8, 6 + y0); dot('#8aa4ff', 6, 7 + y0); }
+    } else if (thing === 'vent') {
+      dot(dark, 3, 2 + y0, 9, 8); for (let y = 3; y < 10; y += 2) dot('#34498c', 3, y + y0, 9, 1);
+    } else if (thing === 'lamps') {
+      dot(dark, 2, 4 + y0, 11, 4);
+      for (const x of LAMPS) { dot(CYAN, x, 5 + y0, 1, 2); dot('#ffffff', x, 5 + y0); }
+    } else if (thing === 'screen') {
+      dot(steel, 2, 2 + y0, 11, 8); dot('#06102a', 3, 3 + y0, 9, 6); dot(CYAN, 4, 4 + y0, 3, 1); dot(CYAN, 4, 6 + y0, 5, 1); dot('#ff7ae0', 9, 4 + y0, 2, 1); dot('#8aa4ff', 4, 8 + y0, 2, 1);
+    } else if (thing === 'hatch') {
+      dot(dark, 3, 1 + y0, 9, 10); dot('#4460b0', 4, 2 + y0, 7, 8); dot(edge, 4, 2 + y0, 7, 1); dot(dark, 7, 3 + y0, 1, 7); dot('#ffb070', 5, 6 + y0, 1, 2); dot('#ffb070', 9, 6 + y0, 1, 2);
+    }
+    if (!withFace) return;
+    dot(dark, 0, 11, TILE, 5); dot('#3a5096', 0, 11, TILE, 1);
+  }
+
+  /** The station's lights: a failing lamp in each row, screens that jitter, and hatch lights that take turns. */
+  function stationLight(dot, v, y0, seed, frame) {
+    const thing = STATION[v], t = (frame + seed * 7) % (170 + (seed & 127));
+    const out = t < 46 ? (t >> 2) % 3 !== 1 : t < 80 && (seed & 1); // it stutters, and may go dark for a moment
+    if (thing === 'lamps') {
+      if (out) dot('#1e3350', LAMPS[seed % 3], 5 + y0, 1, 2);
+    } else if (thing === 'screen') {
+      dot('#06102a', 3, 3 + y0, 9, 6);
+      const jitter = (k) => (Math.imul(((frame + seed) >> 4) * 7 + k + seed, 374761393) >>> 15) & 3, [line, mark] = out ? ['#2a6a86', '#7a3c78'] : ['#6ae0ff', '#ff7ae0'];
+      dot(line, 4, 4 + y0, 2 + (jitter(1) >> 1), 1); dot(line, 4, 6 + y0, 3 + jitter(2), 1); dot(mark, 9, 4 + y0, 2, 1); dot('#8aa4ff', 4, 8 + y0, 1 + jitter(3), 1);
+    } else if (thing === 'hatch') {
+      dot('#5a4050', ((frame + seed) >> 5) % 2 ? 5 : 9, 6 + y0, 1, 2);
+    }
+  }
+
+  // Walls drawn a tile at a time, each in 16 versions: (dot, theme, version, withFace, rng).
+  const WALL_PAINTERS = { huts: drawBeachHut, ice: drawIceWall, castle: drawCastleWall, station: drawStation };
+  // The ones with lights that flicker: (dot, version, top row, seed, frame).
+  const WALL_LIGHTS = { castle: candleLight, station: stationLight };
+
+  /** Draws the moving lights, if it has any, over a wall tile already drawn at (x, y). */
+  function drawWallLights(ctx, theme, v, withFace, tx, ty, x, y, frame) {
+    const light = WALL_LIGHTS[THEMES[theme].wallStyle];
+    if (!light) return;
+    const seed = ((Math.imul(tx, 73856093) ^ Math.imul(ty, 19349663)) >>> 4) & 1023;
+    light((colour, px, py, w = 1, h = 1) => { ctx.fillStyle = colour; ctx.fillRect(x + px, y + py, w, h); }, v, withFace ? 0 : 2, seed, frame);
+  }
+
   const WALL_SEEDS = [5, 17, 29, 43];
 
   /**
@@ -746,6 +956,12 @@ const Tiles = (() => {
     const { c, g, px } = blank();
     const rng = new Rng(seed + (v >> 2) * 101);
 
+    const painter = WALL_PAINTERS[t.wallStyle];
+    if (painter) {
+      painter((colour, x, y, w, h) => { g.fillStyle = colour; px(x, y, w, h); }, t, v, withFace, rng);
+      return c; // with its own face
+    }
+
     if (picture) g.drawImage(picture, -(v & 3) * TILE, -((v >> 2) & 3) * TILE);
     else switch (t.wallStyle) {
       case 'garden':
@@ -754,76 +970,12 @@ const Tiles = (() => {
       case 'trees':
         drawTree({ g, px }, t, TREES[v & 3], withFace, rng);
         return c; // with its own trunks for a face
-      case 'planks': { // a beach-hut fence: upright boards in pastel paint
-        const boards = [['#f7b6cc', '#a9d6f4', '#f7b6cc', '#cdb9ee'], ['#a9d6f4', '#f7b6cc', '#fbe6b8', '#a9d6f4'],
-          ['#cdb9ee', '#a9d6f4', '#f7b6cc', '#b8e8d0'], ['#f7b6cc', '#fbe6b8', '#a9d6f4', '#f7b6cc']][v & 3];
-        boards.forEach((colour, i) => {
-          g.fillStyle = colour;
-          px(i * 4, 0, 4, TILE);
-          g.fillStyle = 'rgba(255,255,255,0.55)';
-          px(i * 4, 0, 1, TILE); px(i * 4, 0, 3, 1);
-          g.fillStyle = 'rgba(90,70,130,0.45)';
-          px(i * 4 + 3, 0, 1, TILE);
-          px(i * 4 + 1, 4); px(i * 4 + 1, 9); // nails
-          g.fillStyle = 'rgba(90,70,130,0.18)';
-          px(i * 4 + 2, rng.int(8), 1, 3 + rng.int(4)); // grain
-        });
-        break;
-      }
-      case 'castle': // big dark blocks with blood-red edges
-        g.fillStyle = t.mortar;
-        px(0, 0, TILE, TILE);
-        for (const [bx, by, bw] of [[0, 0, 9], [10, 0, 6], [0, 6, 4], [5, 6, 11], [0, 12, 9], [10, 12, 6]]) {
-          const bh = by === 12 ? 4 : 5;
-          g.fillStyle = rng.chance(0.3) ? '#300a12' : t.wall;
-          px(bx, by, bw, bh);
-          g.fillStyle = t.hi;
-          px(bx, by, bw, 1);
-          g.fillStyle = t.lo;
-          px(bx, by + bh - 1, bw, 1);
-        }
-        if (v === 2) { // a lit arched window
-          g.fillStyle = t.mortar; px(5, 1, 6, 9); px(4, 3, 8, 7);
-          g.fillStyle = '#e8701c'; px(6, 2, 4, 7); px(5, 4, 6, 5);
-          g.fillStyle = '#ffc840'; px(6, 5, 4, 3);
-          g.fillStyle = t.mortar; px(7, 2, 1, 7); px(5, 6, 6, 1);
-        } else if (v === 3) { // dead ivy
-          for (let i = 0; i < 11; i++) {
-            g.fillStyle = ['#7a121e', '#b81e2c', '#1c060a'][rng.int(3)];
-            px(rng.int(14), rng.int(10), 2, 1 + rng.int(2));
-          }
-        }
-        break;
       case 'neon':
         drawBuilding({ g, px }, t, v, withFace, rng);
         return c; // with its own shopfront for a face
       case 'panel':
         drawPanel({ g, px }, t, v, withFace);
         return c; // with its own foot for a face
-      case 'hull': // space station: rounded plates with portholes, vents and lamps
-        g.fillStyle = t.mortar;
-        px(0, 0, TILE, TILE);
-        g.fillStyle = t.wall;
-        px(1, 0, 14, TILE); px(0, 1, TILE, 14);
-        g.fillStyle = t.hi;
-        px(2, 1, 12, 1); px(1, 2, 1, 9);
-        if (v === 0) { // porthole
-          g.fillStyle = '#9ab0d8'; px(5, 3, 6, 8); px(4, 4, 8, 6);
-          g.fillStyle = '#04060f'; px(6, 4, 4, 6); px(5, 5, 6, 4);
-          g.fillStyle = '#6ae0ff'; px(6, 5, 2, 1); px(6, 6);
-          g.fillStyle = '#ffffff'; px(9, 8);
-        } else if (v === 1) { // vent
-          g.fillStyle = t.lo;
-          for (let y = 3; y < 11; y += 2) px(4, y, 8, 1);
-        } else if (v === 2) { // lamps
-          g.fillStyle = t.lo; px(3, 5, 10, 3);
-          g.fillStyle = '#6ae0ff'; px(4, 6, 3, 1);
-          g.fillStyle = '#ff7ae0'; px(9, 6, 3, 1);
-        } else { // riveted plate
-          g.fillStyle = t.lo; px(8, 2, 1, 13);
-          g.fillStyle = '#9ab0d8'; px(4, 4); px(12, 4); px(4, 9); px(12, 9);
-        }
-        break;
       default: // 'brick'
         drawBricks({ g, px }, t, v, withFace, rng);
     }
@@ -1106,12 +1258,12 @@ const Tiles = (() => {
   const STRAIGHT = 2 + 8; // left to right
 
   function tilesFor(t) {
-    const ground = t.floorStyle === 'ropes' && ropyFloor(t); // a 64x64 picture, or else four plain tiles
+    const ground = FLOOR_PICTURES[t.floorStyle] && FLOOR_PICTURES[t.floorStyle](t); // a 64x64 picture, or else four plain tiles
     const roads = t.floorStyle === 'road'; // four variants for each way the sides can go, straight ones first
     const floors = roads ? [...Array(64).keys()].map((n) => roadTile(t, (n >> 2) ^ STRAIGHT, n & 3))
       : ground ? [...Array(16).keys()].map((v) => cutTile(ground, v)) : FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
-    const scattered = ['garden', 'brick', 'panel', 'neon'].includes(t.wallStyle);
+    const scattered = ['garden', 'brick', 'panel', 'neon', ...Object.keys(WALL_PAINTERS)].includes(t.wallStyle);
     const crystals = t.wallStyle === 'crystal';
     const variants = [...Array(crystals ? 16 * (CRYSTALS.length + 1) : picture || scattered ? 16 : 4).keys()];
     const walls = variants.map((v) => wallTile(t, false, v, picture));
@@ -1130,5 +1282,5 @@ const Tiles = (() => {
     };
   }
 
-  return { tilesFor, tunnelTile, switchOverlay, jetOverlay, railTile, trainSprite, machineSprite, tableSprite, shelfSprites, shelfAt };
+  return { tilesFor, drawWallLights, tunnelTile, switchOverlay, jetOverlay, railTile, trainSprite, machineSprite, tableSprite, shelfSprites, shelfAt };
 })();

@@ -155,7 +155,11 @@ class PlayView {
           const v = tiles.wallAt(tx, ty);
           const mouth = L.track && ty === L.track.y && (L.trackAt(tx + 1, ty) ? 'right' : L.trackAt(tx - 1, ty) ? 'left' : null);
           if (mouth) ctx.drawImage(s.tunnel[mouth], sx, sy);
-          else ctx.drawImage((L.isWallTile(tx, ty + 1) ? tiles.walls : tiles.faces)[v], sx, sy);
+          else {
+            const face = !L.isWallTile(tx, ty + 1);
+            ctx.drawImage((face ? tiles.faces : tiles.walls)[v], sx, sy);
+            Tiles.drawWallLights(ctx, name, v, face, tx, ty, sx, sy, this.frame);
+          }
           if (name === 'city' && !mouth) this.drawWindows(ctx, tx, ty, sx, sy);
           const sw = L.switchAt(tx, ty);
           if (name === 'lab' && !sw && !L.isWallTile(tx, ty + 1) && !L.isSolid(tx, ty + 1)) {
