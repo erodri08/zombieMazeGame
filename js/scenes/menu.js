@@ -83,7 +83,7 @@ function drawThemeBackdrop(ctx, theme) {
   for (let ty = 0; ty * TILE < VIEW_H; ty++) {
     for (let tx = 0; tx * TILE < VIEW_W; tx++) {
       const h = (tx * 7 + ty * 13) % 11;
-      ctx.drawImage(t.floors[h % 4], tx * TILE, ty * TILE);
+      ctx.drawImage(t.floorAt(tx, ty, h % 4), tx * TILE, ty * TILE);
       const decor = s.decor[theme][h % 3]; // electric floors have none
       if ((h === 3 || h === 8) && decor) ctx.drawImage(decor, tx * TILE + 4, ty * TILE + 4);
     }

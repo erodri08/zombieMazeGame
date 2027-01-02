@@ -147,18 +147,6 @@ const Tiles = (() => {
           for (let k = 0; k < 4; k++) px(x + k, y - k);
         }
         break;
-      case 'molten': { // red-hot ground: cooler crust, with lava showing through
-        g.fillStyle = t.mortar;
-        for (let i = 0; i < 4; i++) px(rng.int(TILE - 4), rng.int(TILE - 1), 2 + rng.int(3), 1 + rng.int(2));
-        let x = rng.int(TILE), y = rng.int(TILE);
-        for (let k = 0; k < 11; k++) { // a glowing vein
-          g.fillStyle = k % 4 === 1 ? '#ffb03a' : '#f07a1c';
-          px(x, y);
-          x = (x + 1) % TILE;
-          y = (y + rng.int(3) - 1 + TILE) % TILE;
-        }
-        break;
-      }
       case 'tile': { // old lab tiles: grimy, cracked, with bits missing
         g.fillStyle = t.speck;
         px(0, 0, TILE, 1); px(0, 8, TILE, 1); px(0, 0, 1, TILE); px(8, 0, 1, TILE);
@@ -332,6 +320,28 @@ const Tiles = (() => {
       px((x + 1) % BIG, y, 1, 3);
     }
     return c;
+  }
+
+  /** The volcano's floor: lava that cooled in ropy folds, still glowing in a few of the creases. */
+  function ropyFloor(t) {
+    const rng = new Rng(82), flows = [];
+    for (let tries = 0; tries < 400; tries++) {
+      const n = { x: rng.int(BIG), y: rng.int(BIG), turn: rng.float() * 6, hot: rng.chance(0.3) };
+      if (flows.every((o) => Math.hypot(wrapped(n.x, o.x), wrapped(n.y, o.y)) > 15)) flows.push(n);
+    }
+    return paintBig((x, y) => {
+      const [a, b] = flows.map((n) => {
+        const dx = wrapped(x, n.x), dy = wrapped(y, n.y), angle = Math.atan2(dy, dx) + n.turn;
+        return { n, dx, dy, angle, d: Math.hypot(dx, dy) + Math.sin(angle * 3) * 1.6 };
+      }).sort((p, q) => p.d - q.d);
+      if (b.d - a.d < 1.5) { // the crease between two flows
+        if (!a.n.hot || !b.n.hot && Math.sin(a.angle * 4) < 0.2) return '#46302e';
+        return Math.sin(a.angle * 9) > 0.3 ? '#e8742a' : '#b8441c';
+      }
+      const fold = Math.sin(a.d * 1.25), lit = a.dx + a.dy < 0; // folds round the middle of each flow
+      if (fold > 0.72) return lit ? t.speck : '#654842';
+      return fold < -0.8 ? '#5c403c' : t.floor;
+    });
   }
 
   /** Cave rock in angular slabs. The crystals are added tile by tile (drawCrystals). */
@@ -1008,8 +1018,16 @@ const Tiles = (() => {
     return c;
   }
 
+  /** Tile `v` (0-15) of a 64x64 picture. */
+  function cutTile(picture, v) {
+    const { c, g } = blank();
+    g.drawImage(picture, -(v & 3) * TILE, -(v >> 2) * TILE);
+    return c;
+  }
+
   function tilesFor(t) {
-    const floors = FLOOR_SEEDS.map((seed) => floorTile(t, seed));
+    const ground = t.floorStyle === 'ropes' && ropyFloor(t); // a 64x64 picture, or else four plain tiles
+    const floors = ground ? [...Array(16).keys()].map((v) => cutTile(ground, v)) : FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
     const scattered = ['garden', 'brick', 'panel'].includes(t.wallStyle);
     const crystals = t.wallStyle === 'crystal';
@@ -1018,6 +1036,8 @@ const Tiles = (() => {
     const faces = variants.map((v) => wallTile(t, true, v, picture));
     return {
       floors, walls, faces,
+      /** Which floor tile goes at (tx, ty). `variant` is a random 0-3. */
+      floorAt: (tx, ty, variant) => floors[ground ? (tx & 3) + 4 * (ty & 3) : variant],
       /** Which wall variant goes at (tx, ty). */
       wallAt: scattered ? scatterAt
         : crystals ? (tx, ty) => (tx & 3) + 4 * (ty & 3) + 16 * crystalsAt(tx, ty)
