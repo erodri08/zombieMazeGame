@@ -137,15 +137,6 @@ const Tiles = (() => {
         }
         break;
       }
-      case 'asphalt': { // wet tarmac with neon reflections
-        g.fillStyle = t.mortar;
-        px(rng.int(10), rng.int(TILE), 5, 1);
-        const glow = ['#5a2a5a', '#2a4a62', '#4a3070'][rng.int(3)];
-        g.fillStyle = glow;
-        const x = 2 + rng.int(9), y = 2 + rng.int(10);
-        px(x, y, 4, 1); px(x + 1, y + 2, 3, 1);
-        break;
-      }
       case 'stars': // glass floor over deep space
         g.fillStyle = '#101638';
         px(0, 0, TILE, 1); px(0, 0, 1, TILE);
@@ -1069,9 +1060,56 @@ const Tiles = (() => {
     return c;
   }
 
+  /**
+   * A stretch of city road. `sides` says where the road goes on: 1 up, 2 right, 4 down, 8 left, added
+   * together, or 0 for bare tarmac under the train track.
+   */
+  function roadTile(t, sides, variant) {
+    const { c, g, px } = blank();
+    const rng = new Rng(FLOOR_SEEDS[variant]), dot = (fill, x, y, w = 1, h = 1) => { g.fillStyle = fill; px(x, y, w, h); };
+    const PAINT = '#a8935a', WHITE = '#8581a0', KERB = '#5c586e', GUTTER = '#1c1a24';
+    dot(t.floor, 0, 0, TILE, TILE);
+    for (let i = 0; i < 9; i++) dot(i % 3 ? t.speck : '#232029', rng.int(TILE), rng.int(TILE));
+    if (!sides) return c;
+    const [up, right, down, left] = [1, 2, 4, 8].map((n) => (sides & n) > 0);
+
+    if (!up) { dot(KERB, 0, 0, TILE, 1); dot(GUTTER, 0, 1, TILE, 1); }
+    if (!down) { dot(GUTTER, 0, 14, TILE, 1); dot(KERB, 0, 15, TILE, 1); }
+    if (!left) { dot(GUTTER, 1, up ? 0 : 1, 1, down && up ? 16 : 15); dot(KERB, 0, 0, 1, TILE); }
+    if (!right) { dot(GUTTER, 14, up ? 0 : 1, 1, down && up ? 16 : 15); dot(KERB, 15, 0, 1, TILE); }
+    for (const [open, x, y] of [[up && left, 0, 0], [up && right, 15, 0], [down && left, 0, 15], [down && right, 15, 15]]) if (open) dot(KERB, x, y); // street corners
+
+    const exits = [up, right, down, left].filter(Boolean).length;
+    if (exits > 2) { // a junction, with a zebra crossing on each way in
+      for (let k = 4; k < 12; k += 3) {
+        if (up) dot(WHITE, k, 0, 2, 4);
+        if (down) dot(WHITE, k, 12, 2, 4);
+        if (left) dot(WHITE, 0, k, 4, 2);
+        if (right) dot(WHITE, 12, k, 4, 2);
+      }
+    } else if (exits === 2 && up !== down) { // a bend: the line curves round
+      const cx = right ? 16 : 0, cy = down ? 16 : 0;
+      for (let y = 0; y < TILE; y++) {
+        for (let x = 0; x < TILE; x++) {
+          const turn = Math.atan2(Math.abs(y + 0.5 - cy), Math.abs(x + 0.5 - cx)) / (Math.PI / 2);
+          if (Math.abs(Math.hypot(x + 0.5 - cx, y + 0.5 - cy) - 8) < 0.6 && turn % 0.5 > 0.1 && turn % 0.5 < 0.4) dot(PAINT, x, y);
+        }
+      }
+    } else { // straight on, or a dead end
+      if (left || right) { if (left) dot(PAINT, 2, 7, 4, 1); if (right) dot(PAINT, 10, 7, 4, 1); }
+      if (up) dot(PAINT, 7, 2, 1, 4);
+      if (down) dot(PAINT, 7, 10, 1, 4);
+    }
+    return c;
+  }
+
+  const STRAIGHT = 2 + 8; // left to right
+
   function tilesFor(t) {
     const ground = t.floorStyle === 'ropes' && ropyFloor(t); // a 64x64 picture, or else four plain tiles
-    const floors = ground ? [...Array(16).keys()].map((v) => cutTile(ground, v)) : FLOOR_SEEDS.map((seed) => floorTile(t, seed));
+    const roads = t.floorStyle === 'road'; // four variants for each way the sides can go, straight ones first
+    const floors = roads ? [...Array(64).keys()].map((n) => roadTile(t, (n >> 2) ^ STRAIGHT, n & 3))
+      : ground ? [...Array(16).keys()].map((v) => cutTile(ground, v)) : FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
     const scattered = ['garden', 'brick', 'panel', 'neon'].includes(t.wallStyle);
     const crystals = t.wallStyle === 'crystal';
@@ -1080,8 +1118,9 @@ const Tiles = (() => {
     const faces = variants.map((v) => wallTile(t, true, v, picture));
     return {
       floors, walls, faces,
-      /** Which floor tile goes at (tx, ty). `variant` is a random 0-3. */
-      floorAt: (tx, ty, variant) => floors[ground ? (tx & 3) + 4 * (ty & 3) : variant],
+      roads,
+      /** Which floor tile goes at (tx, ty). `variant` is a random 0-3; for `sides`, see roadTile. */
+      floorAt: (tx, ty, variant, sides = STRAIGHT) => floors[roads ? 4 * (sides ^ STRAIGHT) + variant : ground ? (tx & 3) + 4 * (ty & 3) : variant],
       /** Which wall variant goes at (tx, ty). */
       wallAt: scattered ? scatterAt
         : crystals ? (tx, ty) => (tx & 3) + 4 * (ty & 3) + 16 * crystalsAt(tx, ty)

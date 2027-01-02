@@ -176,7 +176,8 @@ class PlayView {
         if (gate && !gate.open) ctx.drawImage(tiles.gate, sx, sy);
         else if (door && !door.open) ctx.drawImage(door.keyLock ? tiles.gate : tiles.door[(this.frame >> 2) % 2], sx, sy);
         else {
-          ctx.drawImage(tiles.floorAt(tx, ty, L.floorVariant[i]), sx, sy);
+          const sides = !tiles.roads ? undefined : L.trackAt(tx, ty) ? 0 : L.openSides(tx, ty);
+          ctx.drawImage(tiles.floorAt(tx, ty, L.floorVariant[i], sides), sx, sy);
           if (L.trackAt(tx, ty)) ctx.drawImage(s.rail, sx, sy);
           if (L.decor[i]) ctx.drawImage(s.decor[name][L.decor[i] - 1], sx + 4, sy + 4);
           if (L.safe && L.safe[i] && L.surgeAt(tx, ty) === 'shock') this.drawMat(ctx, sx, sy, THEMES[name].floor);

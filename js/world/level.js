@@ -717,6 +717,11 @@ class Level {
     return null;
   }
   /** Open track you can stand on (tunnels are walls). */
+  /** Which sides of a tile are open: 1 up, 2 right, 4 down, 8 left, added together. */
+  openSides(tx, ty) {
+    const open = (dx, dy, n) => (this.isWallTile(tx + dx, ty + dy) ? 0 : n);
+    return open(0, -1, 1) + open(1, 0, 2) + open(0, 1, 4) + open(-1, 0, 8);
+  }
   trackAt(tx, ty) { return !!this.track && ty === this.track.y && this.track.spans.some(([a, b]) => tx >= a && tx <= b); }
   isSolid(tx, ty) { return !!this.solid && this.solid.has(ty * this.w + tx); }
   inLab(tx, ty) { const r = this.labRoom; return !!r && tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1; }

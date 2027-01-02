@@ -80,7 +80,7 @@ const THEMES = {
   },
   city: {
     floor: '#2b2933', speck: '#383542', wall: '#4a3a6a', hi: '#ff5ac8', lo: '#2a2040',
-    mortar: '#15101f', accent: '#ff6ad0', wallStyle: 'neon', floorStyle: 'asphalt', fall: 'rock', shoot: 'rubble',
+    mortar: '#15101f', accent: '#ff6ad0', wallStyle: 'neon', floorStyle: 'road', fall: 'rock', shoot: 'rubble',
     rock: ['#7a7688', '#3e3a4a', '#b0a8c0'],
     zombie: { skin: '#b0a0c0', dark: '#7a6a90', hair: '#2a2036' },
   },
