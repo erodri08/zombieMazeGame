@@ -107,19 +107,22 @@ const Tiles = (() => {
         px(3 + rng.int(10), 0, 1, 7);
         px(3 + rng.int(10), 8, 1, 8);
         break;
-      case 'cave': // bare rock: pebbles and hairline cracks
-        for (let i = 0; i < 3; i++) {
-          const x = rng.int(13), y = rng.int(13);
-          g.fillStyle = t.speck;
-          px(x, y, 3, 2);
-          g.fillStyle = t.mortar;
-          px(x, y + 2, 3, 1);
+      case 'crystal': { // smooth cave stone: some of it cracked, or with a faint vein of crystal
+        const kind = FLOOR_SEEDS.indexOf(seed);
+        for (const [x, y, w] of [[2, 3, 4], [9, 11, 5]]) { // low ledges
+          g.fillStyle = t.speck; px(x + kind, y, w, 1);
+          g.fillStyle = t.mortar; px(x + kind, y + 1, w, 1);
         }
-        if (rng.chance(0.6)) {
-          let x = rng.int(8), y = 4 + rng.int(8);
-          for (let k = 0; k < 7; k++) { px(x, y); x++; y += rng.int(3) - 1; }
+        if (kind === 1) {
+          g.fillStyle = t.mortar;
+          for (const [x, y, w] of [[3, 6, 2], [5, 7, 3], [8, 8, 2], [8, 6, 1], [9, 5, 2], [10, 9, 2]]) px(x, y, w, 1);
+        } else if (kind === 3) {
+          g.fillStyle = '#3e2f5a';
+          for (const [x, y, w] of [[2, 9, 3], [5, 8, 3], [8, 7, 2], [10, 6, 3]]) px(x, y, w, 1);
+          g.fillStyle = '#62498a'; px(6, 8); px(11, 6);
         }
         break;
+      }
       case 'asphalt': { // wet tarmac with neon reflections
         g.fillStyle = t.mortar;
         px(rng.int(10), rng.int(TILE), 5, 1);
@@ -178,7 +181,7 @@ const Tiles = (() => {
    * edges, so stones and cracks run on from tile to tile.
    */
   const BIG = 4 * TILE;
-  const WALL_PICTURES = { stones: stoneWall, snowballs: snowWall, obsidian: obsidianWall, derelict: labWall, coral: coralWall, clouds: cloudWall };
+  const WALL_PICTURES = { stones: stoneWall, snowballs: snowWall, obsidian: obsidianWall, derelict: labWall, coral: coralWall, clouds: cloudWall, crystal: crystalWall };
 
   /** Shortest distance from a to b on something that wraps every BIG pixels. */
   const wrapped = (a, b) => ((a - b + BIG * 1.5) % BIG) - BIG / 2;
@@ -329,6 +332,67 @@ const Tiles = (() => {
       px((x + 1) % BIG, y, 1, 3);
     }
     return c;
+  }
+
+  /** Cave rock in angular slabs. The crystals are added tile by tile (drawCrystals). */
+  function crystalWall(t) {
+    const rng = new Rng(58), slabs = [];
+    for (let tries = 0; tries < 600; tries++) {
+      const n = { x: rng.int(BIG), y: rng.int(BIG), tone: rng.int(3) };
+      if (slabs.every((o) => Math.hypot(wrapped(n.x, o.x), wrapped(n.y, o.y)) > 8)) slabs.push(n);
+    }
+    return paintBig((x, y) => {
+      const near = slabs.map((n) => {
+        const dx = wrapped(x, n.x), dy = wrapped(y, n.y);
+        return { n, dx, dy, d: Math.abs(dx) + Math.abs(dy) * 1.2 + Math.hypot(dx, dy) };
+      }).sort((a, b) => a.d - b.d);
+      const [a, b] = near, gap = b.d - a.d;
+      if (gap < 1.6) return t.lo; // the crack between two slabs
+      const lit = -(a.dx + a.dy * 1.4); // each slab is lit from the top left
+      if (gap < 4.5 && lit > 2) return t.hi;
+      return lit < -5 ? '#3a3546' : ['#4c465a', '#544d63', '#453f52'][a.n.tone];
+    });
+  }
+
+  // Crystal clusters: their middle, light and shadow colours, where they grow from, and each shard as
+  // [lean, length, half-width], front ones first. No yellow or red, so they never look like keys or hearts.
+  const PURPLE = ['#8a50c8', '#d0a4ff', '#4c2a7c'], TEAL = ['#3a98b4', '#9ce8f4', '#1e566e'], PINK = ['#b85aa4', '#f0a8d8', '#682c5e'];
+  const CRYSTALS = [
+    { colours: PURPLE, x: 8, y: 13, shards: [[0.1, 11, 2.1], [-0.65, 7.5, 1.7], [0.8, 7.5, 1.7]] },
+    { colours: TEAL, x: 6, y: 12, shards: [[0.05, 9.5, 2], [0.75, 7.5, 1.6]] },
+    { colours: PURPLE, x: 10, y: 13, shards: [[-0.45, 10, 2], [0.35, 6.5, 1.6], [-1.15, 6, 1.5]] },
+    { colours: PINK, x: 7, y: 12, shards: [[-0.1, 7.5, 1.8], [0.9, 6, 1.5]] },
+    { colours: PURPLE, x: 5, y: 12, shards: [[0.2, 6.5, 1.7], [1.05, 6, 1.5]] },
+    { colours: TEAL, x: 9, y: 13, shards: [[-0.15, 10, 2], [0.7, 7.5, 1.7], [-0.9, 6, 1.5]] },
+    { colours: PURPLE, x: 8, y: 11, shards: [[0.15, 9, 2.1], [1, 7, 1.6], [-0.5, 6, 1.6]] },
+    { colours: PURPLE, x: 11, y: 12, shards: [[-0.3, 7, 1.8]] },
+  ];
+
+  /** Which cluster grows on a cave wall: 0 for none, as on three in four, or 1 and up. */
+  const crystalsAt = (tx, ty) => (scatterAt(tx, ty) < 4 ? 1 + scatterAt(tx + 50, ty + 50) % CRYSTALS.length : 0);
+
+  function drawCrystals(g, { colours: [mid, light, dark], x, y, shards }) {
+    const at = (px, py) => {
+      for (const [lean, length, width] of shards) {
+        const dx = px + 0.5 - x, dy = py + 0.5 - y;
+        const along = dx * Math.sin(lean) - dy * Math.cos(lean), across = dx * Math.cos(lean) + dy * Math.sin(lean);
+        if (along < -0.5 || along > length) continue;
+        const half = width * Math.min(1, (length - along) / (length * 0.4)); // it narrows to a point
+        if (Math.abs(across) > half + 0.2) continue;
+        return across < -half * 0.25 ? light : across > half * 0.5 ? dark : mid;
+      }
+      return null;
+    };
+    for (let py = 0; py < TILE; py++) {
+      for (let px = 0; px < TILE; px++) {
+        const edge = at(px - 1, py) || at(px + 1, py) || at(px, py - 1) || at(px, py + 1);
+        g.fillStyle = at(px, py) || (edge ? '#1a1426' : 'transparent');
+        g.fillRect(px, py, 1, 1);
+      }
+    }
+    const [lean, length] = shards[0]; // a glint on the front one
+    g.fillStyle = '#ffffff';
+    g.fillRect(Math.floor(x + Math.sin(lean) * length * 0.55 - 0.8), Math.floor(y - Math.cos(lean) * length * 0.55), 1, 2);
   }
 
   /** A coral reef: corals of five kinds, mostly blue, crowded together on dark rock. */
@@ -609,13 +673,15 @@ const Tiles = (() => {
 
   const WALL_SEEDS = [5, 17, 29, 43];
 
-  /** Wall variant `v`: 0-3, or 0-15 in the garden, desert and electric level or when the theme has a 64x64 `picture`. */
+  /**
+   * Wall variant `v`: 0-3, or 0-15 in the garden, desert and electric level or when
+   * the theme has a 64x64 `picture`. In the caves, 16 and up add a crystal cluster to the picture. */
   function wallTile(t, withFace, v, picture) {
     const seed = WALL_SEEDS[v & 3];
     const { c, g, px } = blank();
     const rng = new Rng(seed + (v >> 2) * 101);
 
-    if (picture) g.drawImage(picture, -(v & 3) * TILE, -(v >> 2) * TILE);
+    if (picture) g.drawImage(picture, -(v & 3) * TILE, -((v >> 2) & 3) * TILE);
     else switch (t.wallStyle) {
       case 'garden':
         drawHedge({ g, px }, t, v, withFace);
@@ -662,20 +728,6 @@ const Tiles = (() => {
             px(rng.int(14), rng.int(10), 2, 1 + rng.int(2));
           }
         }
-        break;
-      case 'cave': // rough, lumpy rock
-        g.fillStyle = t.wall;
-        px(0, 0, TILE, TILE);
-        for (let i = 0; i < 7; i++) {
-          const x = rng.int(13), y = rng.int(13), w = 3 + rng.int(4), h = 2 + rng.int(3);
-          g.fillStyle = t.lo;
-          px(x, y + 1, w, h);
-          g.fillStyle = rng.chance(0.5) ? t.hi : t.wall;
-          px(x, y, w - 1, 1);
-          px(x, y, 1, h);
-        }
-        g.fillStyle = t.mortar;
-        for (let i = 0; i < 4; i++) px(rng.int(TILE), rng.int(TILE), 1, 2 + rng.int(2));
         break;
       case 'neon': { // a tower block at night: lit windows and glowing signs
         g.fillStyle = t.lo;
@@ -729,6 +781,7 @@ const Tiles = (() => {
       default: // 'brick'
         drawBricks({ g, px }, t, v, withFace, rng);
     }
+    if (v > 15 && !withFace) drawCrystals(g, CRYSTALS[(v >> 4) - 1]);
     if (withFace) {
       // Darker front face where a wall meets the floor below: fake depth.
       if (t.wallStyle === 'clouds') { // billowing undersides, with the floor showing beneath
@@ -747,6 +800,7 @@ const Tiles = (() => {
         g.fillStyle = t.lo;
         px(0, TILE - 5, TILE, 5);
         g.globalAlpha = 1;
+        if (v > 15) drawCrystals(g, CRYSTALS[(v >> 4) - 1]);
         return c;
       }
       g.fillStyle = t.lo;
@@ -754,12 +808,8 @@ const Tiles = (() => {
       g.fillStyle = t.wallStyle === 'neon' ? t.hi : t.mortar; // neon strip along the shopfronts
       px(0, TILE - 5, TILE, 1);
       g.fillStyle = t.mortar;
-      if (t.wallStyle === 'cave') {
-        for (let x = 0; x < TILE; x += 3) px(x + rng.int(2), TILE - 4 + rng.int(3), 1, 2);
-      } else {
-        px(5, TILE - 4, 1, 4);
-        px(12, TILE - 4, 1, 4);
-      }
+      px(5, TILE - 4, 1, 4);
+      px(12, TILE - 4, 1, 4);
     }
     return c;
   }
@@ -962,13 +1012,15 @@ const Tiles = (() => {
     const floors = FLOOR_SEEDS.map((seed) => floorTile(t, seed));
     const paint = WALL_PICTURES[t.wallStyle], picture = paint && paint(t);
     const scattered = ['garden', 'brick', 'panel'].includes(t.wallStyle);
-    const variants = [...Array(picture || scattered ? 16 : 4).keys()];
+    const crystals = t.wallStyle === 'crystal';
+    const variants = [...Array(crystals ? 16 * (CRYSTALS.length + 1) : picture || scattered ? 16 : 4).keys()];
     const walls = variants.map((v) => wallTile(t, false, v, picture));
     const faces = variants.map((v) => wallTile(t, true, v, picture));
     return {
       floors, walls, faces,
       /** Which wall variant goes at (tx, ty). */
       wallAt: scattered ? scatterAt
+        : crystals ? (tx, ty) => (tx & 3) + 4 * (ty & 3) + 16 * crystalsAt(tx, ty)
         : picture ? (tx, ty) => (tx & 3) + 4 * (ty & 3) : (tx, ty) => (tx * 7 + ty * 13) & 3,
       gate: gateTile(floors[0]),
       door: [doorTile(floors[0], 0), doorTile(floors[0], 1)],
